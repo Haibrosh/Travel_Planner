@@ -3,6 +3,7 @@ package com.travel.planner.service;
 import com.travel.planner.dto.CollaboratorResponse;
 import com.travel.planner.dto.InviteLinkResponse;
 import com.travel.planner.dto.JoinTripResponse;
+import com.travel.planner.dto.TripEvent;
 import com.travel.planner.dto.TripResponse;
 import com.travel.planner.model.Trip;
 import com.travel.planner.model.TripMember;
@@ -43,6 +44,7 @@ public class TripCollaboratorService {
     private final TripMemberRepository tripMemberRepository;
     private final TripSecurityService tripSecurityService;
     private final InviteTokenService inviteTokenService;
+    private final TripEventPublisher tripEventPublisher;
     private final EntityManager entityManager;
 
     @Value("${app.frontend-url:http://localhost:3000}")
@@ -124,6 +126,9 @@ public class TripCollaboratorService {
             existing.setStatus(TripSecurityService.STATUS_ACTIVE);
             existing.setJoinedAt(LocalDateTime.now());
             TripMember reactivated = tripMemberRepository.saveAndFlush(existing);
+            tripEventPublisher.publish(trip.getTripId(), TripEvent.MEMBER_JOINED,
+                    CollaboratorResponse.fromEntity(reactivated),
+                    TripEventPublisher.resolveActor(currentUser));
             return buildJoinResponse(
                     trip,
                     currentUser,
@@ -145,6 +150,10 @@ public class TripCollaboratorService {
 
         TripMember saved = tripMemberRepository.saveAndFlush(newMember);
         entityManager.refresh(saved);
+
+        tripEventPublisher.publish(trip.getTripId(), TripEvent.MEMBER_JOINED,
+                CollaboratorResponse.fromEntity(saved),
+                TripEventPublisher.resolveActor(currentUser));
 
         LocalDateTime joinedAt = saved.getJoinedAt() != null ? saved.getJoinedAt() : LocalDateTime.now();
         return buildJoinResponse(
@@ -222,6 +231,8 @@ public class TripCollaboratorService {
 
         member.setStatus(TripSecurityService.STATUS_LEFT);
         tripMemberRepository.saveAndFlush(member);
+        tripEventPublisher.publish(tripId, TripEvent.MEMBER_LEFT, targetUserId,
+                TripEventPublisher.resolveActor(currentUser));
     }
 
     private InviteTokenService.InviteClaims parseInviteTokenSafely(String token) {

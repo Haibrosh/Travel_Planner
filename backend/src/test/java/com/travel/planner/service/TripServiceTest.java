@@ -1,5 +1,6 @@
 package com.travel.planner.service;
 
+import com.travel.planner.dto.TripEvent;
 import com.travel.planner.dto.TripRequest;
 import com.travel.planner.dto.TripResponse;
 import com.travel.planner.model.Destination;
@@ -44,6 +45,9 @@ class TripServiceTest {
 
     @Mock
     private TripSecurityService tripSecurityService;
+
+    @Mock
+    private TripEventPublisher tripEventPublisher;
 
     @Mock
     private EntityManager entityManager;
@@ -121,6 +125,7 @@ class TripServiceTest {
         assertThat(response.getName()).isEqualTo("Du lịch Đà Nẵng");
         assertThat(response.getStatus()).isEqualTo("PLANNING");
         verify(entityManager).refresh(any(Trip.class));
+        verifyNoInteractions(tripEventPublisher);
     }
 
     @Test
@@ -222,6 +227,7 @@ class TripServiceTest {
         assertThat(response.getDescription()).isEqualTo("Lịch trình cập nhật");
         verify(destinationRepository, never()).findById(any());
         verify(itineraryItemRepository, never()).unassignItemsExceedingMaxDays(any(), any());
+        verify(tripEventPublisher).publish(10L, TripEvent.TRIP_UPDATED, response, "owner@travel.com");
     }
 
     @Test
@@ -291,6 +297,7 @@ class TripServiceTest {
         tripService.deleteTrip(10L, owner);
 
         verify(tripRepository, times(1)).delete(trip);
+        verify(tripEventPublisher).publish(10L, TripEvent.TRIP_DELETED, 10L, "owner@travel.com");
     }
 
     @Test
@@ -303,6 +310,7 @@ class TripServiceTest {
                 .isInstanceOf(AccessDeniedException.class);
 
         verify(tripRepository, never()).delete(any());
+        verifyNoInteractions(tripEventPublisher);
     }
 
     @Test

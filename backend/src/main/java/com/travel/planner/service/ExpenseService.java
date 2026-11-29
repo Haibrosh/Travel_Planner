@@ -6,6 +6,7 @@ import com.travel.planner.dto.ExpenseCategorySummaryResponse;
 import com.travel.planner.dto.ExpenseRequest;
 import com.travel.planner.dto.ExpenseResponse;
 import com.travel.planner.dto.ExpenseSplitRequest;
+import com.travel.planner.dto.TripEvent;
 import com.travel.planner.model.Expense;
 import com.travel.planner.model.ExpenseCategory;
 import com.travel.planner.model.ExpenseSplit;
@@ -59,6 +60,7 @@ public class ExpenseService {
     private final TripMemberRepository tripMemberRepository;
     private final TripRepository tripRepository;
     private final TripSecurityService tripSecurityService;
+    private final TripEventPublisher tripEventPublisher;
     private final EntityManager entityManager;
 
     // Lấy toàn bộ danh sách khoản chi của chuyến đi kèm chi tiết chia tiền
@@ -106,7 +108,10 @@ public class ExpenseService {
 
         trip.setBudget(normalizedBudget);
         Trip savedTrip = tripRepository.saveAndFlush(trip);
-        return buildBudgetSummary(savedTrip);
+        BudgetSummaryResponse summary = buildBudgetSummary(savedTrip);
+        tripEventPublisher.publish(tripId, TripEvent.BUDGET_UPDATED, summary,
+                TripEventPublisher.resolveActor(currentUser));
+        return summary;
     }
 
     // Tạo khoản chi mới và tự động sinh bản ghi chia tiền theo EQUAL hoặc CUSTOM
@@ -143,7 +148,10 @@ public class ExpenseService {
                 trip, savedExpense, amount, splitMethod, request.getSplits(), Collections.emptySet());
         List<ExpenseSplit> savedSplits = expenseSplitRepository.saveAllAndFlush(splits);
 
-        return ExpenseResponse.fromEntity(savedExpense, savedSplits);
+        ExpenseResponse response = ExpenseResponse.fromEntity(savedExpense, savedSplits);
+        tripEventPublisher.publish(tripId, TripEvent.EXPENSE_ADDED, response,
+                TripEventPublisher.resolveActor(currentUser));
+        return response;
     }
 
     // Cập nhật khoản chi và tính lại toàn bộ bản ghi chia tiền
@@ -196,7 +204,10 @@ public class ExpenseService {
                 trip, savedExpense, amount, splitMethod, request.getSplits(), existingSplitUserIds);
         List<ExpenseSplit> savedSplits = expenseSplitRepository.saveAllAndFlush(newSplits);
 
-        return ExpenseResponse.fromEntity(savedExpense, savedSplits);
+        ExpenseResponse response = ExpenseResponse.fromEntity(savedExpense, savedSplits);
+        tripEventPublisher.publish(tripId, TripEvent.EXPENSE_UPDATED, response,
+                TripEventPublisher.resolveActor(currentUser));
+        return response;
     }
 
     // Xóa khoản chi (kèm toàn bộ chi tiết chia tiền)
@@ -209,6 +220,8 @@ public class ExpenseService {
 
         expenseSplitRepository.deleteAllByExpenseId(expenseId);
         expenseRepository.delete(expense);
+        tripEventPublisher.publish(tripId, TripEvent.EXPENSE_DELETED, expenseId,
+                TripEventPublisher.resolveActor(currentUser));
     }
 
     private BudgetSummaryResponse buildBudgetSummary(Trip trip) {

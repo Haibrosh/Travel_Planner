@@ -5,6 +5,7 @@ import com.travel.planner.dto.BudgetUpdateRequest;
 import com.travel.planner.dto.ExpenseRequest;
 import com.travel.planner.dto.ExpenseResponse;
 import com.travel.planner.dto.ExpenseSplitRequest;
+import com.travel.planner.dto.TripEvent;
 import com.travel.planner.model.Expense;
 import com.travel.planner.model.ExpenseCategory;
 import com.travel.planner.model.ExpenseCategoryConverter;
@@ -61,6 +62,9 @@ class ExpenseServiceTest {
     private TripSecurityService tripSecurityService;
 
     @Mock
+    private TripEventPublisher tripEventPublisher;
+
+    @Mock
     private EntityManager entityManager;
 
     @InjectMocks
@@ -112,6 +116,7 @@ class ExpenseServiceTest {
         assertThat(result.get(0).getCategory()).isEqualTo(ExpenseCategory.FOOD);
         assertThat(result.get(0).getCategoryLabel()).isEqualTo("Ăn uống");
         assertThat(result.get(0).getSplits()).hasSize(2);
+        verifyNoInteractions(tripEventPublisher);
     }
 
     @Test
@@ -144,6 +149,7 @@ class ExpenseServiceTest {
         assertThat(created.getSplits().get(0).getSplitAmount()).isEqualByComparingTo("33334");
         assertThat(created.getSplits().get(1).getSplitAmount()).isEqualByComparingTo("33333");
         assertThat(created.getSplits().get(2).getSplitAmount()).isEqualByComparingTo("33333");
+        verify(tripEventPublisher).publish(10L, TripEvent.EXPENSE_ADDED, created, "owner@test.com");
     }
 
     @Test
@@ -276,6 +282,7 @@ class ExpenseServiceTest {
         assertThat(updated.getAmount()).isEqualByComparingTo("400000");
         assertThat(updated.getSplits()).hasSize(2);
         assertThat(updated.getSplits().get(0).getSplitAmount()).isEqualByComparingTo("200000");
+        verify(tripEventPublisher).publish(10L, TripEvent.EXPENSE_UPDATED, updated, "owner@test.com");
     }
 
     @Test
@@ -289,6 +296,7 @@ class ExpenseServiceTest {
 
         verify(expenseSplitRepository).deleteAllByExpenseId(100L);
         verify(expenseRepository).delete(existing);
+        verify(tripEventPublisher).publish(10L, TripEvent.EXPENSE_DELETED, 100L, "owner@test.com");
     }
 
     @Test
@@ -299,6 +307,7 @@ class ExpenseServiceTest {
 
         assertThatThrownBy(() -> expenseService.deleteExpense(10L, 999L, user1))
                 .isInstanceOf(EntityNotFoundException.class);
+        verifyNoInteractions(tripEventPublisher);
     }
 
     @Test
@@ -395,6 +404,7 @@ class ExpenseServiceTest {
         assertThat(summary.getTotalBudget()).isEqualByComparingTo("8000000");
         assertThat(summary.getRemainingBudget()).isEqualByComparingTo("6800000");
         assertThat(summary.getBudgetUsedPercentage()).isEqualByComparingTo("15.00");
+        verify(tripEventPublisher).publish(10L, TripEvent.BUDGET_UPDATED, summary, "owner@test.com");
     }
 
     @Test
@@ -412,6 +422,7 @@ class ExpenseServiceTest {
                 .thenThrow(new AccessDeniedException("Không có quyền"));
         assertThatThrownBy(() -> expenseService.getBudgetSummary(10L, user2))
                 .isInstanceOf(AccessDeniedException.class);
+        verifyNoInteractions(tripEventPublisher);
     }
 
     @Test

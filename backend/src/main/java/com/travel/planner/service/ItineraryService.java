@@ -4,6 +4,7 @@ import com.travel.planner.dto.CreateItineraryItemRequest;
 import com.travel.planner.dto.ItineraryItemResponse;
 import com.travel.planner.dto.ReorderItemRequest;
 import com.travel.planner.dto.ReorderItineraryItemRequest;
+import com.travel.planner.dto.TripEvent;
 import com.travel.planner.dto.UpdateItineraryItemRequest;
 import com.travel.planner.model.ItineraryItem;
 import com.travel.planner.model.Place;
@@ -47,6 +48,7 @@ public class ItineraryService {
     private final ItineraryItemRepository itineraryItemRepository;
     private final PlaceRepository placeRepository;
     private final TripSecurityService tripSecurityService;
+    private final TripEventPublisher tripEventPublisher;
 
     // Lấy danh sách tất cả địa điểm trong lịch trình theo thứ tự ngày và vị trí
     @Transactional(readOnly = true)
@@ -92,7 +94,10 @@ public class ItineraryService {
                 .build();
 
         ItineraryItem saved = itineraryItemRepository.save(item);
-        return ItineraryItemResponse.fromEntity(saved);
+        ItineraryItemResponse response = ItineraryItemResponse.fromEntity(saved);
+        tripEventPublisher.publish(tripId, TripEvent.PLACE_ADDED, response,
+                TripEventPublisher.resolveActor(currentUser));
+        return response;
     }
 
     // Cập nhật thông tin thời gian tham quan, ghi chú (và tùy chọn đổi vị trí nếu có thông tin thứ tự)
@@ -117,7 +122,7 @@ public class ItineraryService {
             itineraryItemRepository.save(item);
         }
 
-        // Nếu request có kèm theo thông tin kéo thả đổi thứ tự
+        // Nếu request có kèm theo thông tin kéo thả đổi thứ tự (sự kiện ITEM_MOVED sẽ được phát trong reorderItineraryItem)
         if (request.getPrevItemId() != null || request.getNextItemId() != null || request.getOrderIndex() != null) {
             ReorderItineraryItemRequest reorderRequest = ReorderItineraryItemRequest.builder()
                     .prevItemId(request.getPrevItemId())
@@ -127,7 +132,10 @@ public class ItineraryService {
             return reorderItineraryItem(tripId, itemId, reorderRequest, currentUser);
         }
 
-        return ItineraryItemResponse.fromEntity(item);
+        ItineraryItemResponse response = ItineraryItemResponse.fromEntity(item);
+        tripEventPublisher.publish(tripId, TripEvent.ITEM_UPDATED, response,
+                TripEventPublisher.resolveActor(currentUser));
+        return response;
     }
 
     // Xóa cứng một địa điểm khỏi lịch trình
@@ -139,6 +147,8 @@ public class ItineraryService {
                 .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy mục lịch trình với ID: " + itemId));
 
         itineraryItemRepository.delete(item);
+        tripEventPublisher.publish(tripId, TripEvent.ITEM_DELETED, itemId,
+                TripEventPublisher.resolveActor(currentUser));
     }
 
     // Thay đổi thứ tự địa điểm khi kéo thả (chia đôi orderIndex, tự rebalance khi đạt giới hạn)
@@ -179,25 +189,27 @@ public class ItineraryService {
                 item.setPositionIndex(desiredIndex);
                 itineraryItemRepository.save(item);
             }
-            return ItineraryItemResponse.fromEntity(item);
+        } else {
+            // Trường hợp 2: Kéo thả dựa trên vị trí liền trước (prevItemId) và liền sau (nextItemId)
+            ItineraryItem prevItem = null;
+            if (request.getPrevItemId() != null) {
+                prevItem = itineraryItemRepository.findByItemIdAndTrip_TripId(request.getPrevItemId(), tripId)
+                        .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy địa điểm liền trước với ID: " + request.getPrevItemId()));
+            }
+
+            ItineraryItem nextItem = null;
+            if (request.getNextItemId() != null) {
+                nextItem = itineraryItemRepository.findByItemIdAndTrip_TripId(request.getNextItemId(), tripId)
+                        .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy địa điểm liền sau với ID: " + request.getNextItemId()));
+            }
+
+            applyMidpointOrRebalance(otherItems, item, prevItem, nextItem);
         }
 
-        // Trường hợp 2: Kéo thả dựa trên vị trí liền trước (prevItemId) và liền sau (nextItemId)
-        ItineraryItem prevItem = null;
-        if (request.getPrevItemId() != null) {
-            prevItem = itineraryItemRepository.findByItemIdAndTrip_TripId(request.getPrevItemId(), tripId)
-                    .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy địa điểm liền trước với ID: " + request.getPrevItemId()));
-        }
-
-        ItineraryItem nextItem = null;
-        if (request.getNextItemId() != null) {
-            nextItem = itineraryItemRepository.findByItemIdAndTrip_TripId(request.getNextItemId(), tripId)
-                    .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy địa điểm liền sau với ID: " + request.getNextItemId()));
-        }
-
-        applyMidpointOrRebalance(otherItems, item, prevItem, nextItem);
-
-        return ItineraryItemResponse.fromEntity(item);
+        ItineraryItemResponse response = ItineraryItemResponse.fromEntity(item);
+        tripEventPublisher.publish(tripId, TripEvent.ITEM_MOVED, response,
+                TripEventPublisher.resolveActor(currentUser));
+        return response;
     }
 
     /**
@@ -284,9 +296,12 @@ public class ItineraryService {
                 .thenComparing(ItineraryItem::getPositionIndex, Comparator.nullsLast(Double::compareTo))
                 .thenComparing(ItineraryItem::getItemId, Comparator.nullsLast(Long::compareTo)));
 
-        return allItems.stream()
+        List<ItineraryItemResponse> result = allItems.stream()
                 .map(ItineraryItemResponse::fromEntity)
                 .toList();
+        tripEventPublisher.publish(tripId, TripEvent.ITINERARY_REORDERED, result,
+                TripEventPublisher.resolveActor(currentUser));
+        return result;
     }
 
     // So sánh thứ tự item trong cùng một ngày đảm bảo tính bắc cầu (strict weak ordering) khi chuẩn hóa

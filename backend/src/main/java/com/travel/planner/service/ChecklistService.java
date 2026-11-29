@@ -2,6 +2,7 @@ package com.travel.planner.service;
 
 import com.travel.planner.dto.ChecklistItemRequest;
 import com.travel.planner.dto.ChecklistItemResponse;
+import com.travel.planner.dto.TripEvent;
 import com.travel.planner.model.ChecklistItem;
 import com.travel.planner.model.Trip;
 import com.travel.planner.model.User;
@@ -26,6 +27,7 @@ public class ChecklistService {
 
     private final ChecklistItemRepository checklistItemRepository;
     private final TripSecurityService tripSecurityService;
+    private final TripEventPublisher tripEventPublisher;
     private final EntityManager entityManager;
 
     // Lấy toàn bộ danh sách món đồ hành lý của chuyến đi
@@ -53,7 +55,10 @@ public class ChecklistService {
 
         ChecklistItem saved = checklistItemRepository.saveAndFlush(item);
         entityManager.refresh(saved);
-        return ChecklistItemResponse.fromEntity(saved);
+        ChecklistItemResponse response = ChecklistItemResponse.fromEntity(saved);
+        tripEventPublisher.publish(tripId, TripEvent.CHECKLIST_ADDED, response,
+                TripEventPublisher.resolveActor(currentUser));
+        return response;
     }
 
     // Cập nhật thông tin món đồ hành lý
@@ -77,7 +82,10 @@ public class ChecklistService {
 
         ChecklistItem updated = checklistItemRepository.saveAndFlush(item);
         entityManager.refresh(updated);
-        return ChecklistItemResponse.fromEntity(updated);
+        ChecklistItemResponse response = ChecklistItemResponse.fromEntity(updated);
+        tripEventPublisher.publish(tripId, TripEvent.CHECKLIST_UPDATED, response,
+                TripEventPublisher.resolveActor(currentUser));
+        return response;
     }
 
     // Đảo trạng thái hoàn thành (isCompleted) của một món đồ hành lý
@@ -90,7 +98,10 @@ public class ChecklistService {
 
         ChecklistItem updated = checklistItemRepository.saveAndFlush(item);
         entityManager.refresh(updated);
-        return ChecklistItemResponse.fromEntity(updated);
+        ChecklistItemResponse response = ChecklistItemResponse.fromEntity(updated);
+        tripEventPublisher.publish(tripId, TripEvent.CHECKLIST_UPDATED, response,
+                TripEventPublisher.resolveActor(currentUser));
+        return response;
     }
 
     // Xóa một món đồ hành lý khỏi chuyến đi
@@ -100,6 +111,8 @@ public class ChecklistService {
 
         ChecklistItem item = findItemInTrip(tripId, itemId);
         checklistItemRepository.delete(item);
+        tripEventPublisher.publish(tripId, TripEvent.CHECKLIST_DELETED, itemId,
+                TripEventPublisher.resolveActor(currentUser));
     }
 
     private ChecklistItem findItemInTrip(Long tripId, Long itemId) {

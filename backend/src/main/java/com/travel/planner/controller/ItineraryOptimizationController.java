@@ -1,10 +1,13 @@
 package com.travel.planner.controller;
 
 import com.travel.planner.dto.OptimizationResponse;
+import com.travel.planner.dto.TripEvent;
 import com.travel.planner.model.ItineraryItem;
+import com.travel.planner.model.User;
 import com.travel.planner.security.CustomUserDetails;
 import com.travel.planner.security.TripSecurityService;
 import com.travel.planner.service.ItineraryItemService;
+import com.travel.planner.service.TripEventPublisher;
 import com.travel.planner.util.RouteOptimizer;
 import com.travel.planner.util.RouteOptimizer.Coordinate;
 import io.swagger.v3.oas.annotations.Operation;
@@ -31,6 +34,7 @@ public class ItineraryOptimizationController {
 
     private final ItineraryItemService itineraryItemService;
     private final TripSecurityService tripSecurityService;
+    private final TripEventPublisher tripEventPublisher;
 
     @PostMapping("/{tripId}/optimize")
     @Transactional
@@ -40,7 +44,8 @@ public class ItineraryOptimizationController {
             @RequestParam("dayNumber") Integer dayNumber,
             @AuthenticationPrincipal CustomUserDetails currentUser) {
 
-        tripSecurityService.getTripIfMember(tripId, currentUser != null ? currentUser.getUser() : null);
+        User actorUser = currentUser != null ? currentUser.getUser() : null;
+        tripSecurityService.getTripIfMember(tripId, actorUser);
 
         // 1. Load items for the given trip & day, ordered by current positionIndex
         List<ItineraryItem> items = itineraryItemService.getItemsByTripAndDay(tripId, dayNumber);
@@ -72,6 +77,8 @@ public class ItineraryOptimizationController {
 
         // 6. Build response payload using DTOs to avoid lazy proxy serialization issues
         OptimizationResponse response = OptimizationResponse.fromEntities(ordered, before, after);
+        tripEventPublisher.publish(tripId, TripEvent.ITINERARY_OPTIMIZED, response,
+                TripEventPublisher.resolveActor(actorUser));
         return ResponseEntity.ok(response);
     }
 }

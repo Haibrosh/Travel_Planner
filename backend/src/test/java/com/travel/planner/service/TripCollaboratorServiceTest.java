@@ -3,6 +3,7 @@ package com.travel.planner.service;
 import com.travel.planner.dto.CollaboratorResponse;
 import com.travel.planner.dto.InviteLinkResponse;
 import com.travel.planner.dto.JoinTripResponse;
+import com.travel.planner.dto.TripEvent;
 import com.travel.planner.model.Destination;
 import com.travel.planner.model.Trip;
 import com.travel.planner.model.TripMember;
@@ -50,6 +51,9 @@ class TripCollaboratorServiceTest {
 
     @Mock
     private InviteTokenService inviteTokenService;
+
+    @Mock
+    private TripEventPublisher tripEventPublisher;
 
     @Mock
     private EntityManager entityManager;
@@ -149,6 +153,7 @@ class TripCollaboratorServiceTest {
                         && "COLLABORATOR".equals(m.getRole())
                         && "ACTIVE".equals(m.getStatus())));
         verify(entityManager).refresh(any(TripMember.class));
+        verify(tripEventPublisher).publish(eq(10L), eq(TripEvent.MEMBER_JOINED), any(CollaboratorResponse.class), eq("collab@travel.com"));
     }
 
     @Test
@@ -174,6 +179,7 @@ class TripCollaboratorServiceTest {
         assertThat(response.getStatus()).isEqualTo("ACTIVE");
         assertThat(response.getAlreadyMember()).isFalse();
         assertThat(leftMember.getStatus()).isEqualTo("ACTIVE");
+        verify(tripEventPublisher).publish(eq(10L), eq(TripEvent.MEMBER_JOINED), any(CollaboratorResponse.class), eq("collab@travel.com"));
     }
 
     @Test
@@ -201,6 +207,7 @@ class TripCollaboratorServiceTest {
         assertThat(ownerRes.getAlreadyMember()).isTrue();
         assertThat(ownerRes.getRole()).isEqualTo("OWNER");
         verify(tripMemberRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(tripEventPublisher);
     }
 
     @Test
@@ -267,11 +274,13 @@ class TripCollaboratorServiceTest {
         tripCollaboratorService.removeCollaborator(10L, 2L, owner);
         assertThat(activeMember.getStatus()).isEqualTo("LEFT");
         verify(tripMemberRepository, never()).delete(any());
+        verify(tripEventPublisher).publish(10L, TripEvent.MEMBER_LEFT, 2L, "owner@travel.com");
 
         activeMember.setStatus("ACTIVE");
         when(tripSecurityService.isActiveCollaborator(10L, 2L)).thenReturn(true);
         tripCollaboratorService.removeCollaborator(10L, 2L, collaborator);
         assertThat(activeMember.getStatus()).isEqualTo("LEFT");
+        verify(tripEventPublisher).publish(10L, TripEvent.MEMBER_LEFT, 2L, "collab@travel.com");
     }
 
     @Test

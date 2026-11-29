@@ -1,5 +1,6 @@
 package com.travel.planner.service;
 
+import com.travel.planner.dto.TripEvent;
 import com.travel.planner.dto.TripRequest;
 import com.travel.planner.dto.TripResponse;
 import com.travel.planner.model.Destination;
@@ -33,6 +34,7 @@ public class TripService {
     private final DestinationRepository destinationRepository;
     private final ItineraryItemRepository itineraryItemRepository;
     private final TripSecurityService tripSecurityService;
+    private final TripEventPublisher tripEventPublisher;
     private final EntityManager entityManager;
 
     // Tạo chuyến đi mới cho user đang đăng nhập
@@ -103,7 +105,10 @@ public class TripService {
 
         Trip updated = tripRepository.findByIdWithDetails(tripId)
                 .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy chuyến đi với ID: " + tripId));
-        return TripResponse.fromEntity(updated);
+        TripResponse response = TripResponse.fromEntity(updated);
+        tripEventPublisher.publish(tripId, TripEvent.TRIP_UPDATED, response,
+                TripEventPublisher.resolveActor(currentUser));
+        return response;
     }
 
     // Xóa chuyến đi (chỉ chủ sở hữu mới có quyền xóa)
@@ -111,6 +116,8 @@ public class TripService {
     public void deleteTrip(Long tripId, User currentUser) {
         Trip trip = tripSecurityService.getTripIfOwner(tripId, currentUser);
         tripRepository.delete(trip);
+        tripEventPublisher.publish(tripId, TripEvent.TRIP_DELETED, tripId,
+                TripEventPublisher.resolveActor(currentUser));
     }
 
     // Tự động chuyển các địa điểm vượt quá số ngày mới về danh sách chưa xếp ngày
