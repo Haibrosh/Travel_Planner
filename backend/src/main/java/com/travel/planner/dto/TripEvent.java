@@ -12,19 +12,25 @@ import java.time.Instant;
  *
  * <p>Client nhận message này khi subscribe kênh {@code /topic/trips/{tripId}}.</p>
  *
- * <p>Ví dụ các event type:</p>
+ * <p>Các loại sự kiện chuẩn ({@code eventType}) và payload tương ứng:</p>
  * <ul>
- *   <li>{@code ITINERARY_ADDED} – thêm mới điểm đến vào lịch trình</li>
- *   <li>{@code ITINERARY_UPDATED} – cập nhật điểm trong lịch trình</li>
- *   <li>{@code ITINERARY_DELETED} – xóa điểm khỏi lịch trình</li>
- *   <li>{@code ITINERARY_REORDERED} – thay đổi thứ tự lịch trình</li>
- *   <li>{@code EXPENSE_ADDED} – thêm chi phí mới</li>
- *   <li>{@code EXPENSE_UPDATED} – cập nhật chi phí</li>
- *   <li>{@code EXPENSE_DELETED} – xóa chi phí</li>
- *   <li>{@code CHECKLIST_UPDATED} – cập nhật checklist</li>
- *   <li>{@code MEMBER_JOINED} – thành viên mới tham gia</li>
- *   <li>{@code MEMBER_LEFT} – thành viên rời chuyến đi</li>
- *   <li>{@code TRIP_UPDATED} – thông tin chuyến đi thay đổi</li>
+ *   <li>{@link #PLACE_ADDED} – thêm mới điểm đến vào lịch trình ({@code ItineraryItemResponse})</li>
+ *   <li>{@link #ITEM_UPDATED} – cập nhật thông tin điểm trong lịch trình ({@code ItineraryItemResponse})</li>
+ *   <li>{@link #ITEM_DELETED} – xóa điểm khỏi lịch trình ({@code Long itemId})</li>
+ *   <li>{@link #ITEM_MOVED} – kéo thả di chuyển / đổi thứ tự một điểm ({@code ItineraryItemResponse})</li>
+ *   <li>{@link #ITINERARY_REORDERED} – sắp xếp lại hàng loạt lịch trình ({@code List<ItineraryItemResponse>})</li>
+ *   <li>{@link #ITINERARY_OPTIMIZED} – tối ưu lộ trình theo ngày ({@code OptimizationResponse} / {@code RouteOptimizationResponse})</li>
+ *   <li>{@link #BUDGET_UPDATED} – cập nhật ngân sách dự kiến chuyến đi ({@code BudgetSummaryResponse})</li>
+ *   <li>{@link #EXPENSE_ADDED} – thêm chi phí mới ({@code ExpenseResponse})</li>
+ *   <li>{@link #EXPENSE_UPDATED} – cập nhật chi phí ({@code ExpenseResponse})</li>
+ *   <li>{@link #EXPENSE_DELETED} – xóa chi phí ({@code Long expenseId})</li>
+ *   <li>{@link #CHECKLIST_ADDED} – thêm mới mục hành lý ({@code ChecklistItemResponse})</li>
+ *   <li>{@link #CHECKLIST_UPDATED} – cập nhật hoặc đảo trạng thái mục hành lý ({@code ChecklistItemResponse})</li>
+ *   <li>{@link #CHECKLIST_DELETED} – xóa mục hành lý ({@code Long itemId})</li>
+ *   <li>{@link #TRIP_UPDATED} – thông tin chuyến đi thay đổi ({@code TripResponse})</li>
+ *   <li>{@link #TRIP_DELETED} – chuyến đi bị xóa ({@code Long tripId})</li>
+ *   <li>{@link #MEMBER_JOINED} – thành viên mới tham gia ({@code CollaboratorResponse})</li>
+ *   <li>{@link #MEMBER_LEFT} – thành viên rời / bị xóa khỏi chuyến đi ({@code Long userId})</li>
  * </ul>
  */
 @Data
@@ -33,8 +39,33 @@ import java.time.Instant;
 @AllArgsConstructor
 public class TripEvent {
 
+    // Itinerary events
+    public static final String PLACE_ADDED = "PLACE_ADDED";
+    public static final String ITEM_UPDATED = "ITEM_UPDATED";
+    public static final String ITEM_DELETED = "ITEM_DELETED";
+    public static final String ITEM_MOVED = "ITEM_MOVED";
+    public static final String ITINERARY_REORDERED = "ITINERARY_REORDERED";
+    public static final String ITINERARY_OPTIMIZED = "ITINERARY_OPTIMIZED";
+
+    // Budget & Expense events
+    public static final String BUDGET_UPDATED = "BUDGET_UPDATED";
+    public static final String EXPENSE_ADDED = "EXPENSE_ADDED";
+    public static final String EXPENSE_UPDATED = "EXPENSE_UPDATED";
+    public static final String EXPENSE_DELETED = "EXPENSE_DELETED";
+
+    // Checklist events
+    public static final String CHECKLIST_ADDED = "CHECKLIST_ADDED";
+    public static final String CHECKLIST_UPDATED = "CHECKLIST_UPDATED";
+    public static final String CHECKLIST_DELETED = "CHECKLIST_DELETED";
+
+    // Trip & Collaborator events
+    public static final String TRIP_UPDATED = "TRIP_UPDATED";
+    public static final String TRIP_DELETED = "TRIP_DELETED";
+    public static final String MEMBER_JOINED = "MEMBER_JOINED";
+    public static final String MEMBER_LEFT = "MEMBER_LEFT";
+
     /**
-     * Loại sự kiện (ví dụ: ITINERARY_ADDED, EXPENSE_DELETED, ...).
+     * Loại sự kiện (ví dụ: PLACE_ADDED, ITEM_MOVED, BUDGET_UPDATED, ...).
      */
     private String eventType;
 

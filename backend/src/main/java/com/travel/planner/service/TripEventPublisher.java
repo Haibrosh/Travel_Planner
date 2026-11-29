@@ -1,10 +1,13 @@
 package com.travel.planner.service;
 
 import com.travel.planner.dto.TripEvent;
+import com.travel.planner.model.User;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
 
@@ -15,14 +18,17 @@ import java.time.Instant;
  * <p>Cách dùng trong các service khác:</p>
  * <pre>{@code
  *   // Sau khi thêm item vào lịch trình:
- *   tripEventPublisher.publish(tripId, "ITINERARY_ADDED", savedItemResponse, currentUserEmail);
+ *   tripEventPublisher.publish(tripId, TripEvent.PLACE_ADDED, savedItemResponse,
+ *           TripEventPublisher.resolveActor(currentUser));
  *
  *   // Sau khi xóa chi phí:
- *   tripEventPublisher.publish(tripId, "EXPENSE_DELETED", expenseId, currentUserEmail);
+ *   tripEventPublisher.publish(tripId, TripEvent.EXPENSE_DELETED, expenseId,
+ *           TripEventPublisher.resolveActor(currentUser));
  * }</pre>
  *
- * <p>Client nhận được {@link TripEvent} với đầy đủ thông tin: loại sự kiện, tripId,
- * payload chi tiết, ai thực hiện, và timestamp.</p>
+ * <p>Khi được gọi trong một Spring transaction đang hoạt động, sự kiện sẽ được phát ngay
+ * sau khi transaction commit thành công ({@code afterCommit}) để tránh phát sự kiện ma
+ * nếu rollback và đảm bảo client nhận được dữ liệu đã commit.</p>
  */
 @Slf4j
 @Service
@@ -38,26 +44,37 @@ public class TripEventPublisher {
     private static final String TRIP_TOPIC_PREFIX = "/topic/trips/";
 
     /**
+     * Trích xuất định danh người thực hiện sự kiện từ {@link User}.
+     * Ưu tiên email; nếu email null/trống thì fallback sang username.
+     *
+     * @param user người dùng thực hiện thao tác
+     * @return email, username, hoặc {@code null} nếu {@code user == null}
+     */
+    public static String resolveActor(User user) {
+        if (user == null) {
+            return null;
+        }
+        if (user.getEmail() != null && !user.getEmail().isBlank()) {
+            return user.getEmail();
+        }
+        return user.getUsername();
+    }
+
+    /**
      * Phát một sự kiện tới tất cả thành viên đang mở (subscribe) chuyến đi.
      *
      * @param tripId      ID chuyến đi
-     * @param eventType   loại sự kiện (ITINERARY_ADDED, EXPENSE_DELETED, ...)
+     * @param eventType   loại sự kiện (PLACE_ADDED, ITEM_MOVED, BUDGET_UPDATED, ...)
      * @param payload     dữ liệu kèm theo (DTO response hoặc ID)
      * @param triggeredBy email/tên người gây ra sự kiện
      */
     public void publish(Long tripId, String eventType, Object payload, String triggeredBy) {
-        TripEvent event = TripEvent.builder()
-                .eventType(eventType)
-                .tripId(tripId)
-                .payload(payload)
-                .triggeredBy(triggeredBy)
-                .timestamp(Instant.now())
-                .build();
-
-        String destination = TRIP_TOPIC_PREFIX + tripId;
-        messagingTemplate.convertAndSend(destination, event);
-
-        log.info("Đã phát sự kiện [{}] tới {} bởi '{}'", eventType, destination, triggeredBy);
+        if (tripId == null) {
+            log.warn("Bỏ qua phát sự kiện [{}] vì tripId bị null", eventType);
+            return;
+        }
+        TripEvent event = buildEvent(tripId, eventType, payload, triggeredBy);
+        dispatch(TRIP_TOPIC_PREFIX + tripId, event);
     }
 
     /**
@@ -71,19 +88,46 @@ public class TripEventPublisher {
      * @param triggeredBy email/tên người gây ra sự kiện
      */
     public void publishToSubChannel(Long tripId, String subChannel,
-                                     String eventType, Object payload, String triggeredBy) {
-        TripEvent event = TripEvent.builder()
+                                    String eventType, Object payload, String triggeredBy) {
+        if (tripId == null) {
+            log.warn("Bỏ qua phát sự kiện [{}] tới subChannel '{}' vì tripId bị null", eventType, subChannel);
+            return;
+        }
+        TripEvent event = buildEvent(tripId, eventType, payload, triggeredBy);
+        dispatch(TRIP_TOPIC_PREFIX + tripId + "/" + subChannel, event);
+    }
+
+    private TripEvent buildEvent(Long tripId, String eventType, Object payload, String triggeredBy) {
+        return TripEvent.builder()
                 .eventType(eventType)
                 .tripId(tripId)
                 .payload(payload)
                 .triggeredBy(triggeredBy)
                 .timestamp(Instant.now())
                 .build();
+    }
 
-        String destination = TRIP_TOPIC_PREFIX + tripId + "/" + subChannel;
-        messagingTemplate.convertAndSend(destination, event);
+    private void dispatch(String destination, TripEvent event) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()
+                && TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    sendNow(destination, event);
+                }
+            });
+            return;
+        }
+        sendNow(destination, event);
+    }
 
-        log.info("Đã phát sự kiện [{}] tới {} bởi '{}'", eventType, destination, triggeredBy);
+    private void sendNow(String destination, TripEvent event) {
+        try {
+            messagingTemplate.convertAndSend(destination, event);
+            log.info("Đã phát sự kiện [{}] tới {} bởi '{}'", event.getEventType(), destination, event.getTriggeredBy());
+        } catch (Exception ex) {
+            log.error("Không thể phát sự kiện [{}] tới {}: {}", event.getEventType(), destination, ex.getMessage(), ex);
+        }
     }
 }
 

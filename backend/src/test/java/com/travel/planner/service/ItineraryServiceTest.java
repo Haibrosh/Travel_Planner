@@ -4,6 +4,7 @@ import com.travel.planner.dto.CreateItineraryItemRequest;
 import com.travel.planner.dto.ItineraryItemResponse;
 import com.travel.planner.dto.ReorderItemRequest;
 import com.travel.planner.dto.ReorderItineraryItemRequest;
+import com.travel.planner.dto.TripEvent;
 import com.travel.planner.dto.UpdateItineraryItemRequest;
 import com.travel.planner.model.Destination;
 import com.travel.planner.model.ItineraryItem;
@@ -47,6 +48,9 @@ class ItineraryServiceTest {
 
     @Mock
     private TripSecurityService tripSecurityService;
+
+    @Mock
+    private TripEventPublisher tripEventPublisher;
 
     @InjectMocks
     private ItineraryService itineraryService;
@@ -120,6 +124,7 @@ class ItineraryServiceTest {
         assertThat(responses.get(1).getItemId()).isEqualTo(2L);
         assertThat(responses.get(1).getOrderIndex()).isEqualTo(2.0);
         assertThat(responses.get(0).getPlace().getName()).isEqualTo("Phố cổ Hội An");
+        verifyNoInteractions(tripEventPublisher);
     }
 
     @Test
@@ -148,6 +153,7 @@ class ItineraryServiceTest {
         assertThat(response.getItemId()).isEqualTo(5L);
         assertThat(response.getDayNumber()).isEqualTo(2);
         assertThat(response.getOrderIndex()).isEqualTo(3.0); // max 2.0 + 1.0 = 3.0
+        verify(tripEventPublisher).publish(10L, TripEvent.PLACE_ADDED, response, "test@travel.com");
     }
 
     @Test
@@ -187,6 +193,7 @@ class ItineraryServiceTest {
         assertThatThrownBy(() -> itineraryService.addItineraryItem(10L, request, currentUser))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("vượt quá tổng số ngày");
+        verifyNoInteractions(tripEventPublisher);
     }
 
     @Test
@@ -236,6 +243,7 @@ class ItineraryServiceTest {
         assertThat(updated.getStartTime()).isEqualTo(LocalTime.of(9, 0));
         assertThat(updated.getEndTime()).isEqualTo(LocalTime.of(11, 0));
         assertThat(updated.getNote()).isEqualTo("Mua vé trước 1 ngày");
+        verify(tripEventPublisher).publish(10L, TripEvent.ITEM_UPDATED, updated, "test@travel.com");
     }
 
     @Test
@@ -268,6 +276,8 @@ class ItineraryServiceTest {
         ItineraryItemResponse response = itineraryService.updateItineraryItem(10L, 7L, request, currentUser);
 
         assertThat(response.getOrderIndex()).isEqualTo(1.5); // (1.0 + 2.0) / 2 = 1.5
+        verify(tripEventPublisher, times(1)).publish(10L, TripEvent.ITEM_MOVED, response, "test@travel.com");
+        verifyNoMoreInteractions(tripEventPublisher);
     }
 
     @Test
@@ -288,6 +298,7 @@ class ItineraryServiceTest {
         itineraryService.deleteItineraryItem(10L, 8L, currentUser);
 
         verify(itineraryItemRepository, times(1)).delete(existing);
+        verify(tripEventPublisher).publish(10L, TripEvent.ITEM_DELETED, 8L, "test@travel.com");
     }
 
     @Test
@@ -472,6 +483,7 @@ class ItineraryServiceTest {
         ItineraryItemResponse response = itineraryService.reorderItineraryItem(10L, 5L, request, currentUser);
 
         assertThat(response.getOrderIndex()).isEqualTo(1.5);
+        verify(tripEventPublisher).publish(10L, TripEvent.ITEM_MOVED, response, "test@travel.com");
     }
 
     // ==================== CÁC TEST CASE CHO BATCH REORDER & QUYỀN TRUY CẬP ====================
@@ -499,6 +511,7 @@ class ItineraryServiceTest {
         assertThat(result).extracting(ItineraryItemResponse::getItemId).containsExactly(3L, 1L, 2L);
         assertThat(result).extracting(ItineraryItemResponse::getOrderIndex).containsExactly(1.0, 2.0, 3.0);
         verify(itineraryItemRepository, times(1)).saveAll(anyList());
+        verify(tripEventPublisher).publish(10L, TripEvent.ITINERARY_REORDERED, result, "test@travel.com");
     }
 
     @Test
@@ -646,7 +659,7 @@ class ItineraryServiceTest {
         assertThatThrownBy(() -> itineraryService.reorderItineraryItem(10L, 1L, reorderReq, outsider))
                 .isInstanceOf(AccessDeniedException.class);
 
-        verifyNoInteractions(itineraryItemRepository, placeRepository);
+        verifyNoInteractions(itineraryItemRepository, placeRepository, tripEventPublisher);
     }
 
     // ==================== CÁC TEST CASE BỔ SUNG ĐẠT ĐỘ PHỦ CAO ====================
