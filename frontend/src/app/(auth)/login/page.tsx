@@ -6,9 +6,22 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { authService } from '@/services/auth.service';
 import type { LoginRequest } from '@/types/auth';
 
+function resolveSafeRedirect(raw: string | null): string {
+  if (raw && raw.startsWith('/') && !raw.startsWith('//')) {
+    return raw;
+  }
+  return '/';
+}
+
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
+
+  const redirectParam = searchParams.get('redirect');
+  const safeRedirect = resolveSafeRedirect(redirectParam);
+  const registerHref = redirectParam
+    ? `/register?redirect=${encodeURIComponent(redirectParam)}`
+    : '/register';
 
   const [formData, setFormData] = useState<LoginRequest>({
     email: '',
@@ -34,7 +47,7 @@ function LoginForm() {
 
     try {
       await authService.login(formData);
-      router.push('/');
+      router.push(safeRedirect);
     } catch (err: unknown) {
       const apiErr = err as { response?: { data?: { message?: string } } };
       setError(
@@ -79,6 +92,13 @@ function LoginForm() {
           Chào mừng bạn quay trở lại cùng những hành trình mới
         </p>
       </div>
+
+      {/* Invite Redirect Notice */}
+      {safeRedirect.startsWith('/trips/join') && (
+        <div className="mb-4 rounded-xl bg-teal-50 border border-teal-200 px-4 py-3 text-xs font-semibold text-[#0F766E]">
+          Đăng nhập để tiếp tục xác nhận lời mời tham gia chuyến đi chung.
+        </div>
+      )}
 
       {/* Registration Success Banner */}
       {showRegisteredSuccess && (
@@ -156,7 +176,7 @@ function LoginForm() {
       <div className="space-y-2.5 text-center text-xs">
         <p className="text-[#64748B]">
           Chưa có tài khoản?{' '}
-          <Link href="/register" className="font-bold text-[#0F766E] hover:text-[#14B8A6]">
+          <Link href={registerHref} className="font-bold text-[#0F766E] hover:text-[#14B8A6]">
             Đăng ký ngay
           </Link>
         </p>

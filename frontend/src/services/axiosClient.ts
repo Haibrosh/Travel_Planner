@@ -37,7 +37,12 @@ axiosClient.interceptors.response.use(
       if (typeof window !== 'undefined') {
         localStorage.removeItem('accessToken');
         localStorage.removeItem('userInfo');
-        window.location.replace(new URL('/login', window.location.origin).href);
+        const currentPath = `${window.location.pathname}${window.location.search}`;
+        const loginUrl = new URL('/login', window.location.origin);
+        if (currentPath.startsWith('/trips/join')) {
+          loginUrl.searchParams.set('redirect', currentPath);
+        }
+        window.location.replace(loginUrl.href);
       }
     }
     return Promise.reject(error);

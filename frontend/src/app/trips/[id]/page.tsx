@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useTrip } from '@/hooks/useTrips';
 import { useTripUiStore, type TripTab } from '@/store/useTripUiStore';
+import { useCollabUiStore } from '@/store/useCollabUiStore';
 import ItineraryTab from '@/components/trips/workspace/ItineraryTab';
 import BudgetTab from '@/components/trips/workspace/BudgetTab';
 import ChecklistTab from '@/components/trips/workspace/ChecklistTab';
@@ -28,6 +29,7 @@ export default function TripWorkspacePage({ params }: PageProps) {
   const { id } = use(params);
   const { data: trip, isLoading, isError, error } = useTrip(id);
   const { activeTab, setActiveTab, setSelectedTripId } = useTripUiStore();
+  const openInviteModal = useCollabUiStore((s) => s.openInviteModal);
 
   useEffect(() => {
     if (id) {
@@ -152,7 +154,10 @@ export default function TripWorkspacePage({ params }: PageProps) {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setActiveTab('collab')}
+              onClick={() => {
+                setActiveTab('collab');
+                openInviteModal();
+              }}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-[#0F172A] hover:border-teal-400 hover:bg-teal-50/40 transition-colors cursor-pointer"
             >
               <Share2 className="w-3.5 h-3.5 text-[#14B8A6]" />
@@ -189,7 +194,7 @@ export default function TripWorkspacePage({ params }: PageProps) {
       <main className="flex-1 overflow-y-auto">
         {activeTab === 'itinerary' && <ItineraryTab trip={trip} />}
         {activeTab === 'budget' && <BudgetTab trip={trip} />}
-        {activeTab === 'checklist' && <ChecklistTab />}
+        {activeTab === 'checklist' && <ChecklistTab trip={trip} />}
         {activeTab === 'collab' && <CollabTab trip={trip} />}
       </main>
     </div>

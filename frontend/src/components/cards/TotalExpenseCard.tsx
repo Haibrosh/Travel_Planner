@@ -9,6 +9,9 @@ export interface ExpenseItem {
   amount: number;
   category: string;
   paidBy: string;
+  paidByUserId?: number | null;
+  expenseDate?: string;
+  notes?: string | null;
 }
 
 export interface TotalExpenseCardProps {
