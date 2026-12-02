@@ -2,6 +2,7 @@ package com.travel.planner.repository;
 
 import com.travel.planner.model.Expense;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -46,4 +47,9 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
             ORDER BY SUM(e.amount) DESC, e.category ASC
             """)
     List<ExpenseCategorySummaryProjection> findCategorySummariesByTripId(@Param("tripId") Long tripId);
+
+    // Xóa toàn bộ khoản chi của chuyến đi trước khi xóa trip
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM Expense e WHERE e.trip.tripId = :tripId")
+    void deleteAllByTripId(@Param("tripId") Long tripId);
 }

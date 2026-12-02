@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { authService } from '@/services/auth.service';
 import type { RegisterRequest } from '@/types/auth';
 
@@ -10,8 +10,14 @@ interface RegisterFormData extends RegisterRequest {
   confirmPassword: string;
 }
 
-export default function RegisterPage() {
+function RegisterForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectParam = searchParams.get('redirect');
+
+  const loginHref = redirectParam
+    ? `/login?redirect=${encodeURIComponent(redirectParam)}`
+    : '/login';
 
   const [formData, setFormData] = useState<RegisterFormData>({
     username: '',
@@ -52,8 +58,10 @@ export default function RegisterPage() {
         email: formData.email,
         password: formData.password,
       });
-      // Đăng ký xong → chuyển sang trang login
-      router.push('/login?registered=true');
+      const nextLogin = redirectParam
+        ? `/login?registered=true&redirect=${encodeURIComponent(redirectParam)}`
+        : '/login?registered=true';
+      router.push(nextLogin);
     } catch (err: unknown) {
       const apiErr = err as { response?: { data?: { message?: string } } };
       setError(
@@ -98,6 +106,13 @@ export default function RegisterPage() {
           Đồng bộ lịch trình, bản đồ và chi phí chuyến đi cùng bạn bè
         </p>
       </div>
+
+      {/* Invite Redirect Notice */}
+      {redirectParam && redirectParam.startsWith('/trips/join') && (
+        <div className="mb-4 rounded-xl bg-teal-50 border border-teal-200 px-4 py-3 text-xs font-semibold text-[#0F766E]">
+          Sau khi tạo tài khoản và đăng nhập, bạn sẽ được đưa thẳng vào chuyến đi được mời.
+        </div>
+      )}
 
       {/* Error Banner */}
       {error && (
@@ -198,10 +213,18 @@ export default function RegisterPage() {
       {/* Switch to Login */}
       <p className="mt-6 text-center text-xs text-[#64748B]">
         Đã có tài khoản?{' '}
-        <Link href="/login" className="font-bold text-[#0F766E] hover:text-[#14B8A6]">
+        <Link href={loginHref} className="font-bold text-[#0F766E] hover:text-[#14B8A6]">
           Đăng nhập
         </Link>
       </p>
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={null}>
+      <RegisterForm />
+    </Suspense>
   );
 }

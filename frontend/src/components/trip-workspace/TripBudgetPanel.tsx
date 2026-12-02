@@ -2,27 +2,43 @@
 
 import React, { useMemo, useState } from 'react';
 import {
-  Plus,
-  Trash2,
-  Wallet,
-  Utensils,
+  AlertCircle,
   Car,
-  Ticket,
+  Check,
   Hotel,
+  Pencil,
+  Plus,
+  Ticket,
+  Trash2,
+  Utensils,
+  Wallet,
+  X,
 } from 'lucide-react';
 import type { ExpenseItem } from '@/components/cards/TotalExpenseCard';
 import {
   AddExpenseModal,
   type ExpenseCategory,
+  type ExpenseMemberOption,
 } from '@/components/modals/AddExpenseModal';
 
 export interface TripBudgetPanelProps {
   fundBalance?: number;
   expenses?: ExpenseItem[];
   defaultPaidBy?: string;
-  onUpdateBalance?: (newBalance: number) => void;
-  onAddExpense?: (expense: Omit<ExpenseItem, 'id'>) => void;
-  onDeleteExpense?: (id: string | number) => void;
+  defaultPaidByUserId?: number | null;
+  members?: ExpenseMemberOption[];
+  isLoading?: boolean;
+  isSavingBudget?: boolean;
+  isSubmittingExpense?: boolean;
+  errorMessage?: string | null;
+  onDismissError?: () => void;
+  onUpdateBalance?: (newBalance: number) => void | Promise<void>;
+  onAddExpense?: (expense: Omit<ExpenseItem, 'id'>) => void | Promise<void>;
+  onEditExpense?: (
+    id: string | number,
+    expense: Omit<ExpenseItem, 'id'>
+  ) => void | Promise<void>;
+  onDeleteExpense?: (id: string | number) => void | Promise<void>;
 }
 
 const CATEGORIES: ExpenseCategory[] = [
@@ -74,14 +90,24 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
   fundBalance,
   expenses,
   defaultPaidBy,
+  defaultPaidByUserId = null,
+  members,
+  isLoading = false,
+  isSavingBudget = false,
+  isSubmittingExpense = false,
+  errorMessage = null,
+  onDismissError,
   onUpdateBalance,
   onAddExpense,
+  onEditExpense,
   onDeleteExpense,
 }) => {
   const [internalBudget, setInternalBudget] = useState<number>(fundBalance ?? 10000000);
   const [internalExpenses, setInternalExpenses] = useState<ExpenseItem[]>([]);
+  const [budgetDraft, setBudgetDraft] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<'Tất cả' | ExpenseCategory>('Tất cả');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<ExpenseItem | null>(null);
 
   const budgetAmount =
     onUpdateBalance && fundBalance !== undefined ? fundBalance : internalBudget;
@@ -120,33 +146,90 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
   const formatVND = (val: number) =>
     new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
 
-  const handleBudgetChange = (nextVal: number) => {
-    const safeVal = Math.max(0, nextVal);
+  const commitBudgetDraft = async () => {
+    if (budgetDraft === null) return;
+    const parsed = Math.max(0, Math.round(Number(budgetDraft) || 0));
+    setBudgetDraft(null);
+    if (parsed === budgetAmount) return;
+
     if (onUpdateBalance) {
-      onUpdateBalance(safeVal);
+      await onUpdateBalance(parsed);
     } else {
-      setInternalBudget(safeVal);
+      setInternalBudget(parsed);
     }
   };
 
-  const handleCreateExpense = (newExpensePayload: Omit<ExpenseItem, 'id'>) => {
+  const handleOpenCreateModal = () => {
+    setEditingExpense(null);
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEditModal = (item: ExpenseItem) => {
+    setEditingExpense(item);
+    setIsModalOpen(true);
+  };
+
+  const handleCloseModal = () => {
+    setIsModalOpen(false);
+    setEditingExpense(null);
+  };
+
+  const handleCreateExpense = async (newExpensePayload: Omit<ExpenseItem, 'id'>) => {
     if (onAddExpense) {
-      onAddExpense(newExpensePayload);
+      await onAddExpense(newExpensePayload);
     } else {
       setInternalExpenses((prev) => [{ id: Date.now(), ...newExpensePayload }, ...prev]);
     }
   };
 
-  const handleRemoveExpense = (id: string | number) => {
+  const handleUpdateExpense = async (
+    id: string | number,
+    updatedPayload: Omit<ExpenseItem, 'id'>
+  ) => {
+    if (onEditExpense) {
+      await onEditExpense(id, updatedPayload);
+    } else {
+      setInternalExpenses((prev) =>
+        prev.map((item) =>
+          String(item.id) === String(id) ? { ...item, ...updatedPayload } : item
+        )
+      );
+    }
+  };
+
+  const handleRemoveExpense = async (id: string | number) => {
     if (onDeleteExpense) {
-      onDeleteExpense(id);
+      await onDeleteExpense(id);
     } else {
       setInternalExpenses((prev) => prev.filter((item) => item.id !== id));
     }
   };
 
+  const budgetInputValue = budgetDraft !== null ? budgetDraft : String(budgetAmount);
+  const hasUnsavedBudget =
+    budgetDraft !== null && Math.max(0, Math.round(Number(budgetDraft) || 0)) !== budgetAmount;
+
   return (
     <div className="w-full flex flex-col gap-5 animate-in fade-in duration-200 pb-8">
+      {errorMessage && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{errorMessage}</span>
+          </div>
+          {onDismissError && (
+            <button
+              type="button"
+              onClick={onDismissError}
+              className="rounded-lg p-1 text-rose-500 hover:bg-rose-100 cursor-pointer"
+              aria-label="Đóng thông báo lỗi"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      )}
+
       {/* 1. Khung tổng ngân sách dự kiến & thanh tiến độ chi tiêu */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -159,14 +242,14 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                 CHI PHÍ
               </h2>
               <p className="text-xs text-slate-500">
-                Tổng ngân sách dự kiến & tiến độ chi tiêu
+                Tổng ngân sách dự kiến & tiến độ chi tiêu đồng bộ thời gian thực
               </p>
             </div>
           </div>
 
           <button
             type="button"
-            onClick={() => setIsModalOpen(true)}
+            onClick={handleOpenCreateModal}
             className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 px-3.5 py-2 text-xs font-bold text-white transition-colors cursor-pointer"
           >
             <Plus className="w-4 h-4" />
@@ -176,19 +259,54 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
-            <span className="text-[11px] font-bold text-slate-500">Tổng ngân sách dự kiến</span>
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[11px] font-bold text-slate-500">
+                Tổng ngân sách dự kiến
+              </span>
+              {isSavingBudget && (
+                <span className="text-[10px] font-bold text-teal-600">Đang lưu...</span>
+              )}
+            </div>
             <p className="mt-1 text-base font-extrabold text-slate-900 tabular-nums">
               {formatVND(budgetAmount)}
             </p>
-            <input
-              type="number"
-              min={0}
-              step={100000}
-              value={budgetAmount}
-              onChange={(e) => handleBudgetChange(Number(e.target.value) || 0)}
-              aria-label="Ngân sách dự kiến"
-              className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 tabular-nums focus:border-teal-500 focus:outline-none"
-            />
+            <div className="mt-2 flex items-center gap-1.5">
+              <input
+                type="number"
+                min={0}
+                step={100000}
+                value={budgetInputValue}
+                onChange={(e) => setBudgetDraft(e.target.value)}
+                onBlur={() => {
+                  void commitBudgetDraft();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void commitBudgetDraft();
+                  } else if (e.key === 'Escape') {
+                    setBudgetDraft(null);
+                  }
+                }}
+                aria-label="Ngân sách dự kiến"
+                placeholder="Nhập ngân sách dự kiến..."
+                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 tabular-nums focus:border-teal-500 focus:outline-none"
+              />
+              {hasUnsavedBudget && (
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    void commitBudgetDraft();
+                  }}
+                  title="Lưu ngân sách dự kiến"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-teal-600 hover:bg-teal-700 px-2 py-1 text-[11px] font-bold text-white cursor-pointer"
+                >
+                  <Check className="w-3 h-3" />
+                  <span>Lưu</span>
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
@@ -197,7 +315,7 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
               {formatVND(totalSpent)}
             </p>
             <span className="mt-2 inline-block text-[11px] font-semibold text-slate-500 tabular-nums">
-              {spentPercent}% ngân sách
+              {budgetAmount > 0 ? `${spentPercent}% ngân sách` : `${activeExpenses.length} khoản chi`}
             </span>
           </div>
 
@@ -211,7 +329,11 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
               {formatVND(remaining)}
             </p>
             <span className="mt-2 inline-block text-[11px] font-semibold text-slate-500">
-              {remaining < 0 ? 'Vượt ngân sách' : 'Trong hạn mức'}
+              {budgetAmount === 0
+                ? 'Chưa đặt hạn mức ngân sách'
+                : remaining < 0
+                  ? 'Vượt ngân sách'
+                  : 'Trong hạn mức'}
             </span>
           </div>
         </div>
@@ -298,9 +420,23 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
           </div>
         </div>
 
-        {filteredExpenses.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-500">
-            Chưa có khoản chi nào trong danh mục này.
+        {isLoading ? (
+          <div className="p-8 text-center text-xs font-semibold text-slate-400 animate-pulse">
+            Đang tải dữ liệu chi phí từ máy chủ...
+          </div>
+        ) : filteredExpenses.length === 0 ? (
+          <div className="p-8 text-center space-y-2">
+            <p className="text-xs font-semibold text-slate-500">
+              Chưa có khoản chi nào trong danh mục này.
+            </p>
+            <button
+              type="button"
+              onClick={handleOpenCreateModal}
+              className="inline-flex items-center gap-1 text-xs font-bold text-teal-700 hover:text-teal-800 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Tạo khoản chi đầu tiên</span>
+            </button>
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
@@ -315,23 +451,43 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                     <p className="text-xs font-extrabold text-slate-900 truncate">
                       {item.title}
                     </p>
-                    <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-500">
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
                       <span
                         className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-bold ${CATEGORY_META[cat].badge}`}
                       >
                         {cat}
                       </span>
-                      {item.paidBy && <span>• {item.paidBy}</span>}
+                      {item.paidBy && <span>• @{item.paidBy}</span>}
+                      {item.expenseDate && (
+                        <span className="tabular-nums text-slate-400">
+                          • {item.expenseDate}
+                        </span>
+                      )}
                     </div>
+                    {item.notes && (
+                      <p className="mt-1 text-[11px] text-slate-400 truncate">
+                        {item.notes}
+                      </p>
+                    )}
                   </div>
 
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className="text-xs font-extrabold text-slate-900 tabular-nums">
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="mr-1.5 text-xs font-extrabold text-slate-900 tabular-nums">
                       {formatVND(Number(item.amount) || 0)}
                     </span>
                     <button
                       type="button"
-                      onClick={() => handleRemoveExpense(item.id)}
+                      onClick={() => handleOpenEditModal(item)}
+                      title="Chỉnh sửa khoản chi"
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-teal-50 hover:text-teal-700 transition-colors cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void handleRemoveExpense(item.id);
+                      }}
                       title="Xóa khoản chi"
                       className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
                     >
@@ -345,12 +501,17 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
         )}
       </div>
 
-      {/* 4. Modal thêm khoản chi (tách file riêng) */}
+      {/* 4. Modal thêm / chỉnh sửa khoản chi */}
       <AddExpenseModal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={handleCloseModal}
         onAddExpense={handleCreateExpense}
+        onEditExpense={handleUpdateExpense}
+        initialExpense={editingExpense}
         defaultPaidBy={defaultPaidBy}
+        defaultPaidByUserId={defaultPaidByUserId}
+        members={members}
+        isSubmitting={isSubmittingExpense}
       />
     </div>
   );
