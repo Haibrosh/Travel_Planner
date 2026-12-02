@@ -44,7 +44,8 @@ public class AuthService {
                 .email(request.getEmail())
                 .username(username)
                 .password(passwordEncoder.encode(request.getPassword()))
-                // .role("ROLE_USER") // Tạm ẩn gán role
+                .role("ROLE_USER")
+                .isLocked(false)
                 .build();
 
         userRepository.save(user);
@@ -56,7 +57,7 @@ public class AuthService {
                 .token(jwtToken)
                 .email(user.getEmail())
                 .username(user.getUsername())
-                // .role("ROLE_USER") // Tạm ẩn role trả về
+                .role(user.getRole())
                 .build();
     }
 
@@ -80,7 +81,7 @@ public class AuthService {
                 .token(jwtToken)
                 .email(user.getEmail())
                 .username(user.getUsername())
-                // .role("ROLE_USER") // Tạm ẩn role trả về
+                .role(user.getRole())
                 .build();
     }
 }

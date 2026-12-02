@@ -1,11 +1,14 @@
 package com.travel.planner.security;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.travel.planner.dto.ErrorResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -26,6 +29,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 
@@ -46,7 +50,7 @@ public class SecurityConfig {
     private String allowedOrigins;
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper) throws Exception {
         http
             .csrf(AbstractHttpConfigurer::disable)
             // Bật CORS, dùng bean corsConfigurationSource() bên dưới
@@ -62,13 +66,27 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET,
                         "/api/v1/destinations/**", "/api/destinations/**",
                         "/api/v1/places/**", "/api/places/**").permitAll()
-                // Tạm thời comment ẩn phân quyền role admin, sau này dùng thì mở lại:
-                // .requestMatchers("/admin/**").hasRole("ADMIN")
+                // Phân quyền Admin: chỉ ROLE_ADMIN được truy cập toàn bộ API quản trị
+                .requestMatchers("/api/v1/admin/**", "/admin/**").hasRole("ADMIN")
                 // Mọi request còn lại đều phải có JWT Token hợp lệ
                 .anyRequest().authenticated()
             )
-            // Thiếu hoặc sai token -> trả 401 để FE biết cần đăng nhập lại (mặc định Spring trả 403)
-            .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+            // Thiếu hoặc sai token -> trả 401 để FE biết cần đăng nhập lại; thiếu quyền -> trả 403 JSON chuẩn
+            .exceptionHandling(ex -> ex
+                .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+                .accessDeniedHandler((request, response, accessDeniedException) -> {
+                    response.setStatus(HttpStatus.FORBIDDEN.value());
+                    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                    response.setCharacterEncoding("UTF-8");
+                    ErrorResponse errorBody = ErrorResponse.builder()
+                            .status(HttpStatus.FORBIDDEN.value())
+                            .error("Forbidden")
+                            .message("Bạn không có quyền quản trị viên (ROLE_ADMIN) để truy cập tài nguyên này.")
+                            .timestamp(LocalDateTime.now())
+                            .build();
+                    objectMapper.writeValue(response.getWriter(), errorBody);
+                })
+            )
             // Không lưu session trên server vì dùng JWT (Stateless)
             .sessionManagement(sess -> sess.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authenticationProvider(authenticationProvider())

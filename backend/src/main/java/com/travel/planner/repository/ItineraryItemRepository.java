@@ -68,4 +68,7 @@ public interface ItineraryItemRepository extends JpaRepository<ItineraryItem, Lo
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE ItineraryItem i SET i.dayNumber = NULL WHERE i.trip.tripId = :tripId AND i.dayNumber > :maxDays")
     int unassignItemsExceedingMaxDays(@Param("tripId") Long tripId, @Param("maxDays") Integer maxDays);
+
+    // Kiểm tra địa điểm có đang được sử dụng trong lịch trình nào không (chặn xóa ở Admin API)
+    boolean existsByPlace_PlaceId(Long placeId);
 }

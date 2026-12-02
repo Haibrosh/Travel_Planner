@@ -84,6 +84,11 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
                 throw new IllegalArgumentException("JWT token không hợp lệ hoặc đã hết hạn.");
             }
 
+            if (!userDetails.isAccountNonLocked() || !userDetails.isEnabled()) {
+                log.warn("WebSocket CONNECT bị từ chối: tài khoản '{}' đã bị khóa", username);
+                throw new IllegalArgumentException("Tài khoản đã bị khóa hoặc vô hiệu hóa.");
+            }
+
             // Gắn Authentication vào accessor → tất cả các frame trong session này
             // đều có thể truy xuất Principal thông qua accessor.getUser()
             UsernamePasswordAuthenticationToken authToken =

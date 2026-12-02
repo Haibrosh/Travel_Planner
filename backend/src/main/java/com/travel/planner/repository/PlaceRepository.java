@@ -4,10 +4,12 @@ import com.travel.planner.model.Place;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -274,4 +276,151 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
             @Param("excludePlaceId") Long excludePlaceId,
             @Param("limit") int limit
     );
+
+    @Query(value = """
+            INSERT INTO analytics.places_v2 (
+                source,
+                source_id,
+                fetched_at,
+                name,
+                category,
+                subcategory,
+                address,
+                phone,
+                website,
+                opening_hours,
+                latitude,
+                longitude,
+                geometry,
+                province_code,
+                province_method,
+                rating,
+                review_count,
+                photo_url,
+                created_at,
+                updated_at
+            )
+            SELECT
+                'manual',
+                :sourceId,
+                NOW(),
+                :name,
+                :category,
+                CAST(:subcategory AS varchar(100)),
+                CAST(:address AS text),
+                CAST(:phone AS text),
+                CAST(:website AS text),
+                CAST(:openingHours AS text),
+                CAST(:latitude AS double precision),
+                CAST(:longitude AS double precision),
+                ST_SetSRID(ST_MakePoint(CAST(:longitude AS double precision), CAST(:latitude AS double precision)), 4326),
+                d.province_code,
+                CASE
+                    WHEN ST_Covers(d.geometry, ST_SetSRID(ST_MakePoint(CAST(:longitude AS double precision), CAST(:latitude AS double precision)), 4326))
+                    THEN 'within'
+                    ELSE 'nearest'
+                END,
+                CAST(:rating AS numeric(3,2)),
+                CAST(:reviewCount AS integer),
+                CAST(:photoUrl AS text),
+                NOW(),
+                NOW()
+            FROM analytics.destinations_v2 d
+            WHERE d.province_code = :provinceCode
+            RETURNING place_id
+            """, nativeQuery = true)
+    Long insertManualPlace(
+            @Param("sourceId") String sourceId,
+            @Param("name") String name,
+            @Param("category") String category,
+            @Param("subcategory") String subcategory,
+            @Param("address") String address,
+            @Param("phone") String phone,
+            @Param("website") String website,
+            @Param("openingHours") String openingHours,
+            @Param("latitude") Double latitude,
+            @Param("longitude") Double longitude,
+            @Param("provinceCode") String provinceCode,
+            @Param("rating") BigDecimal rating,
+            @Param("reviewCount") Integer reviewCount,
+            @Param("photoUrl") String photoUrl
+    );
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = """
+            INSERT INTO analytics.place_rankings (
+                place_id,
+                ranking_score,
+                subcat_part,
+                wiki_part,
+                rating_part,
+                review_part,
+                formula_version,
+                computed_at
+            )
+            VALUES (
+                :placeId,
+                CAST(:rankingScore AS numeric(5,4)),
+                0.5000,
+                0.0000,
+                CAST(:ratingPart AS numeric(5,4)),
+                0.0000,
+                'manual_admin_v1',
+                NOW()
+            )
+            ON CONFLICT (place_id) DO NOTHING
+            """, nativeQuery = true)
+    int insertDefaultPlaceRanking(
+            @Param("placeId") Long placeId,
+            @Param("rankingScore") BigDecimal rankingScore,
+            @Param("ratingPart") BigDecimal ratingPart
+    );
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = """
+            UPDATE analytics.places_v2 p
+            SET name = :name,
+                category = :category,
+                subcategory = CAST(:subcategory AS varchar(100)),
+                address = CAST(:address AS text),
+                phone = CAST(:phone AS text),
+                website = CAST(:website AS text),
+                opening_hours = CAST(:openingHours AS text),
+                latitude = CAST(:latitude AS double precision),
+                longitude = CAST(:longitude AS double precision),
+                geometry = ST_SetSRID(ST_MakePoint(CAST(:longitude AS double precision), CAST(:latitude AS double precision)), 4326),
+                province_code = d.province_code,
+                province_method = CASE
+                    WHEN ST_Covers(d.geometry, ST_SetSRID(ST_MakePoint(CAST(:longitude AS double precision), CAST(:latitude AS double precision)), 4326))
+                    THEN 'within'
+                    ELSE 'nearest'
+                END,
+                rating = CAST(:rating AS numeric(3,2)),
+                review_count = CAST(:reviewCount AS integer),
+                photo_url = CAST(:photoUrl AS text),
+                updated_at = NOW()
+            FROM analytics.destinations_v2 d
+            WHERE p.place_id = :placeId
+              AND d.province_code = :provinceCode
+            """, nativeQuery = true)
+    int updatePlaceById(
+            @Param("placeId") Long placeId,
+            @Param("name") String name,
+            @Param("category") String category,
+            @Param("subcategory") String subcategory,
+            @Param("address") String address,
+            @Param("phone") String phone,
+            @Param("website") String website,
+            @Param("openingHours") String openingHours,
+            @Param("latitude") Double latitude,
+            @Param("longitude") Double longitude,
+            @Param("provinceCode") String provinceCode,
+            @Param("rating") BigDecimal rating,
+            @Param("reviewCount") Integer reviewCount,
+            @Param("photoUrl") String photoUrl
+    );
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = "DELETE FROM analytics.places_v2 WHERE place_id = :placeId", nativeQuery = true)
+    int deletePlaceById(@Param("placeId") Long placeId);
 }
