@@ -101,32 +101,32 @@ public class AdminService {
     @Transactional
     public PlaceDetailResponse createPlace(AdminPlaceRequest request) {
         NormalizedPlaceInput input = validateAndNormalizePlace(request);
-        Destination destination = resolveDestination(input.provinceCode());
+        Destination destination = resolveDestination(input.provinceCode);
 
         String sourceId = "manual-" + UUID.randomUUID();
         Long placeId = placeRepository.insertManualPlace(
                 sourceId,
-                input.name(),
-                input.category(),
-                input.subcategory(),
-                input.address(),
-                input.phone(),
-                input.website(),
-                input.openingHours(),
-                input.latitude(),
-                input.longitude(),
+                input.name,
+                input.category,
+                input.subcategory,
+                input.address,
+                input.phone,
+                input.website,
+                input.openingHours,
+                input.latitude,
+                input.longitude,
                 destination.getProvinceCode(),
-                input.rating(),
-                input.reviewCount(),
-                input.photoUrl()
+                input.rating,
+                input.reviewCount,
+                input.photoUrl
         );
 
         if (placeId == null) {
             throw new IllegalStateException("Không thể tạo mới địa điểm trong cơ sở dữ liệu.");
         }
 
-        BigDecimal ratingPart = computeRatingPart(input.rating());
-        BigDecimal rankingScore = computeManualRankingScore(input.rating(), ratingPart);
+        BigDecimal ratingPart = computeRatingPart(input.rating);
+        BigDecimal rankingScore = computeManualRankingScore(input.rating, ratingPart);
         placeRepository.insertDefaultPlaceRanking(placeId, rankingScore, ratingPart);
 
         return loadPlaceDetail(placeId);
@@ -138,7 +138,7 @@ public class AdminService {
             throw new IllegalArgumentException("ID địa điểm không được để trống.");
         }
         NormalizedPlaceInput input = validateAndNormalizePlace(request);
-        Destination destination = resolveDestination(input.provinceCode());
+        Destination destination = resolveDestination(input.provinceCode);
 
         if (!placeRepository.existsById(placeId)) {
             throw new EntityNotFoundException("Không tìm thấy địa điểm với ID: " + placeId);
@@ -146,19 +146,19 @@ public class AdminService {
 
         int updated = placeRepository.updatePlaceById(
                 placeId,
-                input.name(),
-                input.category(),
-                input.subcategory(),
-                input.address(),
-                input.phone(),
-                input.website(),
-                input.openingHours(),
-                input.latitude(),
-                input.longitude(),
+                input.name,
+                input.category,
+                input.subcategory,
+                input.address,
+                input.phone,
+                input.website,
+                input.openingHours,
+                input.latitude,
+                input.longitude,
                 destination.getProvinceCode(),
-                input.rating(),
-                input.reviewCount(),
-                input.photoUrl()
+                input.rating,
+                input.reviewCount,
+                input.photoUrl
         );
 
         if (updated == 0) {
@@ -325,20 +325,49 @@ public class AdminService {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-    private record NormalizedPlaceInput(
-            String name,
-            String category,
-            String subcategory,
-            String address,
-            String phone,
-            String website,
-            String openingHours,
-            Double latitude,
-            Double longitude,
-            String provinceCode,
-            BigDecimal rating,
-            Integer reviewCount,
-            String photoUrl
-    ) {
+    private static final class NormalizedPlaceInput {
+        private final String name;
+        private final String category;
+        private final String subcategory;
+        private final String address;
+        private final String phone;
+        private final String website;
+        private final String openingHours;
+        private final Double latitude;
+        private final Double longitude;
+        private final String provinceCode;
+        private final BigDecimal rating;
+        private final Integer reviewCount;
+        private final String photoUrl;
+
+        private NormalizedPlaceInput(
+                String name,
+                String category,
+                String subcategory,
+                String address,
+                String phone,
+                String website,
+                String openingHours,
+                Double latitude,
+                Double longitude,
+                String provinceCode,
+                BigDecimal rating,
+                Integer reviewCount,
+                String photoUrl
+        ) {
+            this.name = name;
+            this.category = category;
+            this.subcategory = subcategory;
+            this.address = address;
+            this.phone = phone;
+            this.website = website;
+            this.openingHours = openingHours;
+            this.latitude = latitude;
+            this.longitude = longitude;
+            this.provinceCode = provinceCode;
+            this.rating = rating;
+            this.reviewCount = reviewCount;
+            this.photoUrl = photoUrl;
+        }
     }
 }

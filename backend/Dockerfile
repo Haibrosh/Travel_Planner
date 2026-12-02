@@ -6,11 +6,15 @@ WORKDIR /app
 
 # Copy pom.xml và tải trước các dependency để tận dụng cache của Docker
 COPY pom.xml .
-RUN mvn dependency:go-offline -B
+RUN mvn dependency:go-offline -B \
+    -Daether.connector.http.retryHandler.count=5 \
+    -Dhttp.keepAlive=false
 
 # Copy toàn bộ mã nguồn backend và tiến hành đóng gói (bỏ qua test khi đóng gói image)
 COPY src ./src
-RUN mvn clean package -DskipTests -B
+RUN mvn clean package -DskipTests -B \
+    -Daether.connector.http.retryHandler.count=5 \
+    -Dhttp.keepAlive=false
 
 # ==============================================================================
 # Stage 2: Chạy ứng dụng với JRE 17 nhẹ gọn
