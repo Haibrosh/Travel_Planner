@@ -30,10 +30,13 @@ public class User {
     @Column(name = "username", nullable = false, length = 100)
     private String username;
 
-    // Tạm thời comment ẩn role theo yêu cầu, sau này cần phân quyền ADMIN thì mở lại
-    // @Column(name = "role", nullable = false, length = 20)
-    // @Builder.Default
-    // private String role = "ROLE_USER";
+    @Column(name = "role", nullable = false, length = 20)
+    @Builder.Default
+    private String role = "ROLE_USER";
+
+    @Column(name = "is_locked", nullable = false)
+    @Builder.Default
+    private Boolean isLocked = false;
 
     @Column(name = "avatar_url", columnDefinition = "TEXT")
     private String avatarUrl;

@@ -67,11 +67,14 @@ class AuthServiceTest {
         assertThat(savedUser.getEmail()).isEqualTo("hong.travel@example.com");
         assertThat(savedUser.getUsername()).isEqualTo("Hong Nguyen");
         assertThat(savedUser.getPassword()).isEqualTo("$2a$10$encodedPassword");
+        assertThat(savedUser.getRole()).isEqualTo("ROLE_USER");
+        assertThat(savedUser.getIsLocked()).isFalse();
 
         assertThat(response).isNotNull();
         assertThat(response.getToken()).isEqualTo("jwt-token-123");
         assertThat(response.getEmail()).isEqualTo("hong.travel@example.com");
         assertThat(response.getUsername()).isEqualTo("Hong Nguyen");
+        assertThat(response.getRole()).isEqualTo("ROLE_USER");
     }
 
     @Test
@@ -145,6 +148,8 @@ class AuthServiceTest {
                 .email("user@travel.com")
                 .username("traveler")
                 .password("$2a$10$hashed")
+                .role("ROLE_ADMIN")
+                .isLocked(false)
                 .build();
 
         when(userRepository.findByEmail("user@travel.com")).thenReturn(Optional.of(user));
@@ -158,6 +163,7 @@ class AuthServiceTest {
         assertThat(response.getToken()).isEqualTo("login-jwt-token");
         assertThat(response.getEmail()).isEqualTo("user@travel.com");
         assertThat(response.getUsername()).isEqualTo("traveler");
+        assertThat(response.getRole()).isEqualTo("ROLE_ADMIN");
     }
 
     @Test

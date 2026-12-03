@@ -4,11 +4,13 @@ import com.travel.planner.dto.ErrorResponse;
 import io.jsonwebtoken.JwtException;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -109,6 +111,17 @@ public class GlobalExceptionHandler {
         );
     }
 
+    // Bắt lỗi tài khoản bị khóa khi đăng nhập (trả về 403 Forbidden)
+    @ExceptionHandler(LockedException.class)
+    public ResponseEntity<ErrorResponse> handleLockedException(LockedException ex) {
+        return buildResponse(
+                HttpStatus.FORBIDDEN,
+                "Forbidden",
+                "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.",
+                "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên."
+        );
+    }
+
     // Bắt các lỗi xác thực khác từ Spring Security
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ErrorResponse> handleAuthenticationException(AuthenticationException ex) {
@@ -117,6 +130,21 @@ public class GlobalExceptionHandler {
                 "Unauthorized",
                 ex.getMessage(),
                 "Xác thực không thành công. Vui lòng đăng nhập lại."
+        );
+    }
+
+    // Bắt lỗi vi phạm ràng buộc dữ liệu (ví dụ: xóa địa điểm đang được sử dụng trong lịch trình -> 409 Conflict)
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
+        String fallback = "Dữ liệu bị ràng buộc hoặc đang được tham chiếu, không thể thực hiện thao tác này.";
+        String msg = (ex.getCause() == null && ex.getMessage() != null && !ex.getMessage().isBlank())
+                ? ex.getMessage()
+                : fallback;
+        return buildResponse(
+                HttpStatus.CONFLICT,
+                "Conflict",
+                msg,
+                fallback
         );
     }
 

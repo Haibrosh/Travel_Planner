@@ -11,6 +11,7 @@ import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -19,6 +20,7 @@ import org.springframework.http.converter.json.MappingJackson2HttpMessageConvert
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.FieldError;
@@ -228,6 +230,35 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.error").value("Bad Request"));
     }
 
+    @Test
+    @DisplayName("14. LockedException -> 403 Forbidden với thông báo tài khoản bị khóa")
+    void handleLockedException_returnsUnifiedErrorResponse() throws Exception {
+        mockMvc.perform(get("/test/locked"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"))
+                .andExpect(jsonPath("$.message").value("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên."))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("15. DataIntegrityViolationException -> 409 Conflict (explicit message & wrapped-cause fallback)")
+    void handleDataIntegrityViolation_returnsUnifiedErrorResponse() throws Exception {
+        mockMvc.perform(get("/test/conflict-explicit"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("Conflict"))
+                .andExpect(jsonPath("$.message").value("Không thể xóa địa điểm đang được sử dụng trong lịch trình."))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty());
+
+        mockMvc.perform(get("/test/conflict-wrapped"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("Conflict"))
+                .andExpect(jsonPath("$.message").value("Dữ liệu bị ràng buộc hoặc đang được tham chiếu, không thể thực hiện thao tác này."))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty());
+    }
+
     @RestController
     static class DummyController {
 
@@ -284,6 +315,21 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test/jwt-error")
         void jwtError() {
             throw new MalformedJwtException("Token sai định dạng");
+        }
+
+        @GetMapping("/test/locked")
+        void locked() {
+            throw new LockedException("User account is locked");
+        }
+
+        @GetMapping("/test/conflict-explicit")
+        void conflictExplicit() {
+            throw new DataIntegrityViolationException("Không thể xóa địa điểm đang được sử dụng trong lịch trình.");
+        }
+
+        @GetMapping("/test/conflict-wrapped")
+        void conflictWrapped() {
+            throw new DataIntegrityViolationException("could not execute statement", new RuntimeException("FK violation"));
         }
     }
 
