@@ -1,0 +1,84 @@
+package com.travel.planner.service;
+
+import com.travel.planner.dto.SendMessageRequest;
+import com.travel.planner.dto.TripEvent;
+import com.travel.planner.dto.TripMessageResponse;
+import com.travel.planner.model.Trip;
+import com.travel.planner.model.TripMessage;
+import com.travel.planner.model.User;
+import com.travel.planner.repository.TripMessageRepository;
+import com.travel.planner.security.TripSecurityService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Set;
+
+@Service
+@RequiredArgsConstructor
+public class TripChatService {
+
+    private static final Set<String> ALLOWED_MESSAGE_TYPES = Set.of("TEXT", "IMAGE");
+    private static final String DEFAULT_MESSAGE_TYPE = "TEXT";
+
+    private final TripMessageRepository tripMessageRepository;
+    private final TripSecurityService tripSecurityService;
+    private final TripEventPublisher tripEventPublisher;
+
+    /**
+     * Lấy lịch sử tin nhắn của chuyến đi theo phân trang (mới nhất trước).
+     */
+    @Transactional(readOnly = true)
+    public Page<TripMessageResponse> getMessages(Long tripId, Pageable pageable, User currentUser) {
+        tripSecurityService.getTripIfMember(tripId, currentUser);
+        return tripMessageRepository.findByTripIdWithSender(tripId, pageable)
+                .map(TripMessageResponse::fromEntity);
+    }
+
+    /**
+     * Lưu tin nhắn mới và broadcast real-time tới kênh /topic/trips/{tripId}.
+     */
+    @Transactional
+    public TripMessageResponse sendMessage(Long tripId, SendMessageRequest request, User currentUser) {
+        Trip trip = tripSecurityService.getTripIfMember(tripId, currentUser);
+
+        if (request == null || request.getContent() == null || request.getContent().trim().isEmpty()) {
+            throw new IllegalArgumentException("Nội dung tin nhắn không được để trống.");
+        }
+
+        String normalizedType = resolveMessageType(request.getMessageType());
+        String trimmedContent = request.getContent().trim();
+
+        TripMessage message = TripMessage.builder()
+                .trip(trip)
+                .sender(currentUser)
+                .content(trimmedContent)
+                .messageType(normalizedType)
+                .build();
+
+        TripMessage saved = tripMessageRepository.saveAndFlush(message);
+        TripMessageResponse response = TripMessageResponse.fromEntity(saved);
+
+        tripEventPublisher.publish(
+                tripId,
+                TripEvent.CHAT_MESSAGE_SENT,
+                response,
+                TripEventPublisher.resolveActor(currentUser));
+
+        return response;
+    }
+
+    private String resolveMessageType(String rawType) {
+        if (rawType == null || rawType.trim().isEmpty()) {
+            return DEFAULT_MESSAGE_TYPE;
+        }
+        String upper = rawType.trim().toUpperCase();
+        if (!ALLOWED_MESSAGE_TYPES.contains(upper)) {
+            throw new IllegalArgumentException(
+                    "Loại tin nhắn không hợp lệ. Chỉ chấp nhận: TEXT, IMAGE.");
+        }
+        return upper;
+    }
+}
