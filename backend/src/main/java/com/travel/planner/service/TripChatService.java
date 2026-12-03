@@ -13,6 +13,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Set;
 
@@ -26,6 +27,7 @@ public class TripChatService {
     private final TripMessageRepository tripMessageRepository;
     private final TripSecurityService tripSecurityService;
     private final TripEventPublisher tripEventPublisher;
+    private final ImageStorageService imageStorageService;
 
     /**
      * Lấy lịch sử tin nhắn của chuyến đi theo phân trang (mới nhất trước).
@@ -56,6 +58,33 @@ public class TripChatService {
                 .sender(currentUser)
                 .content(trimmedContent)
                 .messageType(normalizedType)
+                .build();
+
+        TripMessage saved = tripMessageRepository.saveAndFlush(message);
+        TripMessageResponse response = TripMessageResponse.fromEntity(saved);
+
+        tripEventPublisher.publish(
+                tripId,
+                TripEvent.CHAT_MESSAGE_SENT,
+                response,
+                TripEventPublisher.resolveActor(currentUser));
+
+        return response;
+    }
+
+    /**
+     * Tải ảnh lên Cloudinary, lưu tin nhắn dạng IMAGE và broadcast real-time tới kênh /topic/trips/{tripId}.
+     */
+    @Transactional
+    public TripMessageResponse sendImageMessage(Long tripId, MultipartFile file, User currentUser) {
+        Trip trip = tripSecurityService.getTripIfMember(tripId, currentUser);
+        String imageUrl = imageStorageService.uploadChatImage(tripId, file);
+
+        TripMessage message = TripMessage.builder()
+                .trip(trip)
+                .sender(currentUser)
+                .content(imageUrl)
+                .messageType("IMAGE")
                 .build();
 
         TripMessage saved = tripMessageRepository.saveAndFlush(message);

@@ -19,6 +19,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.time.LocalDateTime;
@@ -41,6 +42,9 @@ class TripChatServiceTest {
 
         @Mock
         private TripEventPublisher tripEventPublisher;
+
+        @Mock
+        private ImageStorageService imageStorageService;
 
         @InjectMocks
         private TripChatService tripChatService;
@@ -182,5 +186,47 @@ class TripChatServiceTest {
 
                 assertThatThrownBy(() -> tripChatService.sendMessage(10L, request, currentUser))
                                 .isInstanceOf(AccessDeniedException.class);
+        }
+
+        @Test
+        @DisplayName("7. Gửi tin nhắn ảnh: upload Cloudinary, lưu IMAGE và broadcast CHAT_MESSAGE_SENT")
+        void sendImageMessage_success() {
+                when(tripSecurityService.getTripIfMember(10L, currentUser)).thenReturn(trip);
+                MockMultipartFile file = new MockMultipartFile(
+                                "file", "beach.jpg", "image/jpeg", new byte[] { 1, 2, 3 });
+                String uploadedUrl = "https://res.cloudinary.com/kppsmr1h/image/upload/v1/beach.jpg";
+                when(imageStorageService.uploadChatImage(10L, file)).thenReturn(uploadedUrl);
+                when(tripMessageRepository.saveAndFlush(any(TripMessage.class))).thenAnswer(invocation -> {
+                        TripMessage saved = invocation.getArgument(0);
+                        saved.setMessageId(77L);
+                        return saved;
+                });
+
+                TripMessageResponse response = tripChatService.sendImageMessage(10L, file, currentUser);
+
+                assertThat(response.getMessageId()).isEqualTo(77L);
+                assertThat(response.getMessageType()).isEqualTo("IMAGE");
+                assertThat(response.getContent()).isEqualTo(uploadedUrl);
+
+                verify(imageStorageService).uploadChatImage(10L, file);
+                verify(tripEventPublisher).publish(
+                                eq(10L),
+                                eq(TripEvent.CHAT_MESSAGE_SENT),
+                                eq(response),
+                                eq("member@travel.com"));
+        }
+
+        @Test
+        @DisplayName("8. Không cho upload ảnh lên Cloudinary nếu user không phải thành viên chuyến đi")
+        void sendImageMessage_nonMember_doesNotUpload() {
+                when(tripSecurityService.getTripIfMember(10L, currentUser))
+                                .thenThrow(new AccessDeniedException("Không có quyền"));
+                MockMultipartFile file = new MockMultipartFile(
+                                "file", "beach.jpg", "image/jpeg", new byte[] { 1, 2, 3 });
+
+                assertThatThrownBy(() -> tripChatService.sendImageMessage(10L, file, currentUser))
+                                .isInstanceOf(AccessDeniedException.class);
+
+                verifyNoInteractions(imageStorageService, tripMessageRepository, tripEventPublisher);
         }
 }

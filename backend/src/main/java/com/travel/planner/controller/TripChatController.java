@@ -13,6 +13,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
@@ -21,6 +22,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.security.Principal;
 
@@ -48,6 +50,16 @@ public class TripChatController {
             @Valid @RequestBody SendMessageRequest request,
             @AuthenticationPrincipal CustomUserDetails currentUser) {
         TripMessageResponse created = tripChatService.sendMessage(tripId, request, currentUser.getUser());
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @PostMapping(value = "/api/v1/trips/{tripId}/messages/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Upload ảnh và gửi tin nhắn dạng IMAGE vào chuyến đi")
+    public ResponseEntity<TripMessageResponse> sendImageMessage(
+            @PathVariable("tripId") Long tripId,
+            @RequestParam("file") MultipartFile file,
+            @AuthenticationPrincipal CustomUserDetails currentUser) {
+        TripMessageResponse created = tripChatService.sendImageMessage(tripId, file, currentUser.getUser());
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
