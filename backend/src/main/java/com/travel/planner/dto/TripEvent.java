@@ -64,6 +64,14 @@ public class TripEvent {
     public static final String MEMBER_JOINED = "MEMBER_JOINED";
     public static final String MEMBER_LEFT = "MEMBER_LEFT";
 
+    // Chat & Poll events
+    public static final String CHAT_MESSAGE_SENT = "CHAT_MESSAGE_SENT";
+    public static final String POLL_CREATED = "POLL_CREATED";
+    public static final String POLL_VOTED = "POLL_VOTED";
+    public static final String POLL_UNVOTED = "POLL_UNVOTED";
+    public static final String POLL_CLOSED = "POLL_CLOSED";
+    public static final String POLL_DELETED = "POLL_DELETED";
+
     /**
      * Loại sự kiện (ví dụ: PLACE_ADDED, ITEM_MOVED, BUDGET_UPDATED, ...).
      */

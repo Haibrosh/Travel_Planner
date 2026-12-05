@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.LocalDateTime;
@@ -178,6 +179,17 @@ public class GlobalExceptionHandler {
                 "Not Found",
                 "Không tìm thấy tài nguyên yêu cầu.",
                 "Không tìm thấy tài nguyên yêu cầu."
+        );
+    }
+
+    // Bắt lỗi kích thước tệp upload vượt quá cấu hình (413 Payload Too Large)
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException ex) {
+        return buildResponse(
+                HttpStatus.PAYLOAD_TOO_LARGE,
+                "Payload Too Large",
+                "Kích thước tệp tải lên vượt quá giới hạn cho phép (tối đa 10MB).",
+                "Kích thước tệp tải lên vượt quá giới hạn cho phép."
         );
     }
 
