@@ -8,6 +8,7 @@ import com.travel.planner.repository.PlaceProjection;
 import com.travel.planner.repository.PlaceRepository;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -23,12 +24,29 @@ public class PlaceService {
 
     private final PlaceRepository placeRepository;
 
+    @Value("${app.places.safe-photo-only:false}")
+    private boolean defaultSafePhotoOnly;
+
     @Transactional(readOnly = true)
     public PlaceDetailResponse getPlaceById(Long id) {
-        return placeRepository.findPlaceDetailById(id)
+        return getPlaceById(id, null);
+    }
+
+    @Transactional(readOnly = true)
+    public PlaceDetailResponse getPlaceById(Long id, Boolean safePhotoOnly) {
+        boolean effectiveSafePhotoOnly = resolveSafePhotoOnly(safePhotoOnly);
+        return placeRepository.findPlaceDetailById(id, effectiveSafePhotoOnly)
                 .map(PlaceDetailResponse::fromProjection)
                 .orElseGet(() -> placeRepository.findById(id)
-                        .map(PlaceDetailResponse::fromEntity)
+                        .map(entity -> {
+                            PlaceDetailResponse response = PlaceDetailResponse.fromEntity(entity);
+                            if (effectiveSafePhotoOnly && !"wikimedia_commons".equals(entity.getPhotoSource())) {
+                                response.setPhotoUrl(null);
+                                response.setPhotoSource(null);
+                                response.setPhotoAttribution(null);
+                            }
+                            return response;
+                        })
                         .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy địa điểm với ID: " + id)));
     }
 
@@ -38,6 +56,18 @@ public class PlaceService {
             String destinationId,
             String category,
             String sortParam,
+            Pageable pageable
+    ) {
+        return getPlaces(keyword, destinationId, category, sortParam, null, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<PlaceDetailResponse> getPlaces(
+            String keyword,
+            String destinationId,
+            String category,
+            String sortParam,
+            Boolean safePhotoOnly,
             Pageable pageable
     ) {
         String cleanKeyword = (keyword != null && !keyword.trim().isEmpty()) ? keyword.trim() : null;
@@ -55,6 +85,7 @@ public class PlaceService {
                 cleanDestinationId,
                 cleanCategory,
                 cleanSort,
+                resolveSafePhotoOnly(safePhotoOnly),
                 finalPageable
         );
 
@@ -63,6 +94,11 @@ public class PlaceService {
 
     @Transactional(readOnly = true)
     public PlaceSearchResponse searchPlacesHybrid(String q, String provinceCode, String category, Integer limit) {
+        return searchPlacesHybrid(q, provinceCode, category, limit, null);
+    }
+
+    @Transactional(readOnly = true)
+    public PlaceSearchResponse searchPlacesHybrid(String q, String provinceCode, String category, Integer limit, Boolean safePhotoOnly) {
         if (q == null || q.trim().length() < 2) {
             throw new IllegalArgumentException("Từ khóa tìm kiếm (q) phải có độ dài tối thiểu 2 ký tự.");
         }
@@ -72,7 +108,8 @@ public class PlaceService {
         String cleanCategory = normalizeCategory(category);
         int finalLimit = (limit != null && limit > 0) ? Math.min(limit, 30) : 10;
 
-        List<PlaceDetailResponse> items = placeRepository.searchPlacesHybrid(cleanQ, cleanProvince, cleanCategory, finalLimit)
+        List<PlaceDetailResponse> items = placeRepository.searchPlacesHybrid(
+                        cleanQ, cleanProvince, cleanCategory, finalLimit, resolveSafePhotoOnly(safePhotoOnly))
                 .stream()
                 .map(PlaceDetailResponse::fromProjection)
                 .toList();
@@ -87,6 +124,11 @@ public class PlaceService {
 
     @Transactional(readOnly = true)
     public PlaceNearbyResponse findNearbyPlaces(Double lat, Double lon, Integer radiusMeters, String category, Long excludePlaceId, Integer limit) {
+        return findNearbyPlaces(lat, lon, radiusMeters, category, excludePlaceId, limit, null);
+    }
+
+    @Transactional(readOnly = true)
+    public PlaceNearbyResponse findNearbyPlaces(Double lat, Double lon, Integer radiusMeters, String category, Long excludePlaceId, Integer limit, Boolean safePhotoOnly) {
         if (lat == null || lat < -90.0 || lat > 90.0) {
             throw new IllegalArgumentException("Vĩ độ (lat) phải nằm trong khoảng [-90, 90].");
         }
@@ -98,7 +140,8 @@ public class PlaceService {
         String cleanCategory = normalizeCategory(category);
         int finalLimit = (limit != null && limit > 0) ? Math.min(limit, 50) : 15;
 
-        List<PlaceDetailResponse> items = placeRepository.findNearbyPlaces(lat, lon, finalRadius, cleanCategory, excludePlaceId, finalLimit)
+        List<PlaceDetailResponse> items = placeRepository.findNearbyPlaces(
+                        lat, lon, finalRadius, cleanCategory, excludePlaceId, finalLimit, resolveSafePhotoOnly(safePhotoOnly))
                 .stream()
                 .map(PlaceDetailResponse::fromProjection)
                 .toList();
@@ -113,14 +156,24 @@ public class PlaceService {
 
     @Transactional(readOnly = true)
     public List<PlaceDetailResponse> getRecommendations(String provinceSlugOrCode, String category, Integer limit, Integer offset) {
+        return getRecommendations(provinceSlugOrCode, category, limit, offset, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PlaceDetailResponse> getRecommendations(String provinceSlugOrCode, String category, Integer limit, Integer offset, Boolean safePhotoOnly) {
         String cleanCategory = (category != null && !category.trim().isEmpty()) ? category.trim() : "attraction";
         int finalLimit = (limit != null && limit > 0) ? Math.min(limit, 50) : 10;
         int finalOffset = (offset != null && offset >= 0) ? offset : 0;
 
-        return placeRepository.findRecommendations(provinceSlugOrCode, cleanCategory, finalLimit, finalOffset)
+        return placeRepository.findRecommendations(
+                        provinceSlugOrCode, cleanCategory, finalLimit, finalOffset, resolveSafePhotoOnly(safePhotoOnly))
                 .stream()
                 .map(PlaceDetailResponse::fromProjection)
                 .toList();
+    }
+
+    private boolean resolveSafePhotoOnly(Boolean safePhotoOnly) {
+        return safePhotoOnly != null ? safePhotoOnly : defaultSafePhotoOnly;
     }
 
     private String resolveSortParam(String sortParam, Pageable pageable) {

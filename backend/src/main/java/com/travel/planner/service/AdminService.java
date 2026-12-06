@@ -187,7 +187,7 @@ public class AdminService {
     }
 
     private PlaceDetailResponse loadPlaceDetail(Long placeId) {
-        return placeRepository.findPlaceDetailById(placeId)
+        return placeRepository.findPlaceDetailById(placeId, false)
                 .map(PlaceDetailResponse::fromProjection)
                 .orElseGet(() -> placeRepository.findById(placeId)
                         .map(PlaceDetailResponse::fromEntity)

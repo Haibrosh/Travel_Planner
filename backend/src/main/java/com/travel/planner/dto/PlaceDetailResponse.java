@@ -35,6 +35,8 @@ public class PlaceDetailResponse {
     private BigDecimal rating;
     private Integer reviewCount;
     private String photoUrl;
+    private String photoSource;
+    private String photoAttribution;
 
     // Trường ranking & nội dung tóm tắt
     private Double rankingScore;
@@ -86,6 +88,8 @@ public class PlaceDetailResponse {
                 .rating(place.getRating())
                 .reviewCount(place.getReviewCount())
                 .photoUrl(place.getPhotoUrl())
+                .photoSource(place.getPhotoSource())
+                .photoAttribution(place.getPhotoAttribution())
                 .build();
     }
 
@@ -150,6 +154,8 @@ public class PlaceDetailResponse {
                 .rating(p.getRating())
                 .reviewCount(p.getReviewCount())
                 .photoUrl(p.getPhotoUrl())
+                .photoSource(p.getPhotoSource())
+                .photoAttribution(p.getPhotoAttribution())
                 .rankingScore(p.getRankingScore())
                 .hasContent(p.getHasContent() != null ? p.getHasContent() : (content != null))
                 .contentLanguage(p.getContentLanguage())

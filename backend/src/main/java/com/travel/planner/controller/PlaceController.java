@@ -30,9 +30,10 @@ public class PlaceController {
             @Parameter(description = "Mã tỉnh hoặc slug", example = "79") @RequestParam(value = "destinationId", required = false) String destinationId,
             @Parameter(description = "Danh mục lọc", example = "restaurant") @RequestParam(value = "category", required = false) String category,
             @Parameter(description = "Sắp xếp: 'ranking_desc' (mặc định), 'rating_desc' hoặc 'name_asc'", example = "ranking_desc") @RequestParam(value = "sort", required = false) String sort,
+            @Parameter(description = "Chỉ trả ảnh an toàn bản quyền (wikimedia_commons)") @RequestParam(value = "safePhotoOnly", required = false) Boolean safePhotoOnly,
             Pageable pageable) {
         String searchTerm = (keyword != null && !keyword.trim().isEmpty()) ? keyword : q;
-        return ResponseEntity.ok(placeService.getPlaces(searchTerm, destinationId, category, sort, pageable));
+        return ResponseEntity.ok(placeService.getPlaces(searchTerm, destinationId, category, sort, safePhotoOnly, pageable));
     }
 
     @GetMapping("/search")
@@ -42,9 +43,10 @@ public class PlaceController {
             @Parameter(description = "Mã tỉnh để lọc phạm vi (optional)", example = "79") @RequestParam(value = "provinceCode", required = false) String provinceCode,
             @Parameter(description = "Mã tỉnh alias (optional)", hidden = true) @RequestParam(value = "province_code", required = false) String provinceCodeSnake,
             @Parameter(description = "Danh mục lọc (optional)", example = "attraction") @RequestParam(value = "category", required = false) String category,
-            @Parameter(description = "Số lượng tối đa (mặc định 10, tối đa 30)", example = "10") @RequestParam(value = "limit", required = false, defaultValue = "10") Integer limit) {
+            @Parameter(description = "Số lượng tối đa (mặc định 10, tối đa 30)", example = "10") @RequestParam(value = "limit", required = false, defaultValue = "10") Integer limit,
+            @Parameter(description = "Chỉ trả ảnh an toàn bản quyền (wikimedia_commons)") @RequestParam(value = "safePhotoOnly", required = false) Boolean safePhotoOnly) {
         String finalProvince = (provinceCode != null && !provinceCode.trim().isEmpty()) ? provinceCode : provinceCodeSnake;
-        return ResponseEntity.ok(placeService.searchPlacesHybrid(q, finalProvince, category, limit));
+        return ResponseEntity.ok(placeService.searchPlacesHybrid(q, finalProvince, category, limit, safePhotoOnly));
     }
 
     @GetMapping("/nearby")
@@ -57,15 +59,18 @@ public class PlaceController {
             @Parameter(description = "Danh mục lọc (optional)", example = "attraction") @RequestParam(value = "category", required = false) String category,
             @Parameter(description = "Loại trừ placeId trung tâm (optional)", example = "101584") @RequestParam(value = "excludePlaceId", required = false) Long excludePlaceId,
             @Parameter(description = "Alias loại trừ placeId (optional)", hidden = true) @RequestParam(value = "exclude_place_id", required = false) Long excludePlaceIdSnake,
-            @Parameter(description = "Số lượng tối đa (mặc định 15, tối đa 50)", example = "15") @RequestParam(value = "limit", required = false, defaultValue = "15") Integer limit) {
+            @Parameter(description = "Số lượng tối đa (mặc định 15, tối đa 50)", example = "15") @RequestParam(value = "limit", required = false, defaultValue = "15") Integer limit,
+            @Parameter(description = "Chỉ trả ảnh an toàn bản quyền (wikimedia_commons)") @RequestParam(value = "safePhotoOnly", required = false) Boolean safePhotoOnly) {
         Integer finalRadius = radiusMetersSnake != null ? radiusMetersSnake : radiusMeters;
         Long finalExclude = excludePlaceIdSnake != null ? excludePlaceIdSnake : excludePlaceId;
-        return ResponseEntity.ok(placeService.findNearbyPlaces(lat, lon, finalRadius, category, finalExclude, limit));
+        return ResponseEntity.ok(placeService.findNearbyPlaces(lat, lon, finalRadius, category, finalExclude, limit, safePhotoOnly));
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Lấy chi tiết 1 địa điểm theo ID (kèm ranking & bài viết Wikipedia)", description = "Trả về thông tin chi tiết địa điểm kèm phân rã điểm ranking và bài viết Wikipedia tóm tắt nếu có.")
-    public ResponseEntity<PlaceDetailResponse> getPlaceById(@PathVariable("id") Long id) {
-        return ResponseEntity.ok(placeService.getPlaceById(id));
+    public ResponseEntity<PlaceDetailResponse> getPlaceById(
+            @PathVariable("id") Long id,
+            @Parameter(description = "Chỉ trả ảnh an toàn bản quyền (wikimedia_commons)") @RequestParam(value = "safePhotoOnly", required = false) Boolean safePhotoOnly) {
+        return ResponseEntity.ok(placeService.getPlaceById(id, safePhotoOnly));
     }
 }

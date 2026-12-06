@@ -5,6 +5,7 @@ import com.travel.planner.repository.DestinationProjection;
 import com.travel.planner.repository.DestinationRepository;
 import com.travel.planner.repository.PlaceRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +18,9 @@ public class DestinationService {
 
     private final DestinationRepository destinationRepository;
     private final PlaceRepository placeRepository;
+
+    @Value("${app.places.safe-photo-only:false}")
+    private boolean defaultSafePhotoOnly;
 
     @Cacheable(value = "destinations", key = "'all'")
     @Transactional(readOnly = true)
@@ -50,14 +54,20 @@ public class DestinationService {
 
     @Transactional(readOnly = true)
     public DestinationRecommendationsResponse getRecommendations(String slug, String category, Integer limit, Integer offset) {
+        return getRecommendations(slug, category, limit, offset, null);
+    }
+
+    @Transactional(readOnly = true)
+    public DestinationRecommendationsResponse getRecommendations(String slug, String category, Integer limit, Integer offset, Boolean safePhotoOnly) {
         DestinationResponse dest = getDestinationBySlug(slug);
 
         String cleanCategory = (category != null && !category.trim().isEmpty()) ? category.trim() : "attraction";
         int finalLimit = (limit != null && limit > 0) ? Math.min(limit, 50) : 10;
         int finalOffset = (offset != null && offset >= 0) ? offset : 0;
+        boolean effectiveSafePhotoOnly = safePhotoOnly != null ? safePhotoOnly : defaultSafePhotoOnly;
 
         List<PlaceDetailResponse> items = placeRepository.findRecommendations(
-                        dest.getProvinceCode(), cleanCategory, finalLimit, finalOffset)
+                        dest.getProvinceCode(), cleanCategory, finalLimit, finalOffset, effectiveSafePhotoOnly)
                 .stream()
                 .map(PlaceDetailResponse::fromProjection)
                 .toList();

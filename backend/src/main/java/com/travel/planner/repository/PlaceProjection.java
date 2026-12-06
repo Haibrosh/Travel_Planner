@@ -27,6 +27,8 @@ public interface PlaceProjection {
     BigDecimal getRating();
     Integer getReviewCount();
     String getPhotoUrl();
+    String getPhotoSource();
+    String getPhotoAttribution();
 
     // Điểm xếp hạng từ place_rankings
     Double getRankingScore();

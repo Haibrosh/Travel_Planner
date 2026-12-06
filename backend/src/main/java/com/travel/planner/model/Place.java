@@ -81,6 +81,12 @@ public class Place {
     @Column(name = "photo_url", columnDefinition = "TEXT")
     private String photoUrl;
 
+    @Column(name = "photo_source", columnDefinition = "TEXT")
+    private String photoSource;
+
+    @Column(name = "photo_attribution", columnDefinition = "TEXT")
+    private String photoAttribution;
+
     @Column(name = "enrichment_provider", length = 50)
     private String enrichmentProvider;
 
