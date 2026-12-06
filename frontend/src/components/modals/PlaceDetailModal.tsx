@@ -60,11 +60,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
   const { data: fetchedPlace, isLoading } = usePlaceDetail(
     isOpen && place?.id ? place.id : null
   );
-  const [imgFailed, setImgFailed] = React.useState(false);
-
-  React.useEffect(() => {
-    setImgFailed(false);
-  }, [place?.id]);
+  const [failedImageSrc, setFailedImageSrc] = React.useState<string | null>(null);
 
   if (!isOpen || !place) return null;
 
@@ -82,6 +78,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
     fetchedPlace !== undefined ? fetchedPlace.reviewCount : (place.reviewCount ?? null);
   const displayImage =
     fetchedPlace?.photoUrl || place.imageUrl || fallbackImage;
+  const imgFailed = failedImageSrc === displayImage;
   const displayPhotoSource =
     fetchedPlace?.photoSource ?? place.photoSource ?? null;
   const displayPhotoAttribution =
@@ -121,7 +118,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
           src={displayImage}
           alt={displayTitle}
           onError={(e) => {
-            setImgFailed(true);
+            setFailedImageSrc(displayImage);
             if (e.currentTarget.src !== fallbackImage) {
               e.currentTarget.src = fallbackImage;
             }
