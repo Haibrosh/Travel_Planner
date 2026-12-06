@@ -39,6 +39,7 @@ import {
   useAddItineraryItemMutation,
   useDeleteItineraryItemMutation,
   useItineraryQuery,
+  useOptimizeDayRouteMutation,
   useUpdateItineraryItemMutation,
 } from '@/hooks/useItinerary';
 import { useMoveItineraryItemsMutation } from '@/hooks/useMoveItineraryItems';
@@ -48,7 +49,6 @@ import SortableItineraryCard from './SortableItineraryCard';
 import { getDayColor } from '@/utils/dayColors';
 import { countRoutablePoints, optimizeDayOrder } from '@/utils/routeOptimize';
 import {
-  dayDndId,
   getDayList,
   itemDndId,
   parseDayDndId,
@@ -62,8 +62,11 @@ import {
   getPlaceFallbackImage,
 } from '@/services/explore.service';
 
+import type { OnlineMember } from '@/types/trip';
+
 interface ItineraryTabProps {
   trip: TripResponse;
+  members: OnlineMember[];
 }
 
 const POOL_CATEGORIES = [
@@ -86,7 +89,7 @@ const collisionDetection: CollisionDetection = (args) => {
   });
 };
 
-export default function ItineraryTab({ trip }: ItineraryTabProps) {
+export default function ItineraryTab({ trip, members }: ItineraryTabProps) {
   const { selectedDayNumber, setSelectedDayNumber } = useTripUiStore();
   const selectedPlaceId = useMapStore((s) => s.selectedPlaceId);
   const setSelectedPlaceId = useMapStore((s) => s.setSelectedPlaceId);
@@ -198,6 +201,7 @@ export default function ItineraryTab({ trip }: ItineraryTabProps) {
   }, [itineraryItems]);
 
   const dayColor = getDayColor(activeDayNum);
+  const optimizeMutation = useOptimizeDayRouteMutation(trip.tripId);
   const canOptimize = countRoutablePoints(dayItems) >= 3;
 
   // Click marker trên bản đồ -> cuộn tới thẻ tương ứng
@@ -215,10 +219,19 @@ export default function ItineraryTab({ trip }: ItineraryTabProps) {
         const { latitude, longitude, placeId, name, category } = item.place;
         if (typeof latitude !== 'number' || typeof longitude !== 'number') return [];
         return [
-          { id: String(placeId), name, lat: latitude, lng: longitude, category, order: idx + 1 },
+          { id: String(placeId), stopKey: String(item.itemId), name, lat: latitude, lng: longitude, category, order: idx + 1 },
         ];
       }),
     [dayItems]
+  );
+
+  const tripCoordinates = useMemo<[number, number][]>(
+    () => itineraryItems.flatMap(({ dayNumber, place }) =>
+      dayNumber != null && typeof place.latitude === 'number' && typeof place.longitude === 'number'
+        ? [[place.latitude, place.longitude] as [number, number]]
+        : []
+    ),
+    [itineraryItems]
   );
 
   // Thả thẻ: cùng ngày -> đổi thứ tự; thả lên chip ngày khác -> chuyển sang cuối ngày đó
@@ -256,6 +269,10 @@ export default function ItineraryTab({ trip }: ItineraryTabProps) {
 
   // Tối ưu lộ trình: giữ điểm đầu, các điểm sau xếp theo khoảng cách gần nhất
   const handleOptimizeRoute = () => {
+    if (!(process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_ENABLE_MSW === "true")) {
+      optimizeMutation.mutate({ dayNumber: activeDayNum });
+      return;
+    }
     const orderedIds = optimizeDayOrder(dayItems);
     const plans = planDayReorder(itineraryItems, activeDayNum, orderedIds);
     if (plans.length > 0) moveMutation.mutate(plans);
@@ -338,8 +355,8 @@ export default function ItineraryTab({ trip }: ItineraryTabProps) {
                 <button
                   type="button"
                   onClick={handleOptimizeRoute}
-                  disabled={!canOptimize || moveMutation.isPending}
-                  title="Giữ nguyên điểm đầu, sắp các điểm còn lại theo khoảng cách gần nhất"
+                  disabled={!canOptimize || moveMutation.isPending || optimizeMutation.isPending}
+                  title="Tối ưu thứ tự địa điểm trong ngày"
                   className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 cursor-pointer"
                 >
                   <Route className="w-3.5 h-3.5" />
@@ -612,7 +629,10 @@ export default function ItineraryTab({ trip }: ItineraryTabProps) {
       <div className="hidden md:block flex-1 h-full relative bg-zinc-100 dark:bg-zinc-950">
         <TripMapLoader
           places={mapPlaces}
-          dayKey={`day-${activeDayNum}`}
+          tripCoordinates={tripCoordinates}
+          dayKey={`${trip.tripId}-day-${activeDayNum}`}
+          ready={!isItineraryLoading}
+          members={members}
           dayColor={dayColor}
         />
       </div>

@@ -4,6 +4,7 @@ import { use, useEffect } from 'react';
 import Link from 'next/link';
 import { useTrip } from '@/hooks/useTrips';
 import { useTripUiStore, type TripTab } from '@/store/useTripUiStore';
+import { useTripEvents } from '@/hooks/useTripEvents';
 import ItineraryTab from '@/components/trips/workspace/ItineraryTab';
 import BudgetTab from '@/components/trips/workspace/BudgetTab';
 import ChecklistTab from '@/components/trips/workspace/ChecklistTab';
@@ -23,6 +24,8 @@ export default function TripWorkspacePage({ params }: PageProps) {
       setSelectedTripId(id);
     }
   }, [id, setSelectedTripId]);
+
+  const members = useTripEvents(trip ? id : '');
 
   const tabs: { key: TripTab; label: string; icon: string }[] = [
     { key: 'itinerary', label: 'Lịch trình', icon: '📅' },
@@ -150,7 +153,7 @@ export default function TripWorkspacePage({ params }: PageProps) {
 
       {/* Main Workspace Body */}
       <main className="flex-1 overflow-y-auto">
-        {activeTab === 'itinerary' && <ItineraryTab trip={trip} />}
+        {activeTab === 'itinerary' && <ItineraryTab trip={trip} members={members} />}
         {activeTab === 'budget' && <BudgetTab trip={trip} />}
         {activeTab === 'checklist' && <ChecklistTab />}
         {activeTab === 'collab' && <CollabTab trip={trip} />}
