@@ -37,4 +37,9 @@ public interface ExpenseSplitRepository extends JpaRepository<ExpenseSplit, Long
     @Modifying(flushAutomatically = true)
     @Query("DELETE FROM ExpenseSplit s WHERE s.expense.expenseId = :expenseId")
     void deleteAllByExpenseId(@Param("expenseId") Long expenseId);
+
+    // Xóa toàn bộ chi tiết chia tiền của chuyến đi trước khi xóa trip (tránh vi phạm fk_expense_splits_member)
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM ExpenseSplit s WHERE s.trip.tripId = :tripId")
+    void deleteAllByTripId(@Param("tripId") Long tripId);
 }

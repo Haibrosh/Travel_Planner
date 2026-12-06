@@ -1,10 +1,20 @@
 package com.travel.planner.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.travel.planner.security.WebSocketAuthInterceptor;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.messaging.converter.DefaultContentTypeResolver;
+import org.springframework.messaging.converter.MappingJackson2MessageConverter;
+import org.springframework.messaging.converter.MessageConverter;
+import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
+import org.springframework.util.MimeTypeUtils;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+
+import java.util.List;
 
 /**
  * STOMP over WebSocket configuration.
@@ -12,10 +22,16 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
  * - Endpoint: /ws (SockJS fallback enabled)
  * - Application destination prefix: /app
  * - Broker destination prefix: /topic
+ * - Bảo mật: JWT được xác thực ở bước STOMP CONNECT,
+ *   quyền thành viên trip được kiểm tra ở bước SUBSCRIBE.
  */
 @Configuration
 @EnableWebSocketMessageBroker
+@RequiredArgsConstructor
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
+
+    private final WebSocketAuthInterceptor webSocketAuthInterceptor;
+    private final ObjectMapper objectMapper;
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
@@ -28,5 +44,31 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         registry.addEndpoint("/ws")
                 .setAllowedOriginPatterns("*")
                 .withSockJS();
+    }
+
+    /**
+     * Đăng ký {@link MappingJackson2MessageConverter} dùng {@link ObjectMapper} của Spring Boot
+     * để serialize các kiểu thời gian ({@code Instant}, {@code LocalTime}, {@code LocalDate}) dưới dạng ISO-8601.
+     */
+    @Override
+    public boolean configureMessageConverters(List<MessageConverter> messageConverters) {
+        DefaultContentTypeResolver resolver = new DefaultContentTypeResolver();
+        resolver.setDefaultMimeType(MimeTypeUtils.APPLICATION_JSON);
+
+        MappingJackson2MessageConverter converter = new MappingJackson2MessageConverter();
+        converter.setObjectMapper(objectMapper);
+        converter.setContentTypeResolver(resolver);
+
+        messageConverters.add(converter);
+        return false;
+    }
+
+    /**
+     * Đăng ký {@link WebSocketAuthInterceptor} vào inbound channel
+     * để chặn và xác thực tất cả các STOMP frame đến server.
+     */
+    @Override
+    public void configureClientInboundChannel(ChannelRegistration registration) {
+        registration.interceptors(webSocketAuthInterceptor);
     }
 }

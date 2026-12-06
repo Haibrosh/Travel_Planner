@@ -6,7 +6,9 @@ RUN apk add --no-cache netcat-openbsd
 
 # Copy pom.xml và tải trước các dependency để lưu vào cache layer
 COPY pom.xml .
-RUN mvn dependency:go-offline -B
+RUN mvn dependency:go-offline -B \
+    -Daether.connector.http.retryHandler.count=5 \
+    -Dhttp.keepAlive=false
 
 # Copy mã nguồn
 COPY src ./src

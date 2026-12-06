@@ -71,6 +71,7 @@ export interface BatchReorderItineraryRequest {
 
 export interface OptimizationResult {
   orderedItems: ItineraryItemResponse[];
+  routeCoordinates: Array<{ latitude: number; longitude: number }>;
   distanceBeforeKm: number;
   distanceAfterKm: number;
   distanceSavedKm: number;
@@ -255,7 +256,10 @@ async function normalizeItineraryItem(
         raw.photoUrl ??
           raw.imageUrl ??
           placeSnapshot?.photoUrl ??
-          getPlaceFallbackImage(String(raw.category ?? placeSnapshot?.category))
+          getPlaceFallbackImage(
+            String(raw.category ?? placeSnapshot?.category),
+            placeId || String(raw.placeName ?? raw.name ?? '')
+          )
       ),
     });
   } else if (placeSnapshot && placeSnapshot.name) {
@@ -714,12 +718,35 @@ export const itineraryService = {
     });
     const raw = (response as unknown as Record<string, unknown>) || {};
     const rawItems = extractRawItemsArray(raw);
-    const orderedItems = await Promise.all(
+    const normalizedItems = await Promise.all(
       rawItems.map((item, idx) => normalizeItineraryItem(item, numericTripId, idx))
     );
+    const orderedItems: ItineraryItemResponse[] = normalizedItems.map((item, idx) => ({
+      ...item,
+      dayNumber: item.dayNumber ?? dayNumber,
+      orderIndex: idx + 1,
+      positionIndex: idx + 1,
+    }));
+
+    const currentLocal = getLocalItineraryItems(tripId);
+    const mergedLocal = sortItineraryItems([
+      ...currentLocal.filter((i) => i.dayNumber !== dayNumber),
+      ...orderedItems,
+    ]);
+    saveLocalItineraryItems(tripId, mergedLocal);
 
     return {
       orderedItems,
+      routeCoordinates: Array.isArray(raw.routeCoordinates)
+        ? raw.routeCoordinates
+            .filter((coordinate): coordinate is Record<string, unknown> =>
+              typeof coordinate === "object" && coordinate !== null
+            )
+            .map((coordinate) => ({
+              latitude: Number(coordinate.latitude),
+              longitude: Number(coordinate.longitude),
+            }))
+        : [],
       distanceBeforeKm: Number(raw.distanceBeforeKm ?? 0),
       distanceAfterKm: Number(raw.distanceAfterKm ?? raw.totalDistanceKm ?? 0),
       distanceSavedKm: Number(raw.distanceSavedKm ?? 0),

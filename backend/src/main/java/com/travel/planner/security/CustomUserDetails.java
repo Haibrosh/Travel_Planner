@@ -9,6 +9,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Locale;
 
 /**
  * Chức năng: Lớp chuyển đổi (Adapter) đưa User entity của hệ thống về chuẩn UserDetails của Spring Security.
@@ -26,9 +27,14 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        // Tạm thời cấp quyền ROLE_USER mặc định
-        return Collections.singletonList(new SimpleGrantedAuthority("ROLE_USER"));
-        // return Collections.singletonList(new SimpleGrantedAuthority(user.getRole())); // Mở lại khi dùng DB role
+        String rawRole = user.getRole();
+        String normalizedRole = (rawRole == null || rawRole.trim().isEmpty())
+                ? "ROLE_USER"
+                : rawRole.trim().toUpperCase(Locale.ROOT);
+        if (!normalizedRole.startsWith("ROLE_")) {
+            normalizedRole = "ROLE_" + normalizedRole;
+        }
+        return Collections.singletonList(new SimpleGrantedAuthority(normalizedRole));
     }
 
     @Override
@@ -49,7 +55,7 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public boolean isAccountNonLocked() {
-        return true;
+        return !Boolean.TRUE.equals(user.getIsLocked());
     }
 
     @Override

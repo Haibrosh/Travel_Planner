@@ -3,6 +3,10 @@ spring:
     import: optional:file:.env
   application:
     name: travel-planner-api
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
 
   # Cấu hình DataSource kết nối thẳng tới PostgreSQL Aiven thông qua các biến từ file .env
   datasource:
@@ -43,8 +47,9 @@ jwt:
   secret: ${JWT_SECRET:84518923c5837651a51187493a3848b61c15f91752b5757b32d20b601f2f8118}
   expiration: 604800000
 
-# Cấu hình CORS: danh sách origin FE được phép gọi API (phân tách bằng dấu phẩy)
+# Cấu hình CORS & URL Frontend dùng để tạo link mời cộng tác
 app:
+  frontend-url: ${FRONTEND_URL:http://localhost:3000}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
 
@@ -54,3 +59,9 @@ springdoc:
     path: /swagger-ui.html
   api-docs:
     path: /v3/api-docs
+
+# Cấu hình Cloudinary lưu trữ ảnh
+cloudinary:
+  cloud-name: ${CLOUDINARY_CLOUD_NAME:}
+  api-key: ${CLOUDINARY_API_KEY:}
+  api-secret: ${CLOUDINARY_API_SECRET:}

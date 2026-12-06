@@ -1,11 +1,14 @@
 package com.travel.planner.service;
 
+import com.travel.planner.dto.TripEvent;
 import com.travel.planner.dto.TripRequest;
 import com.travel.planner.dto.TripResponse;
 import com.travel.planner.model.Destination;
 import com.travel.planner.model.Trip;
 import com.travel.planner.model.User;
 import com.travel.planner.repository.DestinationRepository;
+import com.travel.planner.repository.ExpenseRepository;
+import com.travel.planner.repository.ExpenseSplitRepository;
 import com.travel.planner.repository.ItineraryItemRepository;
 import com.travel.planner.repository.TripRepository;
 import com.travel.planner.security.TripSecurityService;
@@ -15,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -26,10 +30,15 @@ import java.util.List;
 @RequiredArgsConstructor
 public class TripService {
 
+    private static final BigDecimal MAX_BUDGET = new BigDecimal("999999999999999");
+
     private final TripRepository tripRepository;
     private final DestinationRepository destinationRepository;
     private final ItineraryItemRepository itineraryItemRepository;
+    private final ExpenseRepository expenseRepository;
+    private final ExpenseSplitRepository expenseSplitRepository;
     private final TripSecurityService tripSecurityService;
+    private final TripEventPublisher tripEventPublisher;
     private final EntityManager entityManager;
 
     // Tạo chuyến đi mới cho user đang đăng nhập
@@ -45,6 +54,7 @@ public class TripService {
                 .description(request.getDescription())
                 .startDate(request.getStartDate())
                 .endDate(request.getEndDate())
+                .budget(normalizeBudget(request.getBudget()))
                 .status("PLANNING")
                 .build();
 
@@ -53,19 +63,19 @@ public class TripService {
         return TripResponse.fromEntity(savedTrip);
     }
 
-    // Lấy danh sách tất cả chuyến đi của user đang đăng nhập
+    // Lấy danh sách tất cả chuyến đi mà user là chủ sở hữu hoặc thành viên đang ACTIVE
     @Transactional(readOnly = true)
     public List<TripResponse> getMyTrips(User currentUser) {
-        return tripRepository.findAllByOwnerIdWithDetails(currentUser.getUserId())
+        return tripRepository.findAllAccessibleByUserWithDetails(currentUser.getUserId())
                 .stream()
                 .map(TripResponse::fromEntity)
                 .toList();
     }
 
-    // Xem thông tin chi tiết một chuyến đi (chỉ chủ sở hữu mới xem được)
+    // Xem thông tin chi tiết một chuyến đi (OWNER hoặc COLLABORATOR đang ACTIVE)
     @Transactional(readOnly = true)
     public TripResponse getTripById(Long tripId, User currentUser) {
-        Trip trip = tripSecurityService.getTripIfOwner(tripId, currentUser);
+        Trip trip = tripSecurityService.getTripIfMember(tripId, currentUser);
         return TripResponse.fromEntity(trip);
     }
 
@@ -88,6 +98,9 @@ public class TripService {
         trip.setDescription(request.getDescription());
         trip.setStartDate(request.getStartDate());
         trip.setEndDate(request.getEndDate());
+        if (request.getBudget() != null) {
+            trip.setBudget(normalizeBudget(request.getBudget()));
+        }
         tripRepository.saveAndFlush(trip);
 
         if (datesChanged) {
@@ -96,14 +109,21 @@ public class TripService {
 
         Trip updated = tripRepository.findByIdWithDetails(tripId)
                 .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy chuyến đi với ID: " + tripId));
-        return TripResponse.fromEntity(updated);
+        TripResponse response = TripResponse.fromEntity(updated);
+        tripEventPublisher.publish(tripId, TripEvent.TRIP_UPDATED, response,
+                TripEventPublisher.resolveActor(currentUser));
+        return response;
     }
 
     // Xóa chuyến đi (chỉ chủ sở hữu mới có quyền xóa)
     @Transactional
     public void deleteTrip(Long tripId, User currentUser) {
         Trip trip = tripSecurityService.getTripIfOwner(tripId, currentUser);
+        expenseSplitRepository.deleteAllByTripId(tripId);
+        expenseRepository.deleteAllByTripId(tripId);
         tripRepository.delete(trip);
+        tripEventPublisher.publish(tripId, TripEvent.TRIP_DELETED, tripId,
+                TripEventPublisher.resolveActor(currentUser));
     }
 
     // Tự động chuyển các địa điểm vượt quá số ngày mới về danh sách chưa xếp ngày
@@ -123,5 +143,30 @@ public class TripService {
     private Destination validateAndGetDestination(String provinceCode) {
         return destinationRepository.findById(provinceCode)
                 .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy điểm đến với mã tỉnh: " + provinceCode));
+    }
+
+    // Chuẩn hóa ngân sách dự kiến (NUMERIC(15, 0), >= 0, cho phép null nếu chưa thiết lập)
+    public static BigDecimal normalizeBudget(BigDecimal rawBudget) {
+        if (rawBudget == null) {
+            return null;
+        }
+        // Kiểm tra cận trên/dưới trước khi stripTrailingZeros/setScale để tránh tràn bộ nhớ với số ký hiệu khoa học lớn
+        if (rawBudget.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Ngân sách dự kiến không được âm.");
+        }
+        if (rawBudget.compareTo(MAX_BUDGET) > 0) {
+            throw new IllegalArgumentException("Ngân sách dự kiến vượt quá giới hạn cho phép (tối đa 15 chữ số).");
+        }
+        if (rawBudget.compareTo(BigDecimal.ZERO) == 0) {
+            return BigDecimal.ZERO;
+        }
+        if (rawBudget.compareTo(BigDecimal.ONE) < 0) {
+            throw new IllegalArgumentException("Ngân sách dự kiến phải là số nguyên không âm (không có phần thập phân).");
+        }
+        BigDecimal normalized = rawBudget.stripTrailingZeros();
+        if (normalized.scale() > 0) {
+            throw new IllegalArgumentException("Ngân sách dự kiến phải là số nguyên không âm (không có phần thập phân).");
+        }
+        return normalized.setScale(0);
     }
 }

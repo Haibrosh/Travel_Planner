@@ -7,6 +7,7 @@ export interface CreateTripRequest {
   description?: string;
   startDate: string; // YYYY-MM-DD
   endDate: string;   // YYYY-MM-DD
+  budget?: number | null;
 }
 
 export type UpdateTripRequest = CreateTripRequest;
@@ -24,6 +25,7 @@ export interface TripResponse {
   startDate: string;
   endDate: string;
   status: 'PLANNING' | 'COMPLETED' | string;
+  budget?: number | null;
   createdAt: string;
   updatedAt: string;
 }

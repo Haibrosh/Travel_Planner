@@ -2,11 +2,13 @@ package com.travel.planner.service;
 
 import com.travel.planner.dto.ChecklistItemRequest;
 import com.travel.planner.dto.ChecklistItemResponse;
+import com.travel.planner.dto.TripEvent;
 import com.travel.planner.model.ChecklistItem;
 import com.travel.planner.model.Trip;
 import com.travel.planner.model.User;
 import com.travel.planner.repository.ChecklistItemRepository;
 import com.travel.planner.security.TripSecurityService;
+import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -33,6 +35,12 @@ class ChecklistServiceTest {
 
     @Mock
     private TripSecurityService tripSecurityService;
+
+    @Mock
+    private TripEventPublisher tripEventPublisher;
+
+    @Mock
+    private EntityManager entityManager;
 
     @InjectMocks
     private ChecklistService checklistService;
@@ -72,13 +80,14 @@ class ChecklistServiceTest {
         assertThat(result.get(0).getName()).isEqualTo("CCCD");
         assertThat(result.get(0).getIsCompleted()).isTrue();
         assertThat(result.get(1).getIsCompleted()).isFalse();
+        verifyNoInteractions(tripEventPublisher);
     }
 
     @Test
     @DisplayName("2. Tạo mới hành lý thành công với giá trị mặc định cho category và isCompleted")
     void createChecklistItem_defaults_success() {
         when(tripSecurityService.getTripIfMember(10L, currentUser)).thenReturn(trip);
-        when(checklistItemRepository.save(any(ChecklistItem.class))).thenAnswer(invocation -> {
+        when(checklistItemRepository.saveAndFlush(any(ChecklistItem.class))).thenAnswer(invocation -> {
             ChecklistItem saved = invocation.getArgument(0);
             saved.setItemId(5L);
             return saved;
@@ -95,6 +104,7 @@ class ChecklistServiceTest {
         assertThat(response.getName()).isEqualTo("Kem chống nắng");
         assertThat(response.getCategory()).isEqualTo("Cá nhân");
         assertThat(response.getIsCompleted()).isFalse();
+        verify(tripEventPublisher).publish(10L, TripEvent.CHECKLIST_ADDED, response, "test@travel.com");
     }
 
     @Test
@@ -105,7 +115,7 @@ class ChecklistServiceTest {
                 .itemId(5L).trip(trip).name("Áo khoác").category("Trang phục").isCompleted(false).build();
 
         when(checklistItemRepository.findByItemIdAndTrip_TripId(5L, 10L)).thenReturn(Optional.of(existing));
-        when(checklistItemRepository.save(any(ChecklistItem.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(checklistItemRepository.saveAndFlush(any(ChecklistItem.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         ChecklistItemRequest request = ChecklistItemRequest.builder()
                 .name("Áo gió chống nước")
@@ -117,6 +127,7 @@ class ChecklistServiceTest {
 
         assertThat(updated.getName()).isEqualTo("Áo gió chống nước");
         assertThat(updated.getIsCompleted()).isTrue();
+        verify(tripEventPublisher).publish(10L, TripEvent.CHECKLIST_UPDATED, updated, "test@travel.com");
     }
 
     @Test
@@ -127,13 +138,14 @@ class ChecklistServiceTest {
                 .itemId(5L).trip(trip).name("Hộ chiếu").category("Giấy tờ").isCompleted(false).build();
 
         when(checklistItemRepository.findByItemIdAndTrip_TripId(5L, 10L)).thenReturn(Optional.of(existing));
-        when(checklistItemRepository.save(any(ChecklistItem.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(checklistItemRepository.saveAndFlush(any(ChecklistItem.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         ChecklistItemResponse firstToggle = checklistService.toggleChecklistItem(10L, 5L, currentUser);
         assertThat(firstToggle.getIsCompleted()).isTrue();
 
         ChecklistItemResponse secondToggle = checklistService.toggleChecklistItem(10L, 5L, currentUser);
         assertThat(secondToggle.getIsCompleted()).isFalse();
+        verify(tripEventPublisher, times(2)).publish(eq(10L), eq(TripEvent.CHECKLIST_UPDATED), any(ChecklistItemResponse.class), eq("test@travel.com"));
     }
 
     @Test
@@ -146,6 +158,7 @@ class ChecklistServiceTest {
         checklistService.deleteChecklistItem(10L, 5L, currentUser);
 
         verify(checklistItemRepository, times(1)).delete(existing);
+        verify(tripEventPublisher).publish(10L, TripEvent.CHECKLIST_DELETED, 5L, "test@travel.com");
     }
 
     @Test
@@ -156,6 +169,7 @@ class ChecklistServiceTest {
 
         assertThatThrownBy(() -> checklistService.toggleChecklistItem(10L, 99L, currentUser))
                 .isInstanceOf(EntityNotFoundException.class);
+        verifyNoInteractions(tripEventPublisher);
     }
 
     @Test
@@ -166,5 +180,6 @@ class ChecklistServiceTest {
 
         assertThatThrownBy(() -> checklistService.getChecklistItems(10L, currentUser))
                 .isInstanceOf(AccessDeniedException.class);
+        verifyNoInteractions(tripEventPublisher);
     }
 }

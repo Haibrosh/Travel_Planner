@@ -1,6 +1,7 @@
 package com.travel.planner.service;
 
 import com.travel.planner.dto.RouteOptimizationResponse;
+import com.travel.planner.dto.TripEvent;
 import com.travel.planner.model.ItineraryItem;
 import com.travel.planner.model.Place;
 import com.travel.planner.model.User;
@@ -24,11 +25,12 @@ public class RouteOptimizationService {
 
     private final ItineraryItemRepository itineraryItemRepository;
     private final TripSecurityService tripSecurityService;
+    private final TripEventPublisher tripEventPublisher;
 
     // Sắp xếp lại position_index cho các địa điểm của một ngày và trả về tổng quãng đường (km)
     @Transactional
     public RouteOptimizationResponse optimizeDayRoute(Long tripId, Integer dayNumber, User currentUser) {
-        tripSecurityService.getTripIfOwner(tripId, currentUser);
+        tripSecurityService.getTripIfMember(tripId, currentUser);
 
         List<ItineraryItem> dayItems = itineraryItemRepository
                 .findByTripTripIdOrderByDayNumberAscPositionIndexAsc(tripId)
@@ -49,7 +51,10 @@ public class RouteOptimizationService {
         }
         itineraryItemRepository.saveAll(reordered);
 
-        return buildResponse(tripId, dayNumber, reordered);
+        RouteOptimizationResponse response = buildResponse(tripId, dayNumber, reordered);
+        tripEventPublisher.publish(tripId, TripEvent.ITINERARY_OPTIMIZED, response,
+                TripEventPublisher.resolveActor(currentUser));
+        return response;
     }
 
     private RouteOptimizationResponse buildResponse(Long tripId, Integer dayNumber, List<ItineraryItem> orderedItems) {
@@ -76,6 +81,12 @@ public class RouteOptimizationService {
                 .dayNumber(dayNumber)
                 .totalDistanceKm(totalKm)
                 .stops(stops)
+                .routeCoordinates(orderedItems.stream()
+                        .map(item -> RouteOptimizationResponse.RouteCoordinate.builder()
+                                .latitude(item.getPlace().getLatitude())
+                                .longitude(item.getPlace().getLongitude())
+                                .build())
+                        .toList())
                 .build();
     }
 
