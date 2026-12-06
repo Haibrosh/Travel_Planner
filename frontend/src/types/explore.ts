@@ -42,6 +42,8 @@ export interface Place {
   rating: number | null;
   reviewCount: number | null;
   photoUrl: string;
+  photoSource?: 'wikimedia_commons' | 'serpapi_google_maps' | string | null;
+  photoAttribution?: string | null;
   description?: string | null;
   price?: string | null;
   tags?: string[];

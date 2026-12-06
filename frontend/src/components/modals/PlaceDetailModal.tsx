@@ -27,6 +27,8 @@ export interface PlaceDetailData {
   rating?: number | null;
   reviewCount?: number | null;
   imageUrl?: string;
+  photoSource?: string | null;
+  photoAttribution?: string | null;
   description?: string | null;
   openingHours?: string | null;
   phone?: string | null;
@@ -58,6 +60,11 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
   const { data: fetchedPlace, isLoading } = usePlaceDetail(
     isOpen && place?.id ? place.id : null
   );
+  const [imgFailed, setImgFailed] = React.useState(false);
+
+  React.useEffect(() => {
+    setImgFailed(false);
+  }, [place?.id]);
 
   if (!isOpen || !place) return null;
 
@@ -75,6 +82,14 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
     fetchedPlace !== undefined ? fetchedPlace.reviewCount : (place.reviewCount ?? null);
   const displayImage =
     fetchedPlace?.photoUrl || place.imageUrl || fallbackImage;
+  const displayPhotoSource =
+    fetchedPlace?.photoSource ?? place.photoSource ?? null;
+  const displayPhotoAttribution =
+    fetchedPlace?.photoAttribution ?? place.photoAttribution ?? null;
+  const showPhotoAttribution =
+    !imgFailed &&
+    displayPhotoSource === 'wikimedia_commons' &&
+    Boolean(displayPhotoAttribution);
   const displayContent = fetchedPlace?.content ?? place.content ?? null;
   const displayDescription =
     displayContent?.summary ?? fetchedPlace?.description ?? place.description;
@@ -106,6 +121,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
           src={displayImage}
           alt={displayTitle}
           onError={(e) => {
+            setImgFailed(true);
             if (e.currentTarget.src !== fallbackImage) {
               e.currentTarget.src = fallbackImage;
             }
@@ -144,6 +160,14 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
           </h3>
         </div>
       </div>
+
+      {showPhotoAttribution && (
+        <div className="px-4 py-1.5 bg-slate-50 border-b border-slate-100">
+          <p className="text-[11px] text-slate-500 leading-snug truncate" title={displayPhotoAttribution ?? undefined}>
+            {displayPhotoAttribution}
+          </p>
+        </div>
+      )}
 
       {/* 2. Nội dung chi tiết */}
       <div className="p-4 flex flex-col gap-3 max-h-[60vh] overflow-y-auto">
