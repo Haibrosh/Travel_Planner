@@ -27,3 +27,9 @@ export interface TripResponse {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface OnlineMember {
+  userId: number;
+  username: string;
+  avatarUrl: string | null;
+}
