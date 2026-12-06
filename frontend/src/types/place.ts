@@ -2,6 +2,7 @@ export type PlaceCategory = 'beach' | 'landmark' | 'viewpoint' | 'food';
 
 export interface Place {
   id: string;
+  stopKey?: string;
   name: string;
   lat: number;
   lng: number;

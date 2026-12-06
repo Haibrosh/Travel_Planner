@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import type { Place } from "@/types/place";
+import type { TripMapProps } from "./TripMap";
 
 const TripMap = dynamic(() => import("./TripMap"), {
   ssr: false,
@@ -12,12 +12,6 @@ const TripMap = dynamic(() => import("./TripMap"), {
   ),
 });
 
-interface TripMapLoaderProps {
-  places?: Place[];
-  dayKey?: string; // đổi ngày thì map fitBounds lại
-  dayColor?: string; // màu marker + đường nối của ngày
-}
-
-export default function TripMapLoader({ places, dayKey, dayColor }: TripMapLoaderProps) {
-  return <TripMap places={places} dayKey={dayKey} dayColor={dayColor} />;
+export default function TripMapLoader(props: TripMapProps) {
+  return <TripMap {...props} />;
 }
