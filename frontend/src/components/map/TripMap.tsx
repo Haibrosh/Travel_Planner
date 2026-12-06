@@ -198,7 +198,7 @@ export default function TripMap({ places, tripCoordinates, dayKey: dayKeyProp, d
           return (
             <Polyline key={displayPlaces[i].stopKey ?? i} positions={[start, end]}
               pathOptions={{ color, weight: 4, opacity: 0.85, dashArray: "6 8" }}>
-              <Tooltip permanent direction="center" position={[(start[0] + end[0]) / 2, (start[1] + end[1]) / 2]}>
+              <Tooltip sticky direction="top">
                 <span title="Khoảng cách đường chim bay · vận tốc ước tính 30 km/h">
                   {km.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} km · ≈ {minutes} phút
                 </span>
