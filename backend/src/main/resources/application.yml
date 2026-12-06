@@ -22,11 +22,11 @@ spring:
     baseline-on-migrate: true
     baseline-version: "0"
 
-  # Phân trang: FE gửi page=1 cho trang đầu -> bật đánh số từ 1 cho tham số Pageable (?page=1&size=8)
+  # Phân trang: thống nhất chuẩn Spring Boot 0-based (?page=0 là trang đầu)
   data:
     web:
       pageable:
-        one-indexed-parameters: true
+        one-indexed-parameters: false
 
   # Cấu hình Hibernate JPA
   jpa:
