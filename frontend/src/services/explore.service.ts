@@ -443,7 +443,7 @@ export const exploreService = {
       queryParams.category = normalizeCategoryCode(params.category);
     }
     if (params.sort) {
-      queryParams.sort = params.sort === 'popular' ? 'rating_desc' : params.sort;
+      queryParams.sort = params.sort === 'popular' ? 'ranking_desc' : params.sort;
     }
 
     try {

@@ -56,13 +56,14 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
                 CASE WHEN CAST(:sort AS text) = 'name_desc' THEN p.name END DESC,
                 CASE WHEN CAST(:sort AS text) = 'rating_asc' THEN p.rating END ASC NULLS LAST,
                 CASE WHEN CAST(:sort AS text) = 'rating_desc' THEN p.rating END DESC NULLS LAST,
+                CASE WHEN CAST(:sort AS text) = 'rating_desc' THEN p.review_count END DESC NULLS LAST,
                 CASE
                     WHEN CAST(:keyword AS text) IS NOT NULL AND p.name ILIKE CONCAT(CAST(:keyword AS text), '%') THEN 0
                     WHEN CAST(:keyword AS text) IS NOT NULL AND p.name ILIKE CONCAT('%', CAST(:keyword AS text), '%') THEN 1
                     ELSE 2
                 END ASC,
-                r.ranking_score DESC NULLS LAST,
-                r.review_part DESC NULLS LAST,
+                COALESCE(r.ranking_score, 0) DESC,
+                COALESCE(p.review_count, 0) DESC,
                 p.place_id ASC
             """,
             countQuery = """

@@ -188,7 +188,7 @@ public class PlaceService {
             if ("rating_asc".equals(s) || "rating,asc".equals(s)) {
                 return "rating_asc";
             }
-            if ("rating_desc".equals(s) || "rating,desc".equals(s)) {
+            if ("rating_desc".equals(s) || "rating,desc".equals(s) || "rating".equals(s)) {
                 return "rating_desc";
             }
             if ("ranking_desc".equals(s) || "ranking,desc".equals(s) || "popular".equals(s)) {
