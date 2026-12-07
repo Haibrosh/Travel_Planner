@@ -8,6 +8,7 @@ import com.travel.planner.model.TripMessage;
 import com.travel.planner.model.User;
 import com.travel.planner.repository.TripMessageRepository;
 import com.travel.planner.security.TripSecurityService;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -45,6 +46,9 @@ class TripChatServiceTest {
 
         @Mock
         private ImageStorageService imageStorageService;
+
+        @Mock
+        private EntityManager entityManager;
 
         @InjectMocks
         private TripChatService tripChatService;
@@ -116,6 +120,7 @@ class TripChatServiceTest {
                 assertThat(response.getMessageType()).isEqualTo("TEXT");
                 assertThat(response.getSenderId()).isEqualTo(1L);
 
+                verify(entityManager).refresh(any(TripMessage.class));
                 verify(tripEventPublisher).publish(
                                 eq(10L),
                                 eq(TripEvent.CHAT_MESSAGE_SENT),
@@ -209,6 +214,7 @@ class TripChatServiceTest {
                 assertThat(response.getContent()).isEqualTo(uploadedUrl);
 
                 verify(imageStorageService).uploadChatImage(10L, file);
+                verify(entityManager).refresh(any(TripMessage.class));
                 verify(tripEventPublisher).publish(
                                 eq(10L),
                                 eq(TripEvent.CHAT_MESSAGE_SENT),
@@ -228,5 +234,21 @@ class TripChatServiceTest {
                                 .isInstanceOf(AccessDeniedException.class);
 
                 verifyNoInteractions(imageStorageService, tripMessageRepository, tripEventPublisher);
+        }
+
+        @Test
+        @DisplayName("9. Từ chối khi nội dung tin nhắn vượt quá 5000 ký tự")
+        void sendMessage_exceedsMaxLength_throws() {
+                when(tripSecurityService.getTripIfMember(10L, currentUser)).thenReturn(trip);
+
+                SendMessageRequest request = SendMessageRequest.builder()
+                                .content("a".repeat(5001))
+                                .build();
+
+                assertThatThrownBy(() -> tripChatService.sendMessage(10L, request, currentUser))
+                                .isInstanceOf(IllegalArgumentException.class)
+                                .hasMessageContaining("5000");
+
+                verifyNoInteractions(tripMessageRepository, tripEventPublisher);
         }
 }

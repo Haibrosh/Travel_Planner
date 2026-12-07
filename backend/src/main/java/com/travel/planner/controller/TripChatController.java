@@ -70,7 +70,7 @@ public class TripChatController {
     @MessageMapping("/trips/{tripId}/chat")
     public void sendMessageWs(
             @DestinationVariable("tripId") Long tripId,
-            @Payload SendMessageRequest request,
+            @Valid @Payload SendMessageRequest request,
             Principal principal) {
         User currentUser = extractUserFromPrincipal(principal);
         tripChatService.sendMessage(tripId, request, currentUser);
