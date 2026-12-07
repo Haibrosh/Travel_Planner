@@ -8,6 +8,7 @@ import com.travel.planner.model.TripMessage;
 import com.travel.planner.model.User;
 import com.travel.planner.repository.TripMessageRepository;
 import com.travel.planner.security.TripSecurityService;
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -23,11 +24,13 @@ public class TripChatService {
 
     private static final Set<String> ALLOWED_MESSAGE_TYPES = Set.of("TEXT", "IMAGE");
     private static final String DEFAULT_MESSAGE_TYPE = "TEXT";
+    private static final int MAX_CONTENT_LENGTH = 5000;
 
     private final TripMessageRepository tripMessageRepository;
     private final TripSecurityService tripSecurityService;
     private final TripEventPublisher tripEventPublisher;
     private final ImageStorageService imageStorageService;
+    private final EntityManager entityManager;
 
     /**
      * Lấy lịch sử tin nhắn của chuyến đi theo phân trang (mới nhất trước).
@@ -52,6 +55,9 @@ public class TripChatService {
 
         String normalizedType = resolveMessageType(request.getMessageType());
         String trimmedContent = request.getContent().trim();
+        if (trimmedContent.length() > MAX_CONTENT_LENGTH) {
+            throw new IllegalArgumentException("Tin nhắn không được vượt quá 5000 ký tự.");
+        }
 
         TripMessage message = TripMessage.builder()
                 .trip(trip)
@@ -61,6 +67,7 @@ public class TripChatService {
                 .build();
 
         TripMessage saved = tripMessageRepository.saveAndFlush(message);
+        entityManager.refresh(saved);
         TripMessageResponse response = TripMessageResponse.fromEntity(saved);
 
         tripEventPublisher.publish(
@@ -88,6 +95,7 @@ public class TripChatService {
                 .build();
 
         TripMessage saved = tripMessageRepository.saveAndFlush(message);
+        entityManager.refresh(saved);
         TripMessageResponse response = TripMessageResponse.fromEntity(saved);
 
         tripEventPublisher.publish(

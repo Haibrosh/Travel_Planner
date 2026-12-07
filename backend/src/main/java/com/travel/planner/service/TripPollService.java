@@ -6,6 +6,7 @@ import com.travel.planner.repository.PollOptionRepository;
 import com.travel.planner.repository.TripPollRepository;
 import com.travel.planner.repository.TripVoteRepository;
 import com.travel.planner.security.TripSecurityService;
+import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
@@ -28,6 +29,7 @@ public class TripPollService {
     private final TripVoteRepository tripVoteRepository;
     private final TripSecurityService tripSecurityService;
     private final TripEventPublisher tripEventPublisher;
+    private final EntityManager entityManager;
 
     /**
      * Lấy danh sách các cuộc bình chọn của chuyến đi kèm thống kê
@@ -108,6 +110,7 @@ public class TripPollService {
         poll.setOptions(options);
 
         TripPoll savedPoll = tripPollRepository.saveAndFlush(poll);
+        entityManager.refresh(savedPoll);
         List<PollOption> savedOptions = savedPoll.getOptions();
 
         TripPollResponse neutralPayload = buildPollResponse(savedPoll, savedOptions, List.of(), null);
@@ -127,7 +130,11 @@ public class TripPollService {
     public TripPollResponse vote(Long tripId, Long pollId, VotePollRequest request, User currentUser) {
         tripSecurityService.getTripIfMember(tripId, currentUser);
 
-        TripPoll poll = findPollInTrip(pollId, tripId);
+        if (request == null || request.getOptionId() == null) {
+            throw new IllegalArgumentException("optionId không được để trống.");
+        }
+
+        TripPoll poll = findPollInTripForUpdate(pollId, tripId);
         ensurePollOpen(poll);
 
         PollOption option = pollOptionRepository.findByOptionIdAndPoll_PollId(request.getOptionId(), pollId)
@@ -153,7 +160,7 @@ public class TripPollService {
     public TripPollResponse unvote(Long tripId, Long pollId, User currentUser) {
         tripSecurityService.getTripIfMember(tripId, currentUser);
 
-        TripPoll poll = findPollInTrip(pollId, tripId);
+        TripPoll poll = findPollInTripForUpdate(pollId, tripId);
         ensurePollOpen(poll);
 
         TripVote existingVote = tripVoteRepository
@@ -173,11 +180,12 @@ public class TripPollService {
     public TripPollResponse closePoll(Long tripId, Long pollId, User currentUser) {
         Trip trip = tripSecurityService.getTripIfMember(tripId, currentUser);
 
-        TripPoll poll = findPollInTrip(pollId, tripId);
+        TripPoll poll = findPollInTripForUpdate(pollId, tripId);
         ensureCanManagePoll(poll, trip, currentUser);
 
         poll.setStatus(STATUS_CLOSED);
         TripPoll saved = tripPollRepository.saveAndFlush(poll);
+        entityManager.refresh(saved);
 
         return publishAndBuildSinglePollResponse(tripId, saved, TripEvent.POLL_CLOSED, currentUser);
     }
@@ -189,7 +197,7 @@ public class TripPollService {
     public void deletePoll(Long tripId, Long pollId, User currentUser) {
         Trip trip = tripSecurityService.getTripIfMember(tripId, currentUser);
 
-        TripPoll poll = findPollInTrip(pollId, tripId);
+        TripPoll poll = findPollInTripForUpdate(pollId, tripId);
         ensureCanManagePoll(poll, trip, currentUser);
 
         tripPollRepository.delete(poll);
@@ -201,8 +209,8 @@ public class TripPollService {
                 TripEventPublisher.resolveActor(currentUser));
     }
 
-    private TripPoll findPollInTrip(Long pollId, Long tripId) {
-        return tripPollRepository.findByPollIdAndTripIdWithCreator(pollId, tripId)
+    private TripPoll findPollInTripForUpdate(Long pollId, Long tripId) {
+        return tripPollRepository.findByPollIdAndTripIdForUpdate(pollId, tripId)
                 .orElseThrow(() -> new EntityNotFoundException(
                         "Không tìm thấy cuộc bình chọn với ID: " + pollId));
     }
