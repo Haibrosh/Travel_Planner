@@ -108,7 +108,7 @@ export function mapApiCategoryToUi(
   return 'Ăn uống';
 }
 
-function normalizeExpenseDto(raw: Record<string, unknown>): ExpenseResponseDto {
+export function normalizeExpenseDto(raw: Record<string, unknown>): ExpenseResponseDto {
   const rawSplits = Array.isArray(raw.splits) ? (raw.splits as Record<string, unknown>[]) : [];
   return {
     expenseId: Number(raw.expenseId ?? raw.id ?? 0),
@@ -135,7 +135,7 @@ function normalizeExpenseDto(raw: Record<string, unknown>): ExpenseResponseDto {
   };
 }
 
-function normalizeSummaryDto(raw: Record<string, unknown>): BudgetSummaryDto {
+export function normalizeSummaryDto(raw: Record<string, unknown>): BudgetSummaryDto {
   const rawBreakdown = Array.isArray(raw.categoryBreakdown)
     ? (raw.categoryBreakdown as Record<string, unknown>[])
     : [];

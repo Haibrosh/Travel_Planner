@@ -2,18 +2,23 @@
 
 import { use, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
   ArrowLeft,
   CalendarRange,
   CheckSquare,
   MapPin,
+  Radio,
   Share2,
   Users,
   Wallet,
+  WifiOff,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import { useTrip } from '@/hooks/useTrips';
+import { useTripRealtime } from '@/hooks/useTripRealtime';
 import { useTripUiStore, type TripTab } from '@/store/useTripUiStore';
 import { useCollabUiStore } from '@/store/useCollabUiStore';
 import ItineraryTab from '@/components/trips/workspace/ItineraryTab';
@@ -27,9 +32,24 @@ interface PageProps {
 
 export default function TripWorkspacePage({ params }: PageProps) {
   const { id } = use(params);
+  const router = useRouter();
   const { data: trip, isLoading, isError, error } = useTrip(id);
   const { activeTab, setActiveTab, setSelectedTripId } = useTripUiStore();
   const openInviteModal = useCollabUiStore((s) => s.openInviteModal);
+
+  const {
+    status: realtimeStatus,
+    lastActivity,
+    dismissActivity,
+  } = useTripRealtime(trip?.tripId ?? id, {
+    enabled: Boolean(trip?.tripId),
+    onTripDeleted: () => {
+      router.replace('/my-trips');
+    },
+    onSelfRemoved: () => {
+      router.replace('/my-trips');
+    },
+  });
 
   useEffect(() => {
     if (id) {
@@ -150,8 +170,39 @@ export default function TripWorkspacePage({ params }: PageProps) {
             })}
           </div>
 
-          {/* Right: Actions */}
+          {/* Right: Realtime Status & Share Action */}
           <div className="flex items-center gap-2">
+            {realtimeStatus === 'connected' && (
+              <span
+                title="Đang đồng bộ thời gian thực với các thành viên trong chuyến đi"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700"
+              >
+                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span>Trực tuyến</span>
+              </span>
+            )}
+
+            {(realtimeStatus === 'connecting' ||
+              realtimeStatus === 'reconnecting') && (
+              <span
+                title="Đang thiết lập kết nối đồng bộ thời gian thực"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/70 px-2.5 py-1.5 text-[11px] font-bold text-amber-700"
+              >
+                <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
+                <span>Đang đồng bộ...</span>
+              </span>
+            )}
+
+            {realtimeStatus === 'error' && (
+              <span
+                title="Mất kết nối đồng bộ trực tiếp"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-rose-200/80 bg-rose-50/70 px-2.5 py-1.5 text-[11px] font-bold text-rose-700"
+              >
+                <WifiOff className="w-3 h-3" />
+                <span>Mất kết nối</span>
+              </span>
+            )}
+
             <button
               type="button"
               onClick={() => {
@@ -197,6 +248,30 @@ export default function TripWorkspacePage({ params }: PageProps) {
         {activeTab === 'checklist' && <ChecklistTab trip={trip} />}
         {activeTab === 'collab' && <CollabTab trip={trip} />}
       </main>
+
+      {/* Toast đồng bộ thời gian thực khi thành viên khác vừa thao tác */}
+      {lastActivity && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-40 flex max-w-sm items-center gap-3 rounded-2xl border border-teal-200 bg-white px-4 py-3 shadow-lg animate-in fade-in slide-in-from-bottom-2 duration-200"
+        >
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-[#0F766E]">
+            <Radio className="h-4 w-4" />
+          </div>
+          <p className="text-xs font-bold text-[#0F172A] leading-snug">
+            {lastActivity.message}
+          </p>
+          <button
+            type="button"
+            onClick={dismissActivity}
+            aria-label="Đóng thông báo"
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
