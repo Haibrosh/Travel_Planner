@@ -234,10 +234,14 @@ export function normalizePlace(raw: Partial<Place> & Record<string, unknown>): P
 
   const resolvedPlaceId = Number(raw.placeId ?? raw.id ?? 0);
   const rawPhoto = raw.photoUrl ?? raw.imageUrl;
-  const photoUrl =
-    rawPhoto && String(rawPhoto).trim() !== ''
-      ? String(rawPhoto).trim()
-      : getPlaceFallbackImage(categoryCode, resolvedPlaceId || String(raw.name ?? ''));
+  const hasRealPhoto = Boolean(rawPhoto && String(rawPhoto).trim() !== '');
+  const photoUrl = hasRealPhoto
+    ? String(rawPhoto).trim()
+    : getPlaceFallbackImage(categoryCode, resolvedPlaceId || String(raw.name ?? ''));
+  const photoSource =
+    hasRealPhoto && raw.photoSource ? String(raw.photoSource) : null;
+  const photoAttribution =
+    hasRealPhoto && raw.photoAttribution ? String(raw.photoAttribution) : null;
 
   const address =
     raw.address && String(raw.address).trim() !== ''
@@ -267,6 +271,8 @@ export function normalizePlace(raw: Partial<Place> & Record<string, unknown>): P
     reviewCount:
       parsedReviewCount !== null && !Number.isNaN(parsedReviewCount) ? parsedReviewCount : null,
     photoUrl,
+    photoSource,
+    photoAttribution,
     description,
     price: raw.price ? String(raw.price) : null,
     tags: rawTags.length > 0 ? rawTags : [mappedCategoryLabel],
@@ -437,7 +443,7 @@ export const exploreService = {
       queryParams.category = normalizeCategoryCode(params.category);
     }
     if (params.sort) {
-      queryParams.sort = params.sort === 'popular' ? 'rating_desc' : params.sort;
+      queryParams.sort = params.sort === 'popular' ? 'ranking_desc' : params.sort;
     }
 
     try {

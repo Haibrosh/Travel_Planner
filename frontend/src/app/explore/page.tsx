@@ -139,6 +139,8 @@ function ExplorePageContent() {
       reviewCount: place.reviewCount,
       imageUrl:
         place.photoUrl || getPlaceFallbackImage(place.category, place.placeId),
+      photoSource: place.photoSource ?? null,
+      photoAttribution: place.photoAttribution ?? null,
       description: place.description,
       openingHours: place.openingHours,
       phone: place.phone,

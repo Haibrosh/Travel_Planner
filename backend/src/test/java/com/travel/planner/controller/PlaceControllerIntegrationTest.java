@@ -209,11 +209,11 @@ class PlaceControllerIntegrationTest {
     }
 
     @Test
-    @DisplayName("10. GET /api/places?page=1&size=3 -> Phân trang đúng page và size (one-indexed-parameters=true: page=1 trả về trang đầu, number=0)")
+    @DisplayName("10. GET /api/places?page=0&size=3 -> Phân trang đúng page và size (chuẩn 0-based: page=0 trả về trang đầu, number=0)")
     void testSearchPlaces_Pagination() throws Exception {
-        // Kiểm tra page=1 (trang đầu tiên theo one-indexed-parameters, field number trong JSON là 0)
+        // Kiểm tra page=0 (trang đầu tiên theo chuẩn 0-based, field number trong JSON là 0)
         MvcResult result = mockMvc.perform(get("/api/places")
-                        .param("page", "1")
+                        .param("page", "0")
                         .param("size", "3")
                         .header("Authorization", "Bearer " + jwtToken)
                         .accept(MediaType.APPLICATION_JSON))
@@ -224,11 +224,11 @@ class PlaceControllerIntegrationTest {
                 .andReturn();
 
         JsonNode root = objectMapper.readTree(result.getResponse().getContentAsString());
-        System.out.println(">>> Pagination page 1 size 3 totalPages: " + root.get("totalPages").asInt());
+        System.out.println(">>> Pagination page 0 size 3 totalPages: " + root.get("totalPages").asInt());
 
-        // Kiểm tra page=2 (trang thứ hai theo one-indexed-parameters, field number trong JSON là 1)
+        // Kiểm tra page=1 (trang thứ hai theo chuẩn 0-based, field number trong JSON là 1)
         mockMvc.perform(get("/api/places")
-                        .param("page", "2")
+                        .param("page", "1")
                         .param("size", "3")
                         .header("Authorization", "Bearer " + jwtToken)
                         .accept(MediaType.APPLICATION_JSON))
