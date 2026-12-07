@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useEffect } from 'react';
+import { use, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -19,8 +19,10 @@ import {
 } from 'lucide-react';
 import { useTrip } from '@/hooks/useTrips';
 import { useTripRealtime } from '@/hooks/useTripRealtime';
+import { useCollaboratorsQuery } from '@/hooks/useCollaborators';
 import { useTripUiStore, type TripTab } from '@/store/useTripUiStore';
 import { useCollabUiStore } from '@/store/useCollabUiStore';
+import type { OnlineMember } from '@/types/trip';
 import ItineraryTab from '@/components/trips/workspace/ItineraryTab';
 import BudgetTab from '@/components/trips/workspace/BudgetTab';
 import ChecklistTab from '@/components/trips/workspace/ChecklistTab';
@@ -50,6 +52,25 @@ export default function TripWorkspacePage({ params }: PageProps) {
       router.replace('/my-trips');
     },
   });
+
+  const { data: collaborators = [] } = useCollaboratorsQuery(trip?.tripId);
+  const activeMembers = useMemo<OnlineMember[]>(() => {
+    if (collaborators.length > 0) {
+      return collaborators.map((c) => ({
+        userId: c.userId,
+        username: c.username,
+        avatarUrl: c.avatarUrl ?? null,
+      }));
+    }
+    if (!trip) return [];
+    return [
+      {
+        userId: trip.ownerId,
+        username: trip.ownerUsername,
+        avatarUrl: null,
+      },
+    ];
+  }, [collaborators, trip]);
 
   useEffect(() => {
     if (id) {
@@ -243,7 +264,7 @@ export default function TripWorkspacePage({ params }: PageProps) {
 
       {/* Main Workspace Body */}
       <main className="flex-1 overflow-y-auto">
-        {activeTab === 'itinerary' && <ItineraryTab trip={trip} />}
+        {activeTab === 'itinerary' && <ItineraryTab trip={trip} members={activeMembers} />}
         {activeTab === 'budget' && <BudgetTab trip={trip} />}
         {activeTab === 'checklist' && <ChecklistTab trip={trip} />}
         {activeTab === 'collab' && <CollabTab trip={trip} />}
