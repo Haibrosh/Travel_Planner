@@ -13,6 +13,7 @@ import com.travel.planner.repository.PollOptionRepository;
 import com.travel.planner.repository.TripPollRepository;
 import com.travel.planner.repository.TripVoteRepository;
 import com.travel.planner.security.TripSecurityService;
+import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -50,6 +51,9 @@ class TripPollServiceTest {
 
         @Mock
         private TripEventPublisher tripEventPublisher;
+
+        @Mock
+        private EntityManager entityManager;
 
         @InjectMocks
         private TripPollService tripPollService;
@@ -98,6 +102,7 @@ class TripPollServiceTest {
                 assertThat(result.getOptions()).hasSize(3);
                 assertThat(result.getTotalVotes()).isZero();
 
+                verify(entityManager).refresh(any(TripPoll.class));
                 verify(tripEventPublisher).publish(
                                 eq(10L),
                                 eq(TripEvent.POLL_CREATED),
@@ -152,7 +157,7 @@ class TripPollServiceTest {
                 TripVote existingVote = TripVote.builder().voteId(1L).poll(poll).option(opt1).user(collaborator)
                                 .build();
 
-                when(tripPollRepository.findByPollIdAndTripIdWithCreator(20L, 10L)).thenReturn(Optional.of(poll));
+                when(tripPollRepository.findByPollIdAndTripIdForUpdate(20L, 10L)).thenReturn(Optional.of(poll));
                 when(pollOptionRepository.findByOptionIdAndPoll_PollId(102L, 20L)).thenReturn(Optional.of(opt2));
                 when(tripVoteRepository.findByPoll_PollIdAndUser_UserId(20L, 2L)).thenReturn(Optional.of(existingVote));
                 when(pollOptionRepository.findByPoll_PollIdOrderBySortOrderAscOptionIdAsc(20L))
@@ -183,7 +188,7 @@ class TripPollServiceTest {
                 TripVote existingVote = TripVote.builder().voteId(1L).poll(poll).option(opt1).user(collaborator)
                                 .build();
 
-                when(tripPollRepository.findByPollIdAndTripIdWithCreator(20L, 10L)).thenReturn(Optional.of(poll));
+                when(tripPollRepository.findByPollIdAndTripIdForUpdate(20L, 10L)).thenReturn(Optional.of(poll));
                 when(tripVoteRepository.findByPoll_PollIdAndUser_UserId(20L, 2L)).thenReturn(Optional.of(existingVote));
                 when(pollOptionRepository.findByPoll_PollIdOrderBySortOrderAscOptionIdAsc(20L))
                                 .thenReturn(List.of(opt1));
@@ -209,7 +214,7 @@ class TripPollServiceTest {
                 TripPoll poll = TripPoll.builder()
                                 .pollId(20L).trip(trip).createdBy(owner).question("Đi đâu?").status("OPEN").build();
 
-                when(tripPollRepository.findByPollIdAndTripIdWithCreator(20L, 10L)).thenReturn(Optional.of(poll));
+                when(tripPollRepository.findByPollIdAndTripIdForUpdate(20L, 10L)).thenReturn(Optional.of(poll));
                 when(tripVoteRepository.findByPoll_PollIdAndUser_UserId(20L, 2L)).thenReturn(Optional.empty());
 
                 assertThatThrownBy(() -> tripPollService.unvote(10L, 20L, collaborator))
@@ -223,7 +228,7 @@ class TripPollServiceTest {
                 TripPoll closedPoll = TripPoll.builder()
                                 .pollId(20L).trip(trip).createdBy(owner).question("Đi đâu?").status("CLOSED").build();
 
-                when(tripPollRepository.findByPollIdAndTripIdWithCreator(20L, 10L)).thenReturn(Optional.of(closedPoll));
+                when(tripPollRepository.findByPollIdAndTripIdForUpdate(20L, 10L)).thenReturn(Optional.of(closedPoll));
 
                 assertThatThrownBy(() -> tripPollService.vote(10L, 20L, new VotePollRequest(101L), collaborator))
                                 .isInstanceOf(IllegalArgumentException.class)
@@ -242,7 +247,7 @@ class TripPollServiceTest {
                                 .pollId(20L).trip(trip).createdBy(collaborator).question("Đi đâu?").status("OPEN")
                                 .build();
 
-                when(tripPollRepository.findByPollIdAndTripIdWithCreator(20L, 10L)).thenReturn(Optional.of(poll));
+                when(tripPollRepository.findByPollIdAndTripIdForUpdate(20L, 10L)).thenReturn(Optional.of(poll));
 
                 assertThatThrownBy(() -> tripPollService.closePoll(10L, 20L, otherMember))
                                 .isInstanceOf(AccessDeniedException.class);
@@ -258,6 +263,7 @@ class TripPollServiceTest {
 
                 TripPollResponse closed = tripPollService.closePoll(10L, 20L, owner);
                 assertThat(closed.getStatus()).isEqualTo("CLOSED");
+                verify(entityManager).refresh(poll);
 
                 tripPollService.deletePoll(10L, 20L, owner);
                 verify(tripPollRepository).delete(poll);
@@ -277,5 +283,17 @@ class TripPollServiceTest {
                 assertThatThrownBy(() -> tripPollService.createPoll(10L, request, owner))
                                 .isInstanceOf(IllegalArgumentException.class)
                                 .hasMessageContaining("ít nhất 2 lựa chọn");
+        }
+
+        @Test
+        @DisplayName("9. Vote với optionId null sẽ ném IllegalArgumentException")
+        void vote_nullOptionId_throwsIllegalArgument() {
+                when(tripSecurityService.getTripIfMember(10L, collaborator)).thenReturn(trip);
+
+                assertThatThrownBy(() -> tripPollService.vote(10L, 20L, new VotePollRequest(null), collaborator))
+                                .isInstanceOf(IllegalArgumentException.class)
+                                .hasMessageContaining("optionId");
+
+                verifyNoInteractions(tripPollRepository, tripVoteRepository, tripEventPublisher);
         }
 }
