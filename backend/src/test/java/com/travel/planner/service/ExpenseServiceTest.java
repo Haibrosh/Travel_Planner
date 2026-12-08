@@ -2,14 +2,20 @@ package com.travel.planner.service;
 
 import com.travel.planner.dto.BudgetSummaryResponse;
 import com.travel.planner.dto.BudgetUpdateRequest;
+import com.travel.planner.dto.DebtSuggestionResponse;
+import com.travel.planner.dto.ExpenseBalanceResponse;
 import com.travel.planner.dto.ExpenseRequest;
 import com.travel.planner.dto.ExpenseResponse;
 import com.travel.planner.dto.ExpenseSplitRequest;
+import com.travel.planner.dto.MemberBalanceResponse;
+import com.travel.planner.dto.SettlementRequest;
+import com.travel.planner.dto.SettlementResponse;
 import com.travel.planner.dto.TripEvent;
 import com.travel.planner.model.Expense;
 import com.travel.planner.model.ExpenseCategory;
 import com.travel.planner.model.ExpenseCategoryConverter;
 import com.travel.planner.model.ExpenseSplit;
+import com.travel.planner.model.Settlement;
 import com.travel.planner.model.Trip;
 import com.travel.planner.model.TripMember;
 import com.travel.planner.model.TripMemberId;
@@ -17,6 +23,7 @@ import com.travel.planner.model.User;
 import com.travel.planner.repository.ExpenseCategorySummaryProjection;
 import com.travel.planner.repository.ExpenseRepository;
 import com.travel.planner.repository.ExpenseSplitRepository;
+import com.travel.planner.repository.SettlementRepository;
 import com.travel.planner.repository.TripMemberRepository;
 import com.travel.planner.repository.TripRepository;
 import com.travel.planner.security.TripSecurityService;
@@ -51,6 +58,9 @@ class ExpenseServiceTest {
 
     @Mock
     private ExpenseSplitRepository expenseSplitRepository;
+
+    @Mock
+    private SettlementRepository settlementRepository;
 
     @Mock
     private TripMemberRepository tripMemberRepository;
@@ -536,6 +546,189 @@ class ExpenseServiceTest {
         verify(tripMemberRepository).insertOwnerIfMissingIgnoreConflict(10L, 1L);
         assertThat(created.getPaidByUserId()).isEqualTo(1L);
         assertThat(created.getSplits()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("19. getBalances - tính số dư ròng và tối giản nợ (Greedy Debt Simplification) kèm settlement đã trả")
+    void getBalances_calculatesNetAndSimplifiesDebts() {
+        when(tripSecurityService.getTripIfMember(10L, user1)).thenReturn(trip);
+        when(tripMemberRepository.findByTripIdAndStatusWithUser(10L, "ACTIVE"))
+                .thenReturn(List.of(member1, member2, member3));
+
+        // User1 trả 600k (chia đều 3 người: mỗi người 200k). User2 trả 300k (chia cho User2 & User3: mỗi người 150k)
+        Expense e1 = Expense.builder().expenseId(1L).trip(trip).paidBy(user1).amount(new BigDecimal("600000")).build();
+        Expense e2 = Expense.builder().expenseId(2L).trip(trip).paidBy(user2).amount(new BigDecimal("300000")).build();
+        when(expenseRepository.findAllByTripIdWithPayer(10L)).thenReturn(List.of(e1, e2));
+
+        List<ExpenseSplit> splits = List.of(
+                ExpenseSplit.builder().expense(e1).trip(trip).user(user1).splitAmount(new BigDecimal("200000")).build(),
+                ExpenseSplit.builder().expense(e1).trip(trip).user(user2).splitAmount(new BigDecimal("200000")).build(),
+                ExpenseSplit.builder().expense(e1).trip(trip).user(user3).splitAmount(new BigDecimal("200000")).build(),
+                ExpenseSplit.builder().expense(e2).trip(trip).user(user2).splitAmount(new BigDecimal("150000")).build(),
+                ExpenseSplit.builder().expense(e2).trip(trip).user(user3).splitAmount(new BigDecimal("150000")).build()
+        );
+        when(expenseSplitRepository.findAllByTripIdWithUser(10L)).thenReturn(splits);
+
+        // User3 đã trả trước cho User1 100k
+        Settlement s1 = Settlement.builder()
+                .settlementId(50L).trip(trip).fromUser(user3).toUser(user1).amount(new BigDecimal("100000")).build();
+        when(settlementRepository.findAllByTripIdWithUsers(10L)).thenReturn(List.of(s1));
+
+        ExpenseBalanceResponse result = expenseService.getBalances(10L, user1);
+
+        assertThat(result.getTripId()).isEqualTo(10L);
+        assertThat(result.getTotalExpenseAmount()).isEqualByComparingTo("900000");
+        assertThat(result.getMemberBalances()).hasSize(3);
+
+        // User1: paid 600k, owed 200k, settledIn 100k => net +300k
+        MemberBalanceResponse b1 = result.getMemberBalances().get(0);
+        assertThat(b1.getUserId()).isEqualTo(1L);
+        assertThat(b1.getNetBalance()).isEqualByComparingTo("300000");
+
+        // User2: paid 300k, owed 350k => net -50k
+        MemberBalanceResponse b2 = result.getMemberBalances().get(1);
+        assertThat(b2.getUserId()).isEqualTo(2L);
+        assertThat(b2.getNetBalance()).isEqualByComparingTo("-50000");
+
+        // User3: paid 0, owed 350k, settledOut 100k => net -250k
+        MemberBalanceResponse b3 = result.getMemberBalances().get(2);
+        assertThat(b3.getUserId()).isEqualTo(3L);
+        assertThat(b3.getNetBalance()).isEqualByComparingTo("-250000");
+
+        // Greedy: User3 (-250k) -> User1 (+300k) 250k; User2 (-50k) -> User1 (+50k) 50k
+        List<DebtSuggestionResponse> suggestions = result.getSuggestedSettlements();
+        assertThat(suggestions).hasSize(2);
+        assertThat(suggestions.get(0).getFromUserId()).isEqualTo(3L);
+        assertThat(suggestions.get(0).getToUserId()).isEqualTo(1L);
+        assertThat(suggestions.get(0).getAmount()).isEqualByComparingTo("250000");
+        assertThat(suggestions.get(1).getFromUserId()).isEqualTo(2L);
+        assertThat(suggestions.get(1).getToUserId()).isEqualTo(1L);
+        assertThat(suggestions.get(1).getAmount()).isEqualByComparingTo("50000");
+    }
+
+    @Test
+    @DisplayName("20. getBalances - giữ thành viên đã LEFT nếu còn phát sinh chi phí/công nợ để tổng số dư luôn bằng 0")
+    void getBalances_includesLeftMemberWithHistory() {
+        when(tripSecurityService.getTripIfMember(10L, user1)).thenReturn(trip);
+        when(tripMemberRepository.findByTripIdAndStatusWithUser(10L, "ACTIVE"))
+                .thenReturn(List.of(member1, member2)); // user3 đã LEFT
+
+        Expense e1 = Expense.builder().expenseId(1L).trip(trip).paidBy(user1).amount(new BigDecimal("300000")).build();
+        when(expenseRepository.findAllByTripIdWithPayer(10L)).thenReturn(List.of(e1));
+        when(expenseSplitRepository.findAllByTripIdWithUser(10L)).thenReturn(List.of(
+                ExpenseSplit.builder().expense(e1).trip(trip).user(user1).splitAmount(new BigDecimal("100000")).build(),
+                ExpenseSplit.builder().expense(e1).trip(trip).user(user2).splitAmount(new BigDecimal("100000")).build(),
+                ExpenseSplit.builder().expense(e1).trip(trip).user(user3).splitAmount(new BigDecimal("100000")).build()
+        ));
+        when(settlementRepository.findAllByTripIdWithUsers(10L)).thenReturn(List.of());
+
+        ExpenseBalanceResponse result = expenseService.getBalances(10L, user1);
+
+        assertThat(result.getMemberBalances()).hasSize(3);
+        MemberBalanceResponse leftMember = result.getMemberBalances().stream()
+                .filter(m -> m.getUserId().equals(3L))
+                .findFirst()
+                .orElseThrow();
+        assertThat(leftMember.getStatus()).isEqualTo("LEFT");
+        assertThat(leftMember.getNetBalance()).isEqualByComparingTo("-100000");
+        assertThat(result.getSuggestedSettlements()).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("21. createSettlement - ghi nhận thanh toán (bao gồm thành viên LEFT) và phát WebSocket SETTLEMENT_UPDATED")
+    void createSettlement_successAndPublishesEvent() {
+        TripMember leftMember3 = TripMember.builder()
+                .id(new TripMemberId(10L, 3L)).trip(trip).user(user3).role("COLLABORATOR").status("LEFT").build();
+
+        when(tripSecurityService.getTripIfMember(10L, user2)).thenReturn(trip);
+        when(tripMemberRepository.findByTripIdAndUserIdWithUser(10L, 3L)).thenReturn(Optional.of(leftMember3));
+        when(tripMemberRepository.findByTripIdAndUserIdWithUser(10L, 1L)).thenReturn(Optional.of(member1));
+        when(settlementRepository.saveAndFlush(any(Settlement.class))).thenAnswer(inv -> {
+            Settlement s = inv.getArgument(0);
+            s.setSettlementId(90L);
+            return s;
+        });
+        when(tripMemberRepository.findByTripIdAndStatusWithUser(10L, "ACTIVE"))
+                .thenReturn(List.of(member1, member2));
+        when(expenseRepository.findAllByTripIdWithPayer(10L)).thenReturn(List.of());
+        when(expenseSplitRepository.findAllByTripIdWithUser(10L)).thenReturn(List.of());
+        when(settlementRepository.findAllByTripIdWithUsers(10L)).thenReturn(List.of());
+
+        SettlementRequest request = SettlementRequest.builder()
+                .fromUserId(3L)
+                .toUserId(1L)
+                .amount(new BigDecimal("100000"))
+                .build();
+
+        SettlementResponse created = expenseService.createSettlement(10L, request, user2);
+
+        assertThat(created.getSettlementId()).isEqualTo(90L);
+        assertThat(created.getFromUserId()).isEqualTo(3L);
+        assertThat(created.getToUserId()).isEqualTo(1L);
+        assertThat(created.getAmount()).isEqualByComparingTo("100000");
+        verify(entityManager).refresh(any(Settlement.class));
+        verify(tripEventPublisher).publish(eq(10L), eq(TripEvent.SETTLEMENT_UPDATED), any(ExpenseBalanceResponse.class), eq("ban2@test.com"));
+    }
+
+    @Test
+    @DisplayName("22. createSettlement - từ chối khi người trả trùng người nhận hoặc không phải thành viên")
+    void createSettlement_invalidUsers_throwsIllegalArgumentException() {
+        when(tripSecurityService.getTripIfMember(10L, user1)).thenReturn(trip);
+
+        SettlementRequest selfTransfer = SettlementRequest.builder()
+                .fromUserId(1L)
+                .toUserId(1L)
+                .amount(new BigDecimal("50000"))
+                .build();
+
+        assertThatThrownBy(() -> expenseService.createSettlement(10L, selfTransfer, user1))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("không được trùng nhau");
+
+        when(tripMemberRepository.findByTripIdAndUserIdWithUser(10L, 1L)).thenReturn(Optional.of(member1));
+        when(tripMemberRepository.findByTripIdAndUserIdWithUser(10L, 99L)).thenReturn(Optional.empty());
+
+        SettlementRequest nonMember = SettlementRequest.builder()
+                .fromUserId(1L)
+                .toUserId(99L)
+                .amount(new BigDecimal("50000"))
+                .build();
+
+        assertThatThrownBy(() -> expenseService.createSettlement(10L, nonMember, user1))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("không phải là thành viên");
+    }
+
+    @Test
+    @DisplayName("23. getSettlements & deleteSettlement - lấy danh sách, xóa và phát SETTLEMENT_UPDATED / báo 404 khi không thấy")
+    void getAndDeleteSettlement_worksAndHandlesNotFound() {
+        Settlement existing = Settlement.builder()
+                .settlementId(77L).trip(trip).fromUser(user2).toUser(user1).amount(new BigDecimal("150000")).build();
+
+        when(tripSecurityService.getTripIfMember(10L, user1)).thenReturn(trip);
+        when(settlementRepository.findAllByTripIdWithUsers(10L)).thenReturn(List.of(existing));
+
+        List<SettlementResponse> list = expenseService.getSettlements(10L, user1);
+        assertThat(list).hasSize(1);
+        assertThat(list.get(0).getSettlementId()).isEqualTo(77L);
+
+        when(settlementRepository.findBySettlementIdAndTrip_TripId(77L, 10L)).thenReturn(Optional.of(existing));
+        when(tripMemberRepository.findByTripIdAndStatusWithUser(10L, "ACTIVE"))
+                .thenReturn(List.of(member1, member2));
+        when(expenseRepository.findAllByTripIdWithPayer(10L)).thenReturn(List.of());
+        when(expenseSplitRepository.findAllByTripIdWithUser(10L)).thenReturn(List.of());
+        when(settlementRepository.findAllByTripIdWithUsers(10L)).thenReturn(List.of());
+
+        expenseService.deleteSettlement(10L, 77L, user1);
+
+        verify(settlementRepository).delete(existing);
+        verify(settlementRepository).flush();
+        verify(tripEventPublisher).publish(eq(10L), eq(TripEvent.SETTLEMENT_UPDATED), any(ExpenseBalanceResponse.class), eq("owner@test.com"));
+
+        when(settlementRepository.findBySettlementIdAndTrip_TripId(999L, 10L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> expenseService.deleteSettlement(10L, 999L, user1))
+                .isInstanceOf(EntityNotFoundException.class)
+                .hasMessageContaining("999");
     }
 
     private ExpenseCategorySummaryProjection projection(

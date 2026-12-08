@@ -10,6 +10,7 @@ import com.travel.planner.repository.DestinationRepository;
 import com.travel.planner.repository.ExpenseRepository;
 import com.travel.planner.repository.ExpenseSplitRepository;
 import com.travel.planner.repository.ItineraryItemRepository;
+import com.travel.planner.repository.SettlementRepository;
 import com.travel.planner.repository.TripRepository;
 import com.travel.planner.security.TripSecurityService;
 import jakarta.persistence.EntityManager;
@@ -37,6 +38,7 @@ public class TripService {
     private final ItineraryItemRepository itineraryItemRepository;
     private final ExpenseRepository expenseRepository;
     private final ExpenseSplitRepository expenseSplitRepository;
+    private final SettlementRepository settlementRepository;
     private final TripSecurityService tripSecurityService;
     private final TripEventPublisher tripEventPublisher;
     private final EntityManager entityManager;
@@ -119,6 +121,7 @@ public class TripService {
     @Transactional
     public void deleteTrip(Long tripId, User currentUser) {
         Trip trip = tripSecurityService.getTripIfOwner(tripId, currentUser);
+        settlementRepository.deleteAllByTripId(tripId);
         expenseSplitRepository.deleteAllByTripId(tripId);
         expenseRepository.deleteAllByTripId(tripId);
         tripRepository.delete(trip);
