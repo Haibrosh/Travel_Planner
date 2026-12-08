@@ -4,8 +4,8 @@ Backend Spring Boot được build từ [`backend/Dockerfile`](./Dockerfile) the
 
 ## 1. Chuẩn bị (1 lần)
 
-1. **Lấy thông tin Aiven**: Aiven Console → service PostgreSQL → *Overview* → *Connection information*: `Host`, `Port`, `Database name`, `User`, `Password`.
-2. **Kiểm tra IP allowlist** của service Aiven (*Overview → Allowed IP addresses*). Render free không có IP tĩnh nên phải là `0.0.0.0/0` (mặc định của Aiven). Nếu team đã giới hạn IP thì staging sẽ không kết nối được.
+1. **Lấy thông tin Aiven**: Aiven Console → service PostgreSQL → _Overview_ → _Connection information_: `Host`, `Port`, `Database name`, `User`, `Password`.
+2. **Kiểm tra IP allowlist** của service Aiven (_Overview → Allowed IP addresses_). Render free không có IP tĩnh nên phải là `0.0.0.0/0` (mặc định của Aiven). Nếu team đã giới hạn IP thì staging sẽ không kết nối được.
 3. Tài khoản Render đăng nhập bằng GitHub và được cấp quyền đọc repo `Haibrosh/Travel_Planner`.
 
 ## 2. Tạo service staging
@@ -14,14 +14,17 @@ Backend Spring Boot được build từ [`backend/Dockerfile`](./Dockerfile) the
 2. Chọn branch muốn deploy (khuyến nghị `main` sau khi merge PR; có thể chọn branch feature để test trước).
 3. Render đọc `render.yaml` và hỏi các biến `sync: false`:
 
-| Biến | Giá trị |
-| :--- | :--- |
-| `DB_HOST` | Host Aiven, ví dụ `pg-xxxx.aivencloud.com` |
-| `DB_PORT` | Port Aiven (không phải 5432) |
-| `DB_NAME` | Thường là `defaultdb` |
-| `DB_USER` | Thường là `avnadmin` |
-| `DB_PASS` | Password Aiven |
-| `CORS_ALLOWED_ORIGINS` | Domain FE, phân tách bằng dấu phẩy, ví dụ `http://localhost:3000,https://travel-planner.vercel.app` |
+| Biến                    | Giá trị                                                                                             |
+| :---------------------- | :-------------------------------------------------------------------------------------------------- |
+| `DB_HOST`               | Host Aiven, ví dụ `pg-xxxx.aivencloud.com`                                                          |
+| `DB_PORT`               | Port Aiven (không phải 5432)                                                                        |
+| `DB_NAME`               | Thường là `defaultdb`                                                                               |
+| `DB_USER`               | Thường là `avnadmin`                                                                                |
+| `DB_PASS`               | Password Aiven                                                                                      |
+| `CORS_ALLOWED_ORIGINS`  | Domain FE, phân tách bằng dấu phẩy, ví dụ `http://localhost:3000,https://travel-planner.vercel.app` |
+| `CLOUDINARY_CLOUD_NAME` | Cloud name từ Cloudinary Dashboard (dùng để upload ảnh trong Chat)                                  |
+| `CLOUDINARY_API_KEY`    | API key từ Cloudinary Dashboard                                                                     |
+| `CLOUDINARY_API_SECRET` | API secret từ Cloudinary Dashboard                                                                  |
 
 `JWT_SECRET` được Render tự sinh, `SPRING_PROFILES_ACTIVE=staging` đã có sẵn trong Blueprint.
 
