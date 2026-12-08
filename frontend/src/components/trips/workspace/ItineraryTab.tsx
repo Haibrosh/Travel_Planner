@@ -40,7 +40,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { TripResponse } from '@/types/trip';
+import type { OnlineMember, TripResponse } from '@/types/trip';
 import type { Place as MapPlace } from '@/types/place';
 import type { Place as ExplorePlace } from '@/types/explore';
 import {
@@ -70,6 +70,7 @@ import {
 
 interface ItineraryTabProps {
   trip: TripResponse;
+  members?: OnlineMember[];
 }
 
 const POOL_CATEGORIES = [
@@ -560,7 +561,7 @@ function SortableItineraryCard({
   );
 }
 
-export default function ItineraryTab({ trip }: ItineraryTabProps) {
+export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) {
   const { selectedDayNumber, setSelectedDayNumber } = useTripUiStore();
   const selectedPlaceId = useMapStore((s) => s.selectedPlaceId);
   const setSelectedPlaceId = useMapStore((s) => s.setSelectedPlaceId);
@@ -716,7 +717,7 @@ export default function ItineraryTab({ trip }: ItineraryTabProps) {
     const seenPlaceIds = new Set<string>();
     const result: MapPlace[] = [];
 
-    for (const item of sourceItems) {
+    for (const [index, item] of sourceItems.entries()) {
       if (
         item.place.latitude === null ||
         item.place.latitude === undefined ||
@@ -726,11 +727,13 @@ export default function ItineraryTab({ trip }: ItineraryTabProps) {
         continue;
       }
       const placeKey = String(item.place.placeId);
-      if (seenPlaceIds.has(placeKey)) continue;
+      if (!isFilteredByMap && seenPlaceIds.has(placeKey)) continue;
       seenPlaceIds.add(placeKey);
 
       result.push({
         id: placeKey,
+        stopKey: String(item.itemId),
+        order: isFilteredByMap ? index + 1 : result.length + 1,
         name: item.place.name,
         lat: Number(item.place.latitude),
         lng: Number(item.place.longitude),
@@ -740,6 +743,18 @@ export default function ItineraryTab({ trip }: ItineraryTabProps) {
 
     return result;
   }, [dayItems, itineraryItems, isFilteredByMap]);
+
+  const tripCoordinates = useMemo<[number, number][]>(
+    () =>
+      itineraryItems.flatMap(({ dayNumber, place }) =>
+        dayNumber != null &&
+        typeof place.latitude === 'number' &&
+        typeof place.longitude === 'number'
+          ? [[place.latitude, place.longitude] as [number, number]]
+          : []
+      ),
+    [itineraryItems]
+  );
 
   // Xử lý chuyển một địa điểm sang ngày khác (bằng kéo thả lên chip Ngày hoặc chọn từ dropdown)
   const handleMoveItemToDay = (movedItem: ItineraryItemResponse, targetDayNum: number) => {
@@ -1289,7 +1304,14 @@ export default function ItineraryTab({ trip }: ItineraryTabProps) {
 
       {/* Cột phải: Bản đồ tương tác (tự động vẽ marker & đường nối theo dayItems của ngày đang chọn) */}
       <div className="hidden md:block flex-1 h-full relative bg-zinc-100 dark:bg-zinc-950">
-        <TripMapLoader places={mapPlaces} dayNumber={activeDayNum} />
+        <TripMapLoader
+          places={mapPlaces}
+          tripCoordinates={tripCoordinates}
+          dayKey={String(trip.tripId) + (isFilteredByMap ? '-day-' + activeDayNum : '-all')}
+          dayColor={activeDayColor}
+          ready={!isItineraryLoading}
+          members={members}
+        />
       </div>
 
       {/* Toast thông báo kết quả tối ưu lộ trình */}

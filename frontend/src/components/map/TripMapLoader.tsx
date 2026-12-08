@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import type { Place } from "@/types/place";
+import type { TripMapProps } from "./TripMap";
 
 const TripMap = dynamic(() => import("./TripMap"), {
   ssr: false,
@@ -12,11 +12,6 @@ const TripMap = dynamic(() => import("./TripMap"), {
   ),
 });
 
-interface TripMapLoaderProps {
-  places?: Place[];
-  dayNumber?: number;
-}
-
-export default function TripMapLoader({ places, dayNumber }: TripMapLoaderProps) {
-  return <TripMap places={places} dayNumber={dayNumber} />;
+export default function TripMapLoader(props: TripMapProps) {
+  return <TripMap {...props} />;
 }

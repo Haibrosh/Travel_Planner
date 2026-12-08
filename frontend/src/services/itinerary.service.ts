@@ -98,7 +98,7 @@ function getLocalItineraryItems(tripId: string | number): ItineraryItemResponse[
   }
 }
 
-function saveLocalItineraryItems(
+export function saveLocalItineraryItems(
   tripId: string | number,
   items: ItineraryItemResponse[]
 ): void {
@@ -180,7 +180,7 @@ export function formatTimeShort(time?: string | null): string {
   return trimmed;
 }
 
-function extractRawItemsArray(raw: unknown): Record<string, unknown>[] {
+export function extractRawItemsArray(raw: unknown): Record<string, unknown>[] {
   if (Array.isArray(raw)) {
     return raw as Record<string, unknown>[];
   }
@@ -199,7 +199,7 @@ function extractRawItemsArray(raw: unknown): Record<string, unknown>[] {
   return [];
 }
 
-async function normalizeItineraryItem(
+export async function normalizeItineraryItem(
   raw: Record<string, unknown>,
   fallbackTripId: number,
   fallbackIndex: number,

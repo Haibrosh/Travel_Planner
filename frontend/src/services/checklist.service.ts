@@ -16,7 +16,7 @@ export interface UpsertChecklistItemPayload {
   isCompleted?: boolean;
 }
 
-function normalizeChecklistItem(raw: Record<string, unknown>): ChecklistItemDto {
+export function normalizeChecklistItem(raw: Record<string, unknown>): ChecklistItemDto {
   return {
     itemId: Number(raw.itemId ?? raw.id ?? 0),
     tripId: Number(raw.tripId ?? 0),
