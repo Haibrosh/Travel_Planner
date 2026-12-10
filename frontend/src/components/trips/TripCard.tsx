@@ -1,12 +1,22 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, Calendar, MapPin, Pencil, Trash2 } from 'lucide-react';
+import {
+  ArrowRight,
+  Bell,
+  Calendar,
+  MapPin,
+  MessageSquare,
+  Pencil,
+  Trash2,
+} from 'lucide-react';
 import type { TripResponse } from '@/types/trip';
 import { DEFAULT_DESTINATIONS } from '@/mocks/exploreData';
 
 interface TripCardProps {
   trip: TripResponse;
+  unreadMessagesCount?: number;
+  unreadUpdatesCount?: number;
   onEdit?: (trip: TripResponse) => void;
   onDelete?: (trip: TripResponse) => void;
 }
@@ -41,7 +51,13 @@ function getCoverImage(trip: TripResponse): string {
   return TRIP_FALLBACK_COVERS[idx];
 }
 
-export default function TripCard({ trip, onEdit, onDelete }: TripCardProps) {
+export default function TripCard({
+  trip,
+  unreadMessagesCount = 0,
+  unreadUpdatesCount = 0,
+  onEdit,
+  onDelete,
+}: TripCardProps) {
   const formatDate = (dateStr: string) => {
     try {
       const [year, month, day] = dateStr.split('-');
@@ -69,6 +85,7 @@ export default function TripCard({ trip, onEdit, onDelete }: TripCardProps) {
 
   const coverUrl = getCoverImage(trip);
   const isCompleted = trip.status === 'COMPLETED';
+  const totalUnread = unreadMessagesCount + unreadUpdatesCount;
 
   return (
     <div
@@ -78,7 +95,7 @@ export default function TripCard({ trip, onEdit, onDelete }: TripCardProps) {
       }}
       className="group relative flex flex-col overflow-hidden rounded-[22px] border border-[#E2E8F0] bg-white transition-all hover:-translate-y-1 hover:shadow-lg"
     >
-      {/* 1. Ảnh bìa theo điểm đến + Badge trạng thái + Nút sửa/xóa */}
+      {/* 1. Ảnh bìa theo điểm đến + Badge trạng thái + Badge cập nhật/tin nhắn */}
       <Link href={`/trips/${trip.tripId}`} className="relative block h-[165px] w-full overflow-hidden bg-slate-100">
         <img
           src={coverUrl}
@@ -95,10 +112,32 @@ export default function TripCard({ trip, onEdit, onDelete }: TripCardProps) {
           }}
         />
 
-        {/* Badge Tỉnh/Thành trên góc trái */}
-        <div className="absolute top-3.5 left-3.5 z-10 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-bold text-[#0F172A] shadow-xs">
-          <MapPin className="w-3 h-3 text-[#14B8A6]" />
-          <span>{destinationLabel}</span>
+        {/* Góc trái: Badge Tỉnh/Thành + Badge số cập nhật / tin nhắn chưa đọc */}
+        <div className="absolute top-3.5 left-3.5 z-10 flex flex-wrap items-center gap-1.5 max-w-[65%]">
+          <div className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-bold text-[#0F172A] shadow-xs">
+            <MapPin className="w-3 h-3 text-[#14B8A6]" />
+            <span className="truncate">{destinationLabel}</span>
+          </div>
+
+          {unreadMessagesCount > 0 && (
+            <span
+              title={`${unreadMessagesCount} tin nhắn mới`}
+              className="inline-flex items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-extrabold text-white shadow-xs tabular-nums"
+            >
+              <MessageSquare className="w-2.5 h-2.5" />
+              <span>{unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}</span>
+            </span>
+          )}
+
+          {unreadUpdatesCount > 0 && (
+            <span
+              title={`${unreadUpdatesCount} cập nhật mới`}
+              className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-extrabold text-white shadow-xs tabular-nums"
+            >
+              <Bell className="w-2.5 h-2.5" />
+              <span>{unreadUpdatesCount > 99 ? '99+' : unreadUpdatesCount}</span>
+            </span>
+          )}
         </div>
 
         {/* Cụm nút Sửa / Xóa góc phải */}
@@ -166,15 +205,23 @@ export default function TripCard({ trip, onEdit, onDelete }: TripCardProps) {
             </p>
           )}
 
-          <div className="flex items-center gap-2 text-xs text-[#334155] font-semibold tabular-nums pt-0.5">
-            <Calendar className="w-4 h-4 text-[#14B8A6] shrink-0" />
-            <span>
-              {formatDate(trip.startDate)} – {formatDate(trip.endDate)}
-            </span>
-            <span className="text-slate-300">•</span>
-            <span className="font-bold text-[#0F766E]">
-              {calculateDays(trip.startDate, trip.endDate)}
-            </span>
+          <div className="flex items-center justify-between gap-2 text-xs text-[#334155] font-semibold tabular-nums pt-0.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <Calendar className="w-4 h-4 text-[#14B8A6] shrink-0" />
+              <span className="truncate">
+                {formatDate(trip.startDate)} – {formatDate(trip.endDate)}
+              </span>
+              <span className="text-slate-300">•</span>
+              <span className="font-bold text-[#0F766E] shrink-0">
+                {calculateDays(trip.startDate, trip.endDate)}
+              </span>
+            </div>
+
+            {totalUnread > 0 && (
+              <span className="shrink-0 rounded-md bg-rose-50 border border-rose-200 px-2 py-0.5 text-[10px] font-extrabold text-rose-600">
+                {totalUnread} mới
+              </span>
+            )}
           </div>
         </div>
 

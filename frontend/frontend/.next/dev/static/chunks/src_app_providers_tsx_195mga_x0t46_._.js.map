@@ -1,0 +1,6 @@
+{
+  "version": 3,
+  "sources": [],
+  "sections": [
+    {"offset": {"line": 4, "column": 0}, "map": {"version":3,"sources":["file:///D:/(1)%20H%E1%BB%8Dc%20t%E1%BA%ADp/C%C3%B4ng%20ngh%E1%BB%87%20Web%20v%C3%A0%20%E1%BB%A9ng%20d%E1%BB%A5ng/%C4%90%E1%BB%93%20%C3%A1n%20SE347/Travel_Planner/frontend/src/app/providers.tsx"],"sourcesContent":["'use client';\r\n\r\nimport { QueryClient, QueryClientProvider } from '@tanstack/react-query';\r\nimport { useState, ReactNode } from 'react';\r\n\r\nexport default function Providers({ children }: { children: ReactNode }) {\r\n  const [queryClient] = useState(\r\n    () =>\r\n      new QueryClient({\r\n        defaultOptions: {\r\n          queries: {\r\n            staleTime: 60 * 1000,\r\n          },\r\n        },\r\n      })\r\n  );\r\n\r\n  return (\r\n    <QueryClientProvider client={queryClient}>\r\n      {children}\r\n    </QueryClientProvider>\r\n  );\r\n}\r\n"],"names":["Providers","children","queryClient","defaultOptions","queries","staleTime","client"],"mappings":";;;;;AAEA;AAAA;AACA;;;AAHA;;;AAKe,SAASA,UAAU,EAAEC,QAAQ,EAA2B;;IACrE,MAAM,CAACC,YAAY,GAAG,IAAA,yKAAQ;8BAC5B,IACE,IAAI,+LAAW,CAAC;gBACdC,gBAAgB;oBACdC,SAAS;wBACPC,WAAW,KAAK;oBAClB;gBACF;YACF;;IAGJ,qBACE,6LAAC,gNAAmB;QAACC,QAAQJ;kBAC1BD;;;;;;AAGP;GAjBwBD;KAAAA"}}]
+}
