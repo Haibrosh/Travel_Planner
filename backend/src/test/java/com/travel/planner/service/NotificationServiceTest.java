@@ -304,16 +304,17 @@ class NotificationServiceTest {
         ItineraryItemRepository itemRepo = mock(ItineraryItemRepository.class);
         ExpenseRepository expRepo = mock(ExpenseRepository.class);
         ExpenseSplitRepository splitRepo = mock(ExpenseSplitRepository.class);
+        SettlementRepository settlementRepo = mock(SettlementRepository.class);
         PlaceRepository placeRepo = mock(PlaceRepository.class);
         TripMessageRepository msgRepo = mock(TripMessageRepository.class);
         ImageStorageService imgService = mock(ImageStorageService.class);
 
         TripService tripService = new TripService(
-                tripRepo, destRepo, itemRepo, expRepo, splitRepo, liveSecurity, eventPublisher, liveNotifService, entityManager);
+                tripRepo, destRepo, itemRepo, expRepo, splitRepo, settlementRepo, liveSecurity, eventPublisher, liveNotifService, entityManager);
         ItineraryService itineraryService = new ItineraryService(
                 itemRepo, placeRepo, liveSecurity, eventPublisher, liveNotifService);
         ExpenseService expenseService = new ExpenseService(
-                expRepo, splitRepo, liveMemberRepo, tripRepo, liveSecurity, eventPublisher, liveNotifService, entityManager);
+                expRepo, splitRepo, settlementRepo, liveMemberRepo, tripRepo, liveSecurity, eventPublisher, liveNotifService, entityManager);
         TripChatService chatService = new TripChatService(
                 msgRepo, liveSecurity, eventPublisher, imgService, liveNotifService, entityManager);
 
