@@ -24,6 +24,7 @@ import java.time.Instant;
  *   <li>{@link #EXPENSE_ADDED} – thêm chi phí mới ({@code ExpenseResponse})</li>
  *   <li>{@link #EXPENSE_UPDATED} – cập nhật chi phí ({@code ExpenseResponse})</li>
  *   <li>{@link #EXPENSE_DELETED} – xóa chi phí ({@code Long expenseId})</li>
+ *   <li>{@link #SETTLEMENT_UPDATED} – cập nhật thanh toán công nợ ({@code ExpenseBalanceResponse})</li>
  *   <li>{@link #CHECKLIST_ADDED} – thêm mới mục hành lý ({@code ChecklistItemResponse})</li>
  *   <li>{@link #CHECKLIST_UPDATED} – cập nhật hoặc đảo trạng thái mục hành lý ({@code ChecklistItemResponse})</li>
  *   <li>{@link #CHECKLIST_DELETED} – xóa mục hành lý ({@code Long itemId})</li>
@@ -52,6 +53,7 @@ public class TripEvent {
     public static final String EXPENSE_ADDED = "EXPENSE_ADDED";
     public static final String EXPENSE_UPDATED = "EXPENSE_UPDATED";
     public static final String EXPENSE_DELETED = "EXPENSE_DELETED";
+    public static final String SETTLEMENT_UPDATED = "SETTLEMENT_UPDATED";
 
     // Checklist events
     public static final String CHECKLIST_ADDED = "CHECKLIST_ADDED";

@@ -2,20 +2,27 @@ package com.travel.planner.service;
 
 import com.travel.planner.dto.BudgetSummaryResponse;
 import com.travel.planner.dto.BudgetUpdateRequest;
+import com.travel.planner.dto.DebtSuggestionResponse;
+import com.travel.planner.dto.ExpenseBalanceResponse;
 import com.travel.planner.dto.ExpenseCategorySummaryResponse;
 import com.travel.planner.dto.ExpenseRequest;
 import com.travel.planner.dto.ExpenseResponse;
 import com.travel.planner.dto.ExpenseSplitRequest;
+import com.travel.planner.dto.MemberBalanceResponse;
+import com.travel.planner.dto.SettlementRequest;
+import com.travel.planner.dto.SettlementResponse;
 import com.travel.planner.dto.TripEvent;
 import com.travel.planner.model.Expense;
 import com.travel.planner.model.ExpenseCategory;
 import com.travel.planner.model.ExpenseSplit;
+import com.travel.planner.model.Settlement;
 import com.travel.planner.model.Trip;
 import com.travel.planner.model.TripMember;
 import com.travel.planner.model.User;
 import com.travel.planner.repository.ExpenseCategorySummaryProjection;
 import com.travel.planner.repository.ExpenseRepository;
 import com.travel.planner.repository.ExpenseSplitRepository;
+import com.travel.planner.repository.SettlementRepository;
 import com.travel.planner.repository.TripMemberRepository;
 import com.travel.planner.repository.TripRepository;
 import com.travel.planner.security.TripSecurityService;
@@ -34,9 +41,11 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -51,12 +60,14 @@ public class ExpenseService {
     private static final String SPLIT_EQUAL = "EQUAL";
     private static final String SPLIT_CUSTOM = "CUSTOM";
     private static final String MEMBER_ACTIVE = "ACTIVE";
+    private static final String MEMBER_LEFT = "LEFT";
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("999999999999999");
     private static final BigDecimal ONE_HUNDRED = new BigDecimal("100");
     private static final long TOTAL_PERCENTAGE_UNITS = 10_000L; // 100.00% theo bước 0.01%
 
     private final ExpenseRepository expenseRepository;
     private final ExpenseSplitRepository expenseSplitRepository;
+    private final SettlementRepository settlementRepository;
     private final TripMemberRepository tripMemberRepository;
     private final TripRepository tripRepository;
     private final TripSecurityService tripSecurityService;
@@ -252,6 +263,177 @@ public class ExpenseService {
                 NotificationService.resolveActorName(currentUser)
                         + " đã xóa khoản chi \"" + expenseTitle + "\"."
         );
+    }
+
+    // Tính số dư ròng từng thành viên và gợi ý thanh toán tối giản nợ (Greedy Debt Simplification)
+    @Transactional(readOnly = true)
+    public ExpenseBalanceResponse getBalances(Long tripId, User currentUser) {
+        Trip trip = tripSecurityService.getTripIfMember(tripId, currentUser);
+        return buildExpenseBalances(trip);
+    }
+
+    // Lấy lịch sử các giao dịch thanh toán công nợ của chuyến đi
+    @Transactional(readOnly = true)
+    public List<SettlementResponse> getSettlements(Long tripId, User currentUser) {
+        tripSecurityService.getTripIfMember(tripId, currentUser);
+        return settlementRepository.findAllByTripIdWithUsers(tripId)
+                .stream()
+                .map(SettlementResponse::fromEntity)
+                .toList();
+    }
+
+    // Ghi nhận một giao dịch thanh toán công nợ giữa 2 thành viên và phát sự kiện WebSocket SETTLEMENT_UPDATED
+    @Transactional
+    public SettlementResponse createSettlement(Long tripId, SettlementRequest request, User currentUser) {
+        Trip trip = tripSecurityService.getTripIfMember(tripId, currentUser);
+
+        BigDecimal amount = normalizePositiveIntegerAmount(request.getAmount(), "Số tiền thanh toán (amount)");
+        if (request.getFromUserId().equals(request.getToUserId())) {
+            throw new IllegalArgumentException("Người trả và người nhận không được trùng nhau.");
+        }
+
+        User fromUser = resolveAnyMemberUser(trip, request.getFromUserId());
+        User toUser = resolveAnyMemberUser(trip, request.getToUserId());
+
+        Settlement settlement = Settlement.builder()
+                .trip(trip)
+                .fromUser(fromUser)
+                .toUser(toUser)
+                .amount(amount)
+                .build();
+
+        Settlement saved = settlementRepository.saveAndFlush(settlement);
+        entityManager.refresh(saved);
+
+        ExpenseBalanceResponse updatedBalances = buildExpenseBalances(trip);
+        tripEventPublisher.publish(tripId, TripEvent.SETTLEMENT_UPDATED, updatedBalances,
+                TripEventPublisher.resolveActor(currentUser));
+        return SettlementResponse.fromEntity(saved);
+    }
+
+    // Xóa một giao dịch thanh toán công nợ và phát sự kiện WebSocket SETTLEMENT_UPDATED
+    @Transactional
+    public void deleteSettlement(Long tripId, Long settlementId, User currentUser) {
+        Trip trip = tripSecurityService.getTripIfMember(tripId, currentUser);
+
+        Settlement settlement = settlementRepository.findBySettlementIdAndTrip_TripId(settlementId, tripId)
+                .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy giao dịch thanh toán với ID: " + settlementId));
+
+        settlementRepository.delete(settlement);
+        settlementRepository.flush();
+
+        ExpenseBalanceResponse updatedBalances = buildExpenseBalances(trip);
+        tripEventPublisher.publish(tripId, TripEvent.SETTLEMENT_UPDATED, updatedBalances,
+                TripEventPublisher.resolveActor(currentUser));
+    }
+
+    private ExpenseBalanceResponse buildExpenseBalances(Trip trip) {
+        Long tripId = trip.getTripId();
+        Map<Long, MemberBalanceAccumulator> accumulators = new LinkedHashMap<>();
+
+        for (User activeUser : resolveActiveMemberUsers(trip)) {
+            accumulators.put(activeUser.getUserId(), new MemberBalanceAccumulator(activeUser, MEMBER_ACTIVE));
+        }
+
+        List<Expense> expenses = expenseRepository.findAllByTripIdWithPayer(tripId);
+        BigDecimal totalExpenseAmount = BigDecimal.ZERO;
+        for (Expense expense : expenses) {
+            BigDecimal amount = expense.getAmount() != null ? expense.getAmount() : BigDecimal.ZERO;
+            totalExpenseAmount = totalExpenseAmount.add(amount);
+            User payer = expense.getPaidBy();
+            if (payer != null) {
+                accumulators.computeIfAbsent(payer.getUserId(), id -> new MemberBalanceAccumulator(payer, MEMBER_LEFT))
+                        .addPaid(amount);
+            }
+        }
+
+        List<ExpenseSplit> splits = expenseSplitRepository.findAllByTripIdWithUser(tripId);
+        for (ExpenseSplit split : splits) {
+            User member = split.getUser();
+            if (member != null) {
+                BigDecimal splitAmount = split.getSplitAmount() != null ? split.getSplitAmount() : BigDecimal.ZERO;
+                accumulators.computeIfAbsent(member.getUserId(), id -> new MemberBalanceAccumulator(member, MEMBER_LEFT))
+                        .addOwed(splitAmount);
+            }
+        }
+
+        List<Settlement> settlements = settlementRepository.findAllByTripIdWithUsers(tripId);
+        for (Settlement settlement : settlements) {
+            BigDecimal settledAmount = settlement.getAmount() != null ? settlement.getAmount() : BigDecimal.ZERO;
+            User fromUser = settlement.getFromUser();
+            if (fromUser != null) {
+                accumulators.computeIfAbsent(fromUser.getUserId(), id -> new MemberBalanceAccumulator(fromUser, MEMBER_LEFT))
+                        .addSettledOut(settledAmount);
+            }
+            User toUser = settlement.getToUser();
+            if (toUser != null) {
+                accumulators.computeIfAbsent(toUser.getUserId(), id -> new MemberBalanceAccumulator(toUser, MEMBER_LEFT))
+                        .addSettledIn(settledAmount);
+            }
+        }
+
+        List<MemberBalanceAccumulator> sortedAccumulators = new ArrayList<>(accumulators.values());
+        sortedAccumulators.sort(Comparator
+                .comparing(MemberBalanceAccumulator::getNetBalance, Comparator.reverseOrder())
+                .thenComparing(acc -> acc.getUser().getUserId()));
+
+        List<MemberBalanceResponse> memberBalances = sortedAccumulators.stream()
+                .map(MemberBalanceAccumulator::toResponse)
+                .toList();
+
+        List<DebtSuggestionResponse> suggestedSettlements = simplifyDebts(sortedAccumulators);
+
+        return ExpenseBalanceResponse.builder()
+                .tripId(tripId)
+                .totalExpenseAmount(totalExpenseAmount)
+                .memberBalances(memberBalances)
+                .suggestedSettlements(suggestedSettlements)
+                .build();
+    }
+
+    // Thuật toán tham lam (Greedy Debt Simplification): luôn ghép người nợ nhiều nhất với người cần thu nhiều nhất
+    private List<DebtSuggestionResponse> simplifyDebts(List<MemberBalanceAccumulator> accumulators) {
+        Comparator<DebtNode> nodeOrder = Comparator
+                .comparing(DebtNode::getAmount, Comparator.reverseOrder())
+                .thenComparing(node -> node.getUser().getUserId());
+
+        PriorityQueue<DebtNode> debtors = new PriorityQueue<>(nodeOrder);
+        PriorityQueue<DebtNode> creditors = new PriorityQueue<>(nodeOrder);
+
+        for (MemberBalanceAccumulator acc : accumulators) {
+            BigDecimal net = acc.getNetBalance();
+            int cmp = net.compareTo(BigDecimal.ZERO);
+            if (cmp < 0) {
+                debtors.offer(new DebtNode(acc.getUser(), net.abs()));
+            } else if (cmp > 0) {
+                creditors.offer(new DebtNode(acc.getUser(), net));
+            }
+        }
+
+        List<DebtSuggestionResponse> suggestions = new ArrayList<>();
+        while (!debtors.isEmpty() && !creditors.isEmpty()) {
+            DebtNode debtor = debtors.poll();
+            DebtNode creditor = creditors.poll();
+
+            BigDecimal transfer = debtor.getAmount().min(creditor.getAmount());
+            suggestions.add(DebtSuggestionResponse.builder()
+                    .fromUserId(debtor.getUser().getUserId())
+                    .fromUsername(debtor.getUser().getUsername())
+                    .fromAvatarUrl(debtor.getUser().getAvatarUrl())
+                    .toUserId(creditor.getUser().getUserId())
+                    .toUsername(creditor.getUser().getUsername())
+                    .toAvatarUrl(creditor.getUser().getAvatarUrl())
+                    .amount(transfer)
+                    .build());
+
+            if (debtor.getAmount().compareTo(transfer) > 0) {
+                debtors.offer(new DebtNode(debtor.getUser(), debtor.getAmount().subtract(transfer)));
+            }
+            if (creditor.getAmount().compareTo(transfer) > 0) {
+                creditors.offer(new DebtNode(creditor.getUser(), creditor.getAmount().subtract(transfer)));
+            }
+        }
+        return suggestions;
     }
 
     private BudgetSummaryResponse buildBudgetSummary(Trip trip) {
@@ -492,16 +674,12 @@ public class ExpenseService {
         return activeMembers.stream().map(TripMember::getUser).toList();
     }
 
+    private User resolveAnyMemberUser(Trip trip, Long userId) {
+        return resolveTripMember(trip, userId).getUser();
+    }
+
     private User resolveMemberUser(Trip trip, Long userId, Set<Long> allowedInactiveUserIds) {
-        Long tripId = trip.getTripId();
-        TripMember member = tripMemberRepository.findByTripIdAndUserIdWithUser(tripId, userId)
-                .orElseGet(() -> {
-                    if (userId.equals(trip.getOwner().getUserId())) {
-                        return ensureOwnerMemberIfMissing(trip);
-                    }
-                    throw new IllegalArgumentException(
-                            "Người dùng (ID: " + userId + ") không phải là thành viên của chuyến đi này.");
-                });
+        TripMember member = resolveTripMember(trip, userId);
 
         if (!MEMBER_ACTIVE.equals(member.getStatus())
                 && (allowedInactiveUserIds == null || !allowedInactiveUserIds.contains(userId))) {
@@ -509,6 +687,18 @@ public class ExpenseService {
                     "Thành viên (ID: " + userId + ") đã rời khỏi chuyến đi và không thể gán vào khoản chi mới.");
         }
         return member.getUser();
+    }
+
+    private TripMember resolveTripMember(Trip trip, Long userId) {
+        Long tripId = trip.getTripId();
+        return tripMemberRepository.findByTripIdAndUserIdWithUser(tripId, userId)
+                .orElseGet(() -> {
+                    if (userId.equals(trip.getOwner().getUserId())) {
+                        return ensureOwnerMemberIfMissing(trip);
+                    }
+                    throw new IllegalArgumentException(
+                            "Người dùng (ID: " + userId + ") không phải là thành viên của chuyến đi này.");
+                });
     }
 
     // Tự đồng bộ owner vào app.trip_members cho các chuyến đi tạo trước V6 một cách an toàn khi chạy song song
@@ -576,6 +766,76 @@ public class ExpenseService {
 
         private long getExpenseCount() {
             return expenseCount;
+        }
+    }
+
+    private static final class MemberBalanceAccumulator {
+        private final User user;
+        private final String status;
+        private BigDecimal totalPaid = BigDecimal.ZERO;
+        private BigDecimal totalOwed = BigDecimal.ZERO;
+        private BigDecimal totalSettledOut = BigDecimal.ZERO;
+        private BigDecimal totalSettledIn = BigDecimal.ZERO;
+
+        private MemberBalanceAccumulator(User user, String status) {
+            this.user = user;
+            this.status = status;
+        }
+
+        private void addPaid(BigDecimal amount) {
+            this.totalPaid = this.totalPaid.add(amount);
+        }
+
+        private void addOwed(BigDecimal amount) {
+            this.totalOwed = this.totalOwed.add(amount);
+        }
+
+        private void addSettledOut(BigDecimal amount) {
+            this.totalSettledOut = this.totalSettledOut.add(amount);
+        }
+
+        private void addSettledIn(BigDecimal amount) {
+            this.totalSettledIn = this.totalSettledIn.add(amount);
+        }
+
+        private User getUser() {
+            return user;
+        }
+
+        private BigDecimal getNetBalance() {
+            return totalPaid.subtract(totalOwed).add(totalSettledOut).subtract(totalSettledIn);
+        }
+
+        private MemberBalanceResponse toResponse() {
+            return MemberBalanceResponse.builder()
+                    .userId(user.getUserId())
+                    .username(user.getUsername())
+                    .avatarUrl(user.getAvatarUrl())
+                    .status(status)
+                    .totalPaid(totalPaid)
+                    .totalOwed(totalOwed)
+                    .totalSettledOut(totalSettledOut)
+                    .totalSettledIn(totalSettledIn)
+                    .netBalance(getNetBalance())
+                    .build();
+        }
+    }
+
+    private static final class DebtNode {
+        private final User user;
+        private final BigDecimal amount;
+
+        private DebtNode(User user, BigDecimal amount) {
+            this.user = user;
+            this.amount = amount;
+        }
+
+        private User getUser() {
+            return user;
+        }
+
+        private BigDecimal getAmount() {
+            return amount;
         }
     }
 }

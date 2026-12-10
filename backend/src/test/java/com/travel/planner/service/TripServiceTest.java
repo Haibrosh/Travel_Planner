@@ -10,6 +10,7 @@ import com.travel.planner.repository.DestinationRepository;
 import com.travel.planner.repository.ExpenseRepository;
 import com.travel.planner.repository.ExpenseSplitRepository;
 import com.travel.planner.repository.ItineraryItemRepository;
+import com.travel.planner.repository.SettlementRepository;
 import com.travel.planner.repository.TripRepository;
 import com.travel.planner.security.TripSecurityService;
 import jakarta.persistence.EntityManager;
@@ -50,6 +51,9 @@ class TripServiceTest {
 
     @Mock
     private ExpenseSplitRepository expenseSplitRepository;
+
+    @Mock
+    private SettlementRepository settlementRepository;
 
     @Mock
     private TripSecurityService tripSecurityService;
@@ -310,6 +314,7 @@ class TripServiceTest {
 
         tripService.deleteTrip(10L, owner);
 
+        verify(settlementRepository, times(1)).deleteAllByTripId(10L);
         verify(expenseSplitRepository, times(1)).deleteAllByTripId(10L);
         verify(expenseRepository, times(1)).deleteAllByTripId(10L);
         verify(tripRepository, times(1)).delete(trip);
@@ -325,7 +330,7 @@ class TripServiceTest {
         assertThatThrownBy(() -> tripService.deleteTrip(10L, otherUser))
                 .isInstanceOf(AccessDeniedException.class);
 
-        verifyNoInteractions(expenseSplitRepository, expenseRepository);
+        verifyNoInteractions(settlementRepository, expenseSplitRepository, expenseRepository);
         verify(tripRepository, never()).delete(any());
         verifyNoInteractions(tripEventPublisher);
     }
