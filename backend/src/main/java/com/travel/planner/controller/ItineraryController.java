@@ -77,7 +77,7 @@ public class ItineraryController {
     public ResponseEntity<ItineraryItemResponse> reorderItem(
             @PathVariable("tripId") Long tripId,
             @PathVariable("itemId") Long itemId,
-            @RequestBody ReorderItineraryItemRequest request,
+            @Valid @RequestBody ReorderItineraryItemRequest request,
             @AuthenticationPrincipal CustomUserDetails currentUser) {
         ItineraryItemResponse updated = itineraryService.reorderItineraryItem(tripId, itemId, request, currentUser.getUser());
         return ResponseEntity.ok(updated);
@@ -89,7 +89,7 @@ public class ItineraryController {
     public ResponseEntity<ItineraryItemResponse> reorderItemPut(
             @PathVariable("tripId") Long tripId,
             @PathVariable("itemId") Long itemId,
-            @RequestBody ReorderItineraryItemRequest request,
+            @Valid @RequestBody ReorderItineraryItemRequest request,
             @AuthenticationPrincipal CustomUserDetails currentUser) {
         ItineraryItemResponse updated = itineraryService.reorderItineraryItem(tripId, itemId, request, currentUser.getUser());
         return ResponseEntity.ok(updated);

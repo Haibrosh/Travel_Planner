@@ -39,6 +39,7 @@ public class TripService {
     private final ExpenseSplitRepository expenseSplitRepository;
     private final TripSecurityService tripSecurityService;
     private final TripEventPublisher tripEventPublisher;
+    private final NotificationService notificationService;
     private final EntityManager entityManager;
 
     // Tạo chuyến đi mới cho user đang đăng nhập
@@ -112,6 +113,17 @@ public class TripService {
         TripResponse response = TripResponse.fromEntity(updated);
         tripEventPublisher.publish(tripId, TripEvent.TRIP_UPDATED, response,
                 TripEventPublisher.resolveActor(currentUser));
+        String actorName = NotificationService.resolveActorName(currentUser);
+        String tripName = updated.getName() != null ? updated.getName() : "#" + tripId;
+        String notifMessage = datesChanged
+                ? actorName + " đã cập nhật thông tin và thời gian chuyến đi \"" + tripName + "\"."
+                : actorName + " đã cập nhật thông tin chuyến đi \"" + tripName + "\".";
+        notificationService.notifyTripMembers(
+                updated,
+                currentUser,
+                NotificationService.TYPE_TRIP_UPDATED,
+                notifMessage
+        );
         return response;
     }
 

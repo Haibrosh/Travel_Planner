@@ -2,6 +2,7 @@ package com.travel.planner.dto;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -21,6 +22,7 @@ public class ReorderItemRequest {
     @Schema(description = "ID của mục lịch trình cần cập nhật vị trí", example = "12")
     private Long itemId;
 
+    @Min(value = 1, message = "Số ngày trong lịch trình (dayNumber) phải lớn hơn hoặc bằng 1")
     @JsonAlias({"targetDayNumber"})
     @Schema(description = "Số ngày trong lịch trình (null nếu chuyển về danh sách chưa xếp ngày, >= 1 nếu thuộc một ngày)", example = "2")
     private Integer dayNumber;

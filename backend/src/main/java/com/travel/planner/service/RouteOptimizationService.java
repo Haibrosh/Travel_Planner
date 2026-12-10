@@ -4,6 +4,7 @@ import com.travel.planner.dto.RouteOptimizationResponse;
 import com.travel.planner.dto.TripEvent;
 import com.travel.planner.model.ItineraryItem;
 import com.travel.planner.model.Place;
+import com.travel.planner.model.Trip;
 import com.travel.planner.model.User;
 import com.travel.planner.repository.ItineraryItemRepository;
 import com.travel.planner.security.TripSecurityService;
@@ -12,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,11 +28,23 @@ public class RouteOptimizationService {
     private final ItineraryItemRepository itineraryItemRepository;
     private final TripSecurityService tripSecurityService;
     private final TripEventPublisher tripEventPublisher;
+    private final NotificationService notificationService;
 
     // Sắp xếp lại position_index cho các địa điểm của một ngày và trả về tổng quãng đường (km)
     @Transactional
     public RouteOptimizationResponse optimizeDayRoute(Long tripId, Integer dayNumber, User currentUser) {
-        tripSecurityService.getTripIfMember(tripId, currentUser);
+        Trip trip = tripSecurityService.getTripIfMember(tripId, currentUser);
+        if (dayNumber == null || dayNumber < 1) {
+            throw new IllegalArgumentException("Ngày lịch trình (dayNumber) phải lớn hơn hoặc bằng 1.");
+        }
+        if (trip.getStartDate() != null && trip.getEndDate() != null) {
+            long totalDays = ChronoUnit.DAYS.between(trip.getStartDate(), trip.getEndDate()) + 1;
+            if (dayNumber > totalDays) {
+                throw new IllegalArgumentException(String.format(
+                        "Ngày lịch trình (dayNumber = %d) vượt quá tổng số ngày của chuyến đi (%d ngày).",
+                        dayNumber, totalDays));
+            }
+        }
 
         List<ItineraryItem> dayItems = itineraryItemRepository
                 .findByTripTripIdOrderByDayNumberAscPositionIndexAsc(tripId)
@@ -54,6 +68,13 @@ public class RouteOptimizationService {
         RouteOptimizationResponse response = buildResponse(tripId, dayNumber, reordered);
         tripEventPublisher.publish(tripId, TripEvent.ITINERARY_OPTIMIZED, response,
                 TripEventPublisher.resolveActor(currentUser));
+        notificationService.notifyTripMembers(
+                trip,
+                currentUser,
+                NotificationService.TYPE_ITINERARY_OPTIMIZED,
+                NotificationService.resolveActorName(currentUser)
+                        + " đã tối ưu lộ trình ngày " + dayNumber + " của chuyến đi."
+        );
         return response;
     }
 

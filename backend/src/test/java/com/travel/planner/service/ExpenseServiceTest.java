@@ -65,6 +65,9 @@ class ExpenseServiceTest {
     private TripEventPublisher tripEventPublisher;
 
     @Mock
+    private NotificationService notificationService;
+
+    @Mock
     private EntityManager entityManager;
 
     @InjectMocks
@@ -283,6 +286,8 @@ class ExpenseServiceTest {
         assertThat(updated.getSplits()).hasSize(2);
         assertThat(updated.getSplits().get(0).getSplitAmount()).isEqualByComparingTo("200000");
         verify(tripEventPublisher).publish(10L, TripEvent.EXPENSE_UPDATED, updated, "owner@test.com");
+        verify(notificationService, times(1)).notifyTripMembers(
+                eq(trip), eq(user1), eq(NotificationService.TYPE_EXPENSE_UPDATED), anyString());
     }
 
     @Test
@@ -297,6 +302,8 @@ class ExpenseServiceTest {
         verify(expenseSplitRepository).deleteAllByExpenseId(100L);
         verify(expenseRepository).delete(existing);
         verify(tripEventPublisher).publish(10L, TripEvent.EXPENSE_DELETED, 100L, "owner@test.com");
+        verify(notificationService, times(1)).notifyTripMembers(
+                eq(trip), eq(user1), eq(NotificationService.TYPE_EXPENSE_DELETED), anyString());
     }
 
     @Test

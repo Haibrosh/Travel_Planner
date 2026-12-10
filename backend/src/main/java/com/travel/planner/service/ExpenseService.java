@@ -61,6 +61,7 @@ public class ExpenseService {
     private final TripRepository tripRepository;
     private final TripSecurityService tripSecurityService;
     private final TripEventPublisher tripEventPublisher;
+    private final NotificationService notificationService;
     private final EntityManager entityManager;
 
     // Lấy toàn bộ danh sách khoản chi của chuyến đi kèm chi tiết chia tiền
@@ -111,6 +112,13 @@ public class ExpenseService {
         BudgetSummaryResponse summary = buildBudgetSummary(savedTrip);
         tripEventPublisher.publish(tripId, TripEvent.BUDGET_UPDATED, summary,
                 TripEventPublisher.resolveActor(currentUser));
+        notificationService.notifyTripMembers(
+                savedTrip,
+                currentUser,
+                NotificationService.TYPE_BUDGET_UPDATED,
+                NotificationService.resolveActorName(currentUser)
+                        + " đã cập nhật ngân sách chuyến đi thành " + normalizedBudget.toPlainString() + " VND."
+        );
         return summary;
     }
 
@@ -151,6 +159,13 @@ public class ExpenseService {
         ExpenseResponse response = ExpenseResponse.fromEntity(savedExpense, savedSplits);
         tripEventPublisher.publish(tripId, TripEvent.EXPENSE_ADDED, response,
                 TripEventPublisher.resolveActor(currentUser));
+        notificationService.notifyTripMembers(
+                trip,
+                currentUser,
+                NotificationService.TYPE_EXPENSE_ADDED,
+                NotificationService.resolveActorName(currentUser)
+                        + " đã thêm khoản chi \"" + savedExpense.getTitle() + "\" (" + amount.toPlainString() + " VND)."
+        );
         return response;
     }
 
@@ -207,21 +222,36 @@ public class ExpenseService {
         ExpenseResponse response = ExpenseResponse.fromEntity(savedExpense, savedSplits);
         tripEventPublisher.publish(tripId, TripEvent.EXPENSE_UPDATED, response,
                 TripEventPublisher.resolveActor(currentUser));
+        notificationService.notifyTripMembers(
+                trip,
+                currentUser,
+                NotificationService.TYPE_EXPENSE_UPDATED,
+                NotificationService.resolveActorName(currentUser)
+                        + " đã cập nhật khoản chi \"" + savedExpense.getTitle() + "\" (" + amount.toPlainString() + " VND)."
+        );
         return response;
     }
 
     // Xóa khoản chi (kèm toàn bộ chi tiết chia tiền)
     @Transactional
     public void deleteExpense(Long tripId, Long expenseId, User currentUser) {
-        tripSecurityService.getTripIfMember(tripId, currentUser);
+        Trip trip = tripSecurityService.getTripIfMember(tripId, currentUser);
 
         Expense expense = expenseRepository.findByExpenseIdAndTripIdWithPayer(expenseId, tripId)
                 .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy khoản chi với ID: " + expenseId));
 
+        String expenseTitle = expense.getTitle() != null ? expense.getTitle() : ("#" + expenseId);
         expenseSplitRepository.deleteAllByExpenseId(expenseId);
         expenseRepository.delete(expense);
         tripEventPublisher.publish(tripId, TripEvent.EXPENSE_DELETED, expenseId,
                 TripEventPublisher.resolveActor(currentUser));
+        notificationService.notifyTripMembers(
+                trip,
+                currentUser,
+                NotificationService.TYPE_EXPENSE_DELETED,
+                NotificationService.resolveActorName(currentUser)
+                        + " đã xóa khoản chi \"" + expenseTitle + "\"."
+        );
     }
 
     private BudgetSummaryResponse buildBudgetSummary(Trip trip) {

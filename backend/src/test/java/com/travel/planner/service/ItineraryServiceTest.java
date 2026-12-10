@@ -52,6 +52,9 @@ class ItineraryServiceTest {
     @Mock
     private TripEventPublisher tripEventPublisher;
 
+    @Mock
+    private NotificationService notificationService;
+
     @InjectMocks
     private ItineraryService itineraryService;
 
@@ -244,6 +247,8 @@ class ItineraryServiceTest {
         assertThat(updated.getEndTime()).isEqualTo(LocalTime.of(11, 0));
         assertThat(updated.getNote()).isEqualTo("Mua vé trước 1 ngày");
         verify(tripEventPublisher).publish(10L, TripEvent.ITEM_UPDATED, updated, "test@travel.com");
+        verify(notificationService, times(1)).notifyTripMembers(
+                eq(trip), eq(currentUser), eq(NotificationService.TYPE_ITINERARY_UPDATED), anyString());
     }
 
     @Test
@@ -278,6 +283,9 @@ class ItineraryServiceTest {
         assertThat(response.getOrderIndex()).isEqualTo(1.5); // (1.0 + 2.0) / 2 = 1.5
         verify(tripEventPublisher, times(1)).publish(10L, TripEvent.ITEM_MOVED, response, "test@travel.com");
         verifyNoMoreInteractions(tripEventPublisher);
+        verify(notificationService, times(1)).notifyTripMembers(
+                eq(trip), eq(currentUser), eq(NotificationService.TYPE_ITINERARY_REORDERED), anyString());
+        verifyNoMoreInteractions(notificationService);
     }
 
     @Test
@@ -299,6 +307,8 @@ class ItineraryServiceTest {
 
         verify(itineraryItemRepository, times(1)).delete(existing);
         verify(tripEventPublisher).publish(10L, TripEvent.ITEM_DELETED, 8L, "test@travel.com");
+        verify(notificationService, times(1)).notifyTripMembers(
+                eq(trip), eq(currentUser), eq(NotificationService.TYPE_ITINERARY_DELETED), anyString());
     }
 
     @Test

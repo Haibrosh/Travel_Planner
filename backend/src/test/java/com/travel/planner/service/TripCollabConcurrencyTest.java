@@ -186,12 +186,14 @@ class TripCollabConcurrencyTest {
                 .thenAnswer(invocation -> new ArrayList<>(voteStore.values()));
 
         ImageStorageService imageStorageService = mock(ImageStorageService.class);
+        NotificationService notificationService = mock(NotificationService.class);
 
         tripChatService = new TripChatService(
                 tripMessageRepository,
                 tripSecurityService,
                 tripEventPublisher,
                 imageStorageService,
+                notificationService,
                 entityManager);
         tripChatController = new TripChatController(tripChatService);
 

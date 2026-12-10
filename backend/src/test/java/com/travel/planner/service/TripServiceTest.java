@@ -58,6 +58,9 @@ class TripServiceTest {
     private TripEventPublisher tripEventPublisher;
 
     @Mock
+    private NotificationService notificationService;
+
+    @Mock
     private EntityManager entityManager;
 
     @InjectMocks
@@ -258,6 +261,8 @@ class TripServiceTest {
         assertThat(response.getProvinceCode()).isEqualTo("QN");
         assertThat(response.getName()).isEqualTo("Hội An 3 ngày");
         verify(itineraryItemRepository, times(1)).unassignItemsExceedingMaxDays(10L, 3);
+        verify(notificationService, times(1)).notifyTripMembers(
+                eq(trip), eq(owner), eq(NotificationService.TYPE_TRIP_UPDATED), anyString());
     }
 
     @Test
@@ -277,6 +282,7 @@ class TripServiceTest {
 
         verify(tripRepository, never()).saveAndFlush(any());
         verifyNoInteractions(itineraryItemRepository);
+        verifyNoInteractions(notificationService);
     }
 
     @Test
