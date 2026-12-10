@@ -17,5 +17,6 @@ public class SendMessageRequest {
     @Size(max = 5000, message = "Tin nhắn không được vượt quá 5000 ký tự.")
     private String content;
 
+    @Size(max = 20, message = "Loại tin nhắn (messageType) không được vượt quá 20 ký tự")
     private String messageType;
 }

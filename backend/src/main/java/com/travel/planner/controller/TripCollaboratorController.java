@@ -9,6 +9,7 @@ import com.travel.planner.security.CustomUserDetails;
 import com.travel.planner.service.TripCollaboratorService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -33,7 +34,7 @@ public class TripCollaboratorController {
     @Operation(summary = "Tạo link mời cộng tác chứa JWT có hiệu lực 7 ngày (chỉ OWNER)")
     public ResponseEntity<InviteLinkResponse> createInviteLink(
             @PathVariable("tripId") Long tripId,
-            @RequestBody(required = false) InviteLinkRequest request,
+            @Valid @RequestBody(required = false) InviteLinkRequest request,
             @AuthenticationPrincipal CustomUserDetails currentUser
     ) {
         String role = request != null ? request.getRole() : null;
@@ -46,7 +47,7 @@ public class TripCollaboratorController {
     @Operation(summary = "Xác thực JWT lời mời và thêm user hiện tại vào bảng app.trip_members")
     public ResponseEntity<JoinTripResponse> joinTrip(
             @RequestParam(value = "token", required = false) String token,
-            @RequestBody(required = false) JoinTripRequest request,
+            @Valid @RequestBody(required = false) JoinTripRequest request,
             @AuthenticationPrincipal CustomUserDetails currentUser
     ) {
         String resolvedToken = (token != null && !token.isBlank())
