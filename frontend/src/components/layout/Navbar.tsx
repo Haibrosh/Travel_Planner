@@ -104,12 +104,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, [hydrateAuth]);
 
   useEffect(() => {
-    if (notifications) {
-      setLocalNotifs(notifications);
-    }
-  }, [notifications]);
-
-  useEffect(() => {
     if (!isNotifOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
       if (
