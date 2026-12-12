@@ -3,10 +3,12 @@ package com.travel.planner.controller;
 import com.travel.planner.dto.OptimizationResponse;
 import com.travel.planner.dto.TripEvent;
 import com.travel.planner.model.ItineraryItem;
+import com.travel.planner.model.Trip;
 import com.travel.planner.model.User;
 import com.travel.planner.security.CustomUserDetails;
 import com.travel.planner.security.TripSecurityService;
 import com.travel.planner.service.ItineraryItemService;
+import com.travel.planner.service.NotificationService;
 import com.travel.planner.service.TripEventPublisher;
 import com.travel.planner.util.RouteOptimizer;
 import com.travel.planner.util.RouteOptimizer.Coordinate;
@@ -18,6 +20,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -35,6 +38,7 @@ public class ItineraryOptimizationController {
     private final ItineraryItemService itineraryItemService;
     private final TripSecurityService tripSecurityService;
     private final TripEventPublisher tripEventPublisher;
+    private final NotificationService notificationService;
 
     @PostMapping("/{tripId}/optimize")
     @Transactional
@@ -45,7 +49,18 @@ public class ItineraryOptimizationController {
             @AuthenticationPrincipal CustomUserDetails currentUser) {
 
         User actorUser = currentUser != null ? currentUser.getUser() : null;
-        tripSecurityService.getTripIfMember(tripId, actorUser);
+        Trip trip = tripSecurityService.getTripIfMember(tripId, actorUser);
+        if (dayNumber == null || dayNumber < 1) {
+            throw new IllegalArgumentException("Ngày lịch trình (dayNumber) phải lớn hơn hoặc bằng 1.");
+        }
+        if (trip.getStartDate() != null && trip.getEndDate() != null) {
+            long totalDays = ChronoUnit.DAYS.between(trip.getStartDate(), trip.getEndDate()) + 1;
+            if (dayNumber > totalDays) {
+                throw new IllegalArgumentException(String.format(
+                        "Ngày lịch trình (dayNumber = %d) vượt quá tổng số ngày của chuyến đi (%d ngày).",
+                        dayNumber, totalDays));
+            }
+        }
 
         // 1. Load items for the given trip & day, ordered by current positionIndex
         List<ItineraryItem> items = itineraryItemService.getItemsByTripAndDay(tripId, dayNumber);
@@ -79,6 +94,13 @@ public class ItineraryOptimizationController {
         OptimizationResponse response = OptimizationResponse.fromEntities(ordered, before, after);
         tripEventPublisher.publish(tripId, TripEvent.ITINERARY_OPTIMIZED, response,
                 TripEventPublisher.resolveActor(actorUser));
+        notificationService.notifyTripMembers(
+                trip,
+                actorUser,
+                NotificationService.TYPE_ITINERARY_OPTIMIZED,
+                NotificationService.resolveActorName(actorUser)
+                        + " đã tối ưu lộ trình ngày " + dayNumber + " của chuyến đi."
+        );
         return ResponseEntity.ok(response);
     }
 }

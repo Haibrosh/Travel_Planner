@@ -1,6 +1,7 @@
 package com.travel.planner.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Min;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -21,6 +22,7 @@ public class ReorderItineraryItemRequest {
     @Schema(description = "ID của địa điểm liền sau vị trí mới (null nếu kéo xuống cuối danh sách)", example = "5")
     private Long nextItemId;
 
+    @Min(value = 1, message = "Ngày lịch trình mục tiêu (targetDayNumber) phải lớn hơn hoặc bằng 1")
     @Schema(description = "Ngày lịch trình mới nếu kéo sang ngày khác (optional, mặc định giữ nguyên ngày hiện tại)", example = "1")
     private Integer targetDayNumber;
 

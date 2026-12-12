@@ -48,6 +48,9 @@ class TripChatServiceTest {
         private ImageStorageService imageStorageService;
 
         @Mock
+        private NotificationService notificationService;
+
+        @Mock
         private EntityManager entityManager;
 
         @InjectMocks
@@ -146,6 +149,8 @@ class TripChatServiceTest {
                 TripMessageResponse response = tripChatService.sendMessage(10L, request, currentUser);
 
                 assertThat(response.getMessageType()).isEqualTo("IMAGE");
+                verify(notificationService).notifyTripMembers(
+                                eq(trip), eq(currentUser), eq(NotificationService.TYPE_CHAT_MESSAGE), anyString());
         }
 
         @Test

@@ -1,0 +1,244 @@
+package com.travel.planner.service;
+
+import com.travel.planner.dto.NotificationListResponse;
+import com.travel.planner.dto.NotificationResponse;
+import com.travel.planner.model.Trip;
+import com.travel.planner.model.TripMember;
+import com.travel.planner.model.TripNotification;
+import com.travel.planner.model.User;
+import com.travel.planner.repository.TripMemberRepository;
+import com.travel.planner.repository.TripNotificationRepository;
+import com.travel.planner.repository.TripUnreadCountProjection;
+import com.travel.planner.security.TripSecurityService;
+import jakarta.persistence.EntityNotFoundException;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Service quản lý thông báo cập nhật chuyến đi (Trip / Itinerary / Expense / Chat) cho /my-trips.
+ */
+@Service
+@RequiredArgsConstructor
+public class NotificationService {
+
+    public static final String TYPE_TRIP_UPDATED = "TRIP_UPDATED";
+    public static final String TYPE_MEMBER_JOINED = "MEMBER_JOINED";
+    public static final String TYPE_MEMBER_LEFT = "MEMBER_LEFT";
+
+    public static final String TYPE_ITINERARY_ADDED = "ITINERARY_ADDED";
+    public static final String TYPE_ITINERARY_UPDATED = "ITINERARY_UPDATED";
+    public static final String TYPE_ITINERARY_DELETED = "ITINERARY_DELETED";
+    public static final String TYPE_ITINERARY_REORDERED = "ITINERARY_REORDERED";
+    public static final String TYPE_ITINERARY_OPTIMIZED = "ITINERARY_OPTIMIZED";
+
+    public static final String TYPE_BUDGET_UPDATED = "BUDGET_UPDATED";
+    public static final String TYPE_EXPENSE_ADDED = "EXPENSE_ADDED";
+    public static final String TYPE_EXPENSE_UPDATED = "EXPENSE_UPDATED";
+    public static final String TYPE_EXPENSE_DELETED = "EXPENSE_DELETED";
+
+    public static final String TYPE_CHAT_MESSAGE = "CHAT_MESSAGE";
+
+    private static final int DEFAULT_LIMIT = 50;
+    private static final int MAX_LIMIT = 200;
+    private static final int CHAT_PREVIEW_MAX_LEN = 80;
+
+    private final TripNotificationRepository tripNotificationRepository;
+    private final TripMemberRepository tripMemberRepository;
+    private final TripSecurityService tripSecurityService;
+
+    /**
+     * Tạo thông báo cho tất cả thành viên đang hoạt động (OWNER + COLLABORATOR ACTIVE) của chuyến đi,
+     * loại trừ chính người thực hiện thao tác (actor).
+     */
+    @Transactional
+    public void notifyTripMembers(Trip trip, User actor, String type, String message) {
+        if (trip == null || trip.getTripId() == null
+                || type == null || type.isBlank()
+                || message == null || message.isBlank()) {
+            return;
+        }
+
+        Map<Long, User> recipientsById = new LinkedHashMap<>();
+        if (trip.getOwner() != null && trip.getOwner().getUserId() != null) {
+            recipientsById.put(trip.getOwner().getUserId(), trip.getOwner());
+        }
+
+        List<TripMember> activeMembers = tripMemberRepository.findByTripIdAndStatusWithUser(
+                trip.getTripId(), TripSecurityService.STATUS_ACTIVE);
+        if (activeMembers != null) {
+            for (TripMember member : activeMembers) {
+                if (member != null && member.getUser() != null && member.getUser().getUserId() != null) {
+                    recipientsById.putIfAbsent(member.getUser().getUserId(), member.getUser());
+                }
+            }
+        }
+
+        if (actor != null && actor.getUserId() != null) {
+            recipientsById.remove(actor.getUserId());
+        }
+
+        if (recipientsById.isEmpty()) {
+            return;
+        }
+
+        String normalizedType = type.trim();
+        String normalizedMessage = message.trim();
+        List<TripNotification> notifications = new ArrayList<>(recipientsById.size());
+        for (User recipient : recipientsById.values()) {
+            notifications.add(TripNotification.builder()
+                    .trip(trip)
+                    .recipient(recipient)
+                    .actor(actor)
+                    .type(normalizedType)
+                    .message(normalizedMessage)
+                    .isRead(false)
+                    .build());
+        }
+        tripNotificationRepository.saveAll(notifications);
+    }
+
+    /**
+     * Lấy danh sách thông báo và số lượng thông báo chưa đọc theo từng tripId của người dùng hiện tại.
+     */
+    @Transactional(readOnly = true)
+    public NotificationListResponse getNotifications(
+            User currentUser,
+            Long tripId,
+            Boolean unreadOnly,
+            Integer limit
+    ) {
+        Long recipientId = requireAuthenticatedUserId(currentUser);
+
+        if (tripId != null) {
+            tripSecurityService.getTripIfMember(tripId, currentUser);
+        }
+
+        int resolvedLimit = resolveLimit(limit);
+        boolean onlyUnread = Boolean.TRUE.equals(unreadOnly);
+        Pageable pageable = PageRequest.of(0, resolvedLimit);
+
+        List<TripNotification> records;
+        if (tripId != null) {
+            records = onlyUnread
+                    ? tripNotificationRepository.findUnreadByRecipientAndTripWithDetails(recipientId, tripId, pageable)
+                    : tripNotificationRepository.findByRecipientAndTripWithDetails(recipientId, tripId, pageable);
+        } else {
+            records = onlyUnread
+                    ? tripNotificationRepository.findUnreadByRecipientWithDetails(recipientId, pageable)
+                    : tripNotificationRepository.findByRecipientWithDetails(recipientId, pageable);
+        }
+
+        List<NotificationResponse> items = records.stream()
+                .map(NotificationResponse::fromEntity)
+                .toList();
+
+        List<TripUnreadCountProjection> unreadRows =
+                tripNotificationRepository.countUnreadByTripForRecipient(recipientId);
+        Map<Long, Long> unreadByTripId = new LinkedHashMap<>();
+        long totalUnread = 0L;
+        if (unreadRows != null) {
+            for (TripUnreadCountProjection row : unreadRows) {
+                if (row != null && row.getTripId() != null && row.getUnreadCount() != null && row.getUnreadCount() > 0) {
+                    unreadByTripId.put(row.getTripId(), row.getUnreadCount());
+                    totalUnread += row.getUnreadCount();
+                }
+            }
+        }
+
+        return NotificationListResponse.builder()
+                .items(items)
+                .totalUnread(totalUnread)
+                .unreadByTripId(unreadByTripId)
+                .build();
+    }
+
+    /**
+     * Đánh dấu một thông báo là đã đọc (chỉ người nhận của thông báo mới có quyền).
+     */
+    @Transactional
+    public NotificationResponse markAsRead(Long notificationId, User currentUser) {
+        Long recipientId = requireAuthenticatedUserId(currentUser);
+
+        TripNotification notification = tripNotificationRepository.findByIdWithDetails(notificationId)
+                .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy thông báo với ID: " + notificationId));
+
+        if (notification.getRecipient() == null || !recipientId.equals(notification.getRecipient().getUserId())) {
+            throw new AccessDeniedException("Bạn không có quyền thao tác trên thông báo của người dùng khác.");
+        }
+
+        if (!Boolean.TRUE.equals(notification.getIsRead())) {
+            notification.setIsRead(true);
+            tripNotificationRepository.save(notification);
+        }
+
+        return NotificationResponse.fromEntity(notification);
+    }
+
+    /**
+     * Đánh dấu tất cả thông báo chưa đọc của một chuyến đi là đã đọc cho người dùng hiện tại.
+     */
+    @Transactional
+    public int markAllAsReadForTrip(Long tripId, User currentUser) {
+        tripSecurityService.getTripIfMember(tripId, currentUser);
+        return tripNotificationRepository.markAllAsReadByRecipientAndTrip(currentUser.getUserId(), tripId);
+    }
+
+    /**
+     * Đánh dấu tất cả thông báo chưa đọc của người dùng hiện tại là đã đọc.
+     */
+    @Transactional
+    public int markAllAsRead(User currentUser) {
+        Long recipientId = requireAuthenticatedUserId(currentUser);
+        return tripNotificationRepository.markAllAsReadByRecipient(recipientId);
+    }
+
+    public static String resolveActorName(User actor) {
+        if (actor == null) {
+            return "Thành viên";
+        }
+        if (actor.getUsername() != null && !actor.getUsername().isBlank()) {
+            return actor.getUsername().trim();
+        }
+        if (actor.getEmail() != null && !actor.getEmail().isBlank()) {
+            return actor.getEmail().trim();
+        }
+        return "Thành viên";
+    }
+
+    public static String buildChatPreview(String content) {
+        if (content == null || content.isBlank()) {
+            return "";
+        }
+        String trimmed = content.trim();
+        if (trimmed.length() <= CHAT_PREVIEW_MAX_LEN) {
+            return trimmed;
+        }
+        return trimmed.substring(0, CHAT_PREVIEW_MAX_LEN) + "...";
+    }
+
+    private Long requireAuthenticatedUserId(User currentUser) {
+        if (currentUser == null || currentUser.getUserId() == null) {
+            throw new AccessDeniedException("Bạn cần đăng nhập để thực hiện thao tác này.");
+        }
+        return currentUser.getUserId();
+    }
+
+    private int resolveLimit(Integer limit) {
+        if (limit == null) {
+            return DEFAULT_LIMIT;
+        }
+        if (limit < 1) {
+            return 1;
+        }
+        return Math.min(limit, MAX_LIMIT);
+    }
+}
