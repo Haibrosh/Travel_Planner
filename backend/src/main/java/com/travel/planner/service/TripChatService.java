@@ -30,6 +30,7 @@ public class TripChatService {
     private final TripSecurityService tripSecurityService;
     private final TripEventPublisher tripEventPublisher;
     private final ImageStorageService imageStorageService;
+    private final NotificationService notificationService;
     private final EntityManager entityManager;
 
     /**
@@ -76,6 +77,17 @@ public class TripChatService {
                 response,
                 TripEventPublisher.resolveActor(currentUser));
 
+        String actorName = NotificationService.resolveActorName(currentUser);
+        String chatMessageText = "IMAGE".equals(normalizedType)
+                ? actorName + " đã gửi một hình ảnh trong chat nhóm."
+                : actorName + " đã gửi tin nhắn: \"" + NotificationService.buildChatPreview(trimmedContent) + "\"";
+        notificationService.notifyTripMembers(
+                trip,
+                currentUser,
+                NotificationService.TYPE_CHAT_MESSAGE,
+                chatMessageText
+        );
+
         return response;
     }
 
@@ -103,6 +115,13 @@ public class TripChatService {
                 TripEvent.CHAT_MESSAGE_SENT,
                 response,
                 TripEventPublisher.resolveActor(currentUser));
+
+        notificationService.notifyTripMembers(
+                trip,
+                currentUser,
+                NotificationService.TYPE_CHAT_MESSAGE,
+                NotificationService.resolveActorName(currentUser) + " đã gửi một hình ảnh trong chat nhóm."
+        );
 
         return response;
     }

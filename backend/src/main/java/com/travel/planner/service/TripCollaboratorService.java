@@ -45,6 +45,7 @@ public class TripCollaboratorService {
     private final TripSecurityService tripSecurityService;
     private final InviteTokenService inviteTokenService;
     private final TripEventPublisher tripEventPublisher;
+    private final NotificationService notificationService;
     private final EntityManager entityManager;
 
     @Value("${app.frontend-url:http://localhost:3000}")
@@ -129,6 +130,12 @@ public class TripCollaboratorService {
             tripEventPublisher.publish(trip.getTripId(), TripEvent.MEMBER_JOINED,
                     CollaboratorResponse.fromEntity(reactivated),
                     TripEventPublisher.resolveActor(currentUser));
+            notificationService.notifyTripMembers(
+                    trip,
+                    currentUser,
+                    NotificationService.TYPE_MEMBER_JOINED,
+                    NotificationService.resolveActorName(currentUser) + " đã tham gia chuyến đi."
+            );
             return buildJoinResponse(
                     trip,
                     currentUser,
@@ -154,6 +161,12 @@ public class TripCollaboratorService {
         tripEventPublisher.publish(trip.getTripId(), TripEvent.MEMBER_JOINED,
                 CollaboratorResponse.fromEntity(saved),
                 TripEventPublisher.resolveActor(currentUser));
+        notificationService.notifyTripMembers(
+                trip,
+                currentUser,
+                NotificationService.TYPE_MEMBER_JOINED,
+                NotificationService.resolveActorName(currentUser) + " đã tham gia chuyến đi."
+        );
 
         LocalDateTime joinedAt = saved.getJoinedAt() != null ? saved.getJoinedAt() : LocalDateTime.now();
         return buildJoinResponse(
@@ -233,6 +246,16 @@ public class TripCollaboratorService {
         tripMemberRepository.saveAndFlush(member);
         tripEventPublisher.publish(tripId, TripEvent.MEMBER_LEFT, targetUserId,
                 TripEventPublisher.resolveActor(currentUser));
+        String targetName = NotificationService.resolveActorName(member.getUser());
+        String leftMessage = currentUser.getUserId().equals(targetUserId)
+                ? targetName + " đã rời khỏi chuyến đi."
+                : NotificationService.resolveActorName(currentUser) + " đã xóa " + targetName + " khỏi chuyến đi.";
+        notificationService.notifyTripMembers(
+                trip,
+                currentUser,
+                NotificationService.TYPE_MEMBER_LEFT,
+                leftMessage
+        );
     }
 
     private InviteTokenService.InviteClaims parseInviteTokenSafely(String token) {

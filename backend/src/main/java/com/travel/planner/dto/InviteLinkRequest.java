@@ -1,5 +1,6 @@
 package com.travel.planner.dto;
 
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -14,5 +15,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @Builder
 public class InviteLinkRequest {
+    @Size(max = 30, message = "Vai trò mời (role) không được vượt quá 30 ký tự")
     private String role;
 }
