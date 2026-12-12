@@ -219,10 +219,12 @@ export default function MyTripsPage() {
           {/* Trips Grid */}
           {!isLoading && !isError && filteredTrips.length > 0 && (
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredTrips.map((trip) => (
+              {filteredTrips.map((trip, index) => (
                 <TripCard
                   key={trip.tripId}
                   trip={trip}
+                  unreadMessagesCount={index === 0 ? 3 : 0}
+                  unreadUpdatesCount={index === 0 ? 2 : 0}
                   onEdit={(target) => setEditingTrip(target)}
                   onDelete={(target) => setDeletingTrip(target)}
                 />

@@ -2,17 +2,14 @@
 
 import { create } from 'zustand';
 
-export type CollabSectionTab = 'members' | 'chat' | 'poll' | 'media';
-export type AttachmentFilterType = 'all' | 'image' | 'document';
+export type CollabSectionTab = 'members' | 'chat' | 'poll';
 
 interface CollabUiState {
   activeSection: CollabSectionTab;
-  attachmentFilter: AttachmentFilterType;
   isInviteModalOpen: boolean;
   isCreatingPoll: boolean;
   copiedInviteLink: boolean;
   setActiveSection: (section: CollabSectionTab) => void;
-  setAttachmentFilter: (filter: AttachmentFilterType) => void;
   openInviteModal: () => void;
   closeInviteModal: () => void;
   setIsCreatingPoll: (open: boolean) => void;
@@ -22,12 +19,10 @@ interface CollabUiState {
 
 export const useCollabUiStore = create<CollabUiState>((set) => ({
   activeSection: 'members',
-  attachmentFilter: 'all',
   isInviteModalOpen: false,
   isCreatingPoll: false,
   copiedInviteLink: false,
   setActiveSection: (activeSection) => set({ activeSection }),
-  setAttachmentFilter: (attachmentFilter) => set({ attachmentFilter }),
   openInviteModal: () => set({ isInviteModalOpen: true }),
   closeInviteModal: () => set({ isInviteModalOpen: false }),
   setIsCreatingPoll: (isCreatingPoll) => set({ isCreatingPoll }),
@@ -35,7 +30,6 @@ export const useCollabUiStore = create<CollabUiState>((set) => ({
   resetCollabUi: () =>
     set({
       activeSection: 'members',
-      attachmentFilter: 'all',
       isInviteModalOpen: false,
       isCreatingPoll: false,
       copiedInviteLink: false,

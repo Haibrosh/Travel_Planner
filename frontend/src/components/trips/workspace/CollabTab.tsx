@@ -12,8 +12,7 @@ import {
   ChevronDown,
   Copy,
   Crown,
-  FileText,
-  Image as ImageIcon,
+  ImagePlus,
   Link2,
   Loader2,
   LogOut,
@@ -23,27 +22,22 @@ import {
   Send,
   Share2,
   Trash2,
-  Upload,
   Users,
   Vote,
   X,
+  ZoomIn,
 } from 'lucide-react';
 import type { TripResponse } from '@/types/trip';
 import {
   MOCK_CHAT_MESSAGES,
-  MOCK_COLLAB_ATTACHMENTS,
   MOCK_COLLABORATORS,
   MOCK_POLLS,
   type ChatMessageItem,
-  type CollabAttachmentItem,
   type CollaboratorMember,
   type CollaboratorRole,
   type PollItem,
 } from '@/mocks/collabData';
-import {
-  useCollabUiStore,
-  type AttachmentFilterType,
-} from '@/store/useCollabUiStore';
+import { useCollabUiStore } from '@/store/useCollabUiStore';
 import { InviteCollaboratorModal } from '@/components/modals/InviteCollaboratorModal';
 import {
   useCollaboratorsQuery,
@@ -61,16 +55,27 @@ export interface MemberItem {
   role?: CollaboratorRole;
 }
 
+export interface ChatMessageWithImage extends ChatMessageItem {
+  imageUrl?: string | null;
+  attachmentUrl?: string | null;
+}
+
+export interface LightboxImageState {
+  url: string;
+  senderName: string;
+  timestamp: string;
+  caption?: string;
+}
+
 export interface CollabTabProps {
   trip?: TripResponse;
   members?: CollaboratorMember[] | MemberItem[];
   inviteUrl?: string;
-  messages?: ChatMessageItem[];
+  messages?: ChatMessageWithImage[];
   unreadCount?: number;
   isChatMuted?: boolean;
   polls?: PollItem[];
-  attachments?: CollabAttachmentItem[];
-  onSendMessage?: (text: string) => void | Promise<void>;
+  onSendMessage?: (text: string, imageFile?: File | null) => void | Promise<void>;
   onMarkMessagesRead?: () => void | Promise<void>;
   onToggleMuteChat?: (nextMuted: boolean) => void | Promise<void>;
   onVoteOption?: (
@@ -78,7 +83,6 @@ export interface CollabTabProps {
     optionId: string
   ) => void | Promise<void>;
   onCreatePoll?: (question: string, options: string[]) => void | Promise<void>;
-  onUploadAttachment?: (file: File) => void | Promise<void>;
   onUpdateMember?: (
     id: string | number,
     newName: string,
@@ -87,7 +91,7 @@ export interface CollabTabProps {
   onDeleteMember?: (id: string | number) => void | Promise<void>;
 }
 
-type CollabSectionKey = 'members' | 'chat' | 'polls' | 'media';
+type CollabSectionKey = 'members' | 'chat' | 'polls';
 
 const AVATAR_PALETTE = [
   'bg-teal-600',
@@ -170,23 +174,19 @@ export const CollabTab: React.FC<CollabTabProps> = ({
   unreadCount,
   isChatMuted,
   polls,
-  attachments,
   onSendMessage,
   onMarkMessagesRead,
   onToggleMuteChat,
   onVoteOption,
   onCreatePoll,
-  onUploadAttachment,
   onUpdateMember,
   onDeleteMember,
 }) => {
   const router = useRouter();
   const currentUser = useAuthStore((s) => s.user);
   const {
-    attachmentFilter,
     isInviteModalOpen,
     isCreatingPoll,
-    setAttachmentFilter,
     openInviteModal,
     closeInviteModal,
     setIsCreatingPoll,
@@ -242,6 +242,7 @@ export const CollabTab: React.FC<CollabTabProps> = ({
 
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const chatImageInputRef = useRef<HTMLInputElement | null>(null);
   const [showScrollBottomBtn, setShowScrollBottomBtn] = useState(false);
 
   const [localMembers, setLocalMembers] = useState<CollaboratorMember[]>(() =>
@@ -249,8 +250,14 @@ export const CollabTab: React.FC<CollabTabProps> = ({
   );
 
   const [localMessages, setLocalMessages] =
-    useState<ChatMessageItem[]>(MOCK_CHAT_MESSAGES);
+    useState<ChatMessageWithImage[]>(MOCK_CHAT_MESSAGES);
   const [chatInput, setChatInput] = useState<string>('');
+  const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
+  const [pendingImagePreview, setPendingImagePreview] = useState<string | null>(
+    null
+  );
+  const [lightboxImage, setLightboxImage] =
+    useState<LightboxImageState | null>(null);
   const [localUnreadCount, setLocalUnreadCount] = useState<number>(0);
   const [localMuted, setLocalMuted] = useState<boolean>(Boolean(isChatMuted));
 
@@ -263,10 +270,6 @@ export const CollabTab: React.FC<CollabTabProps> = ({
   });
   const [pollQuestion, setPollQuestion] = useState<string>('');
   const [pollOptions, setPollOptions] = useState<string[]>(['', '']);
-
-  const [localAttachments, setLocalAttachments] = useState<
-    CollabAttachmentItem[]
-  >(MOCK_COLLAB_ATTACHMENTS);
 
   const displayMembers: CollaboratorMember[] = useMemo(() => {
     if (trip) {
@@ -306,18 +309,24 @@ export const CollabTab: React.FC<CollabTabProps> = ({
   const displayUnreadCount = unreadCount ?? localUnreadCount;
   const mutedState = isChatMuted ?? localMuted;
   const displayPolls = polls ?? localPolls;
-  const displayAttachments = attachments ?? localAttachments;
-
-  const filteredAttachments = useMemo(() => {
-    if (attachmentFilter === 'all') return displayAttachments;
-    return displayAttachments.filter((a) => a.type === attachmentFilter);
-  }, [displayAttachments, attachmentFilter]);
 
   useEffect(() => {
     if (activeSection === 'chat') {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
   }, [activeSection, displayMessages.length]);
+
+  // Đóng Lightbox khi bấm phím Escape
+  useEffect(() => {
+    if (!lightboxImage) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightboxImage(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [lightboxImage]);
 
   const handleSelectSection = (key: CollabSectionKey) => {
     setActiveSection(key);
@@ -377,14 +386,45 @@ export const CollabTab: React.FC<CollabTabProps> = ({
     await onToggleMuteChat?.(nextMuted);
   };
 
+  const handleSelectChatImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setActionError('Vui lòng chỉ chọn tệp hình ảnh (JPG, PNG, WEBP, GIF).');
+      e.target.value = '';
+      return;
+    }
+
+    if (pendingImagePreview) {
+      URL.revokeObjectURL(pendingImagePreview);
+    }
+
+    setPendingImageFile(file);
+    setPendingImagePreview(URL.createObjectURL(file));
+    e.target.value = '';
+  };
+
+  const clearPendingImage = () => {
+    if (pendingImagePreview) {
+      URL.revokeObjectURL(pendingImagePreview);
+    }
+    setPendingImageFile(null);
+    setPendingImagePreview(null);
+  };
+
   const handleChatSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = chatInput.trim();
-    if (!trimmed) return;
+    if (!trimmed && !pendingImageFile) return;
 
     if (onSendMessage) {
-      await onSendMessage(trimmed);
+      await onSendMessage(trimmed, pendingImageFile);
     } else {
+      const localImgUrl = pendingImageFile
+        ? URL.createObjectURL(pendingImageFile)
+        : undefined;
+
       setLocalMessages((prev) => [
         ...prev,
         {
@@ -393,12 +433,15 @@ export const CollabTab: React.FC<CollabTabProps> = ({
           senderRole: isTripOwner ? 'OWNER' : 'COLLABORATOR',
           avatarBgColor: 'bg-slate-800',
           content: trimmed,
+          imageUrl: localImgUrl,
           timestamp: 'Vừa xong',
           isMe: true,
         },
       ]);
     }
+
     setChatInput('');
+    clearPendingImage();
   };
 
   const togglePollExpand = (pollId: string | number) => {
@@ -483,28 +526,6 @@ export const CollabTab: React.FC<CollabTabProps> = ({
     setIsCreatingPoll(false);
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (onUploadAttachment) {
-      await onUploadAttachment(file);
-    } else {
-      const isImg = file.type.startsWith('image/');
-      const newItem: CollabAttachmentItem = {
-        id: Date.now(),
-        name: file.name,
-        type: isImg ? 'image' : 'document',
-        url: isImg ? URL.createObjectURL(file) : '#',
-        sizeLabel: `${Math.max(1, Math.round(file.size / 1024))} KB`,
-        uploadedBy: currentUser?.username || 'Bạn',
-        uploadedAt: 'Hôm nay',
-      };
-      setLocalAttachments((prev) => [newItem, ...prev]);
-    }
-    e.target.value = '';
-  };
-
   const handleChangeMemberRole = async (
     memberId: string | number,
     nextRole: CollaboratorRole
@@ -569,12 +590,6 @@ export const CollabTab: React.FC<CollabTabProps> = ({
       badge: displayPolls.length,
       icon: <Vote className="h-4 w-4 shrink-0" />,
     },
-    {
-      key: 'media',
-      label: 'Ảnh & Tài liệu',
-      badge: displayAttachments.length,
-      icon: <ImageIcon className="h-4 w-4 shrink-0" />,
-    },
   ];
 
   const collabQueryError = collaboratorsQuery.error
@@ -608,7 +623,7 @@ export const CollabTab: React.FC<CollabTabProps> = ({
       )}
 
       <div className="flex min-h-0 flex-1 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs animate-in fade-in duration-200">
-        {/* SIDEBAR TRÁI */}
+        {/* SIDEBAR TRÁI (3 MỤC CHÍNH + CHIA SẺ & MỜI) */}
         <aside className="flex w-44 shrink-0 flex-col justify-between border-r border-slate-100 bg-slate-50/70 p-2.5 sm:w-52">
           <div className="space-y-1">
             {navItems.map((item) => {
@@ -753,7 +768,7 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                 )}
               </div>
 
-              {/* Danh sách thành viên thực tế từ DB */}
+              {/* Danh sách thành viên */}
               <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-2xs">
                 <div className="border-b border-slate-100 px-5 py-4 flex items-center justify-between gap-3">
                   <div>
@@ -863,7 +878,18 @@ export const CollabTab: React.FC<CollabTabProps> = ({
 
           {activeSection === 'chat' && (
             <>
-              <div className="relative min-h-0 flex-1">
+              {/* Header nhỏ gọn của khung Chat */}
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 bg-white px-4 py-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-2 w-2 rounded-full bg-emerald-500" />
+                  <span className="text-xs font-extrabold text-slate-900">
+                    Thảo luận nhóm
+                  </span>
+                  <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500">
+                    {displayMessages.length} tin nhắn
+                  </span>
+                </div>
+
                 <button
                   type="button"
                   onClick={() => {
@@ -877,10 +903,10 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                   aria-label={
                     mutedState ? 'Bật thông báo chat' : 'Tắt thông báo chat'
                   }
-                  className={`absolute top-2.5 right-3 z-10 inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold shadow-2xs backdrop-blur-xs transition-colors ${
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors ${
                     mutedState
-                      ? 'border-amber-200 bg-amber-50/95 text-amber-700 hover:bg-amber-100'
-                      : 'border-slate-200/80 bg-white/90 text-slate-500 hover:bg-slate-100 hover:text-slate-800'
+                      ? 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100'
+                      : 'border-slate-200 bg-slate-50/80 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   }`}
                 >
                   {mutedState ? (
@@ -889,47 +915,111 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                       <span>Đã tắt thông báo</span>
                     </>
                   ) : (
-                    <Bell className="h-3.5 w-3.5" />
+                    <>
+                      <Bell className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Thông báo</span>
+                    </>
                   )}
                 </button>
+              </div>
 
+              {/* Vùng danh sách tin nhắn */}
+              <div className="relative min-h-0 flex-1">
                 <div
                   ref={chatScrollRef}
                   onScroll={handleChatScroll}
-                  className="custom-scrollbar h-full space-y-3.5 overflow-y-auto bg-slate-50/40 p-4 pt-10"
+                  className="custom-scrollbar h-full space-y-3.5 overflow-y-auto bg-slate-50/40 p-4"
                 >
-                  {displayMessages.map((msg) => (
-                    <div
-                      key={msg.id}
-                      className={`flex items-start gap-2.5 ${
-                        msg.isMe ? 'flex-row-reverse' : ''
-                      }`}
-                    >
-                      <div
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white ${msg.avatarBgColor}`}
-                      >
-                        {msg.senderName.charAt(0).toUpperCase()}
+                  {displayMessages.length === 0 ? (
+                    <div className="flex h-full flex-col items-center justify-center text-center py-10">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-50 text-[#0F766E]">
+                        <MessageSquare className="h-5 w-5" />
                       </div>
-                      <div
-                        className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-xs ${
-                          msg.isMe
-                            ? 'rounded-tr-sm bg-[#14B8A6] text-white'
-                            : 'rounded-tl-sm border border-slate-200 bg-white text-slate-800 shadow-2xs'
-                        }`}
-                      >
+                      <p className="mt-3 text-xs font-extrabold text-slate-800">
+                        Chưa có tin nhắn nào trong nhóm
+                      </p>
+                      <p className="mt-1 max-w-xs text-[11px] text-slate-500">
+                        Gửi tin nhắn hoặc chia sẻ hình ảnh để mọi người cùng thống nhất lịch trình nhé!
+                      </p>
+                    </div>
+                  ) : (
+                    displayMessages.map((msg) => {
+                      const resolvedImg =
+                        msg.imageUrl ?? msg.attachmentUrl ?? null;
+                      const hasText = Boolean(msg.content?.trim());
+
+                      return (
                         <div
-                          className={`mb-0.5 flex items-center gap-2 text-[10px] font-bold ${
-                            msg.isMe ? 'justify-end text-teal-50' : 'text-slate-400'
+                          key={msg.id}
+                          className={`flex items-start gap-2.5 ${
+                            msg.isMe ? 'flex-row-reverse' : ''
                           }`}
                         >
-                          <span>{msg.senderName}</span>
-                          <span>•</span>
-                          <span>{msg.timestamp}</span>
+                          <div
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white ${msg.avatarBgColor}`}
+                          >
+                            {msg.senderName.charAt(0).toUpperCase()}
+                          </div>
+
+                          <div
+                            className={`max-w-[78%] sm:max-w-[70%] rounded-2xl px-3.5 py-2.5 text-xs ${
+                              msg.isMe
+                                ? 'rounded-tr-sm bg-[#14B8A6] text-white shadow-2xs'
+                                : 'rounded-tl-sm border border-slate-200 bg-white text-slate-800 shadow-2xs'
+                            }`}
+                          >
+                            <div
+                              className={`mb-1 flex items-center gap-1.5 text-[10px] font-bold ${
+                                msg.isMe
+                                  ? 'justify-end text-teal-50'
+                                  : 'text-slate-400'
+                              }`}
+                            >
+                              <span>{msg.senderName}</span>
+                              <span>•</span>
+                              <span>{msg.timestamp}</span>
+                            </div>
+
+                            {resolvedImg && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setLightboxImage({
+                                    url: resolvedImg,
+                                    senderName: msg.senderName,
+                                    timestamp: msg.timestamp,
+                                    caption: hasText ? msg.content : undefined,
+                                  })
+                                }
+                                title="Bấm để phóng to ảnh"
+                                className={`group relative block overflow-hidden rounded-xl border ${
+                                  msg.isMe
+                                    ? 'border-white/25 bg-teal-700/30'
+                                    : 'border-slate-200 bg-slate-100'
+                                } ${hasText ? 'mb-2' : ''} cursor-zoom-in`}
+                              >
+                                <img
+                                  src={resolvedImg}
+                                  alt={`Ảnh từ ${msg.senderName}`}
+                                  className="max-h-56 w-auto max-w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                                />
+                                <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-lg bg-slate-900/70 px-2 py-1 text-[10px] font-bold text-white opacity-0 backdrop-blur-xs transition-opacity group-hover:opacity-100">
+                                  <ZoomIn className="h-3 w-3" />
+                                  <span>Phóng to</span>
+                                </span>
+                              </button>
+                            )}
+
+                            {hasText && (
+                              <p className="leading-relaxed whitespace-pre-wrap break-words">
+                                {msg.content}
+                              </p>
+                            )}
+                          </div>
                         </div>
-                        <p className="leading-relaxed">{msg.content}</p>
-                      </div>
-                    </div>
-                  ))}
+                      );
+                    })
+                  )}
                   <div ref={messagesEndRef} />
                 </div>
 
@@ -947,20 +1037,76 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                 )}
               </div>
 
+              {/* Thanh preview ảnh sắp gửi (nếu có) */}
+              {pendingImagePreview && pendingImageFile && (
+                <div className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 bg-teal-50/50 px-3.5 py-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <img
+                      src={pendingImagePreview}
+                      alt={pendingImageFile.name}
+                      className="h-11 w-11 shrink-0 rounded-xl border border-teal-200 object-cover"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-slate-800">
+                        {pendingImageFile.name}
+                      </p>
+                      <p className="text-[10px] font-semibold text-[#0F766E]">
+                        {(pendingImageFile.size / 1024).toFixed(0)} KB • Sẵn sàng gửi
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={clearPendingImage}
+                    aria-label="Hủy ảnh đính kèm"
+                    className="cursor-pointer rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+
+              {/* Thanh nhập tin nhắn + nút đính kèm ảnh */}
               <form
                 onSubmit={handleChatSubmit}
                 className="flex shrink-0 items-center gap-2 border-t border-slate-100 bg-white p-3"
               >
                 <input
+                  ref={chatImageInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleSelectChatImage}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => chatImageInputRef.current?.click()}
+                  title="Đính kèm hình ảnh"
+                  aria-label="Đính kèm hình ảnh"
+                  className={`inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border transition-colors ${
+                    pendingImageFile
+                      ? 'border-[#14B8A6] bg-teal-50 text-[#0F766E]'
+                      : 'border-slate-200 bg-slate-50/70 text-slate-600 hover:border-teal-200 hover:bg-teal-50/60 hover:text-[#0F766E]'
+                  }`}
+                >
+                  <ImagePlus className="h-4 w-4" />
+                </button>
+
+                <input
                   type="text"
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Nhắn tin trao đổi cùng nhóm..."
+                  placeholder={
+                    pendingImageFile
+                      ? 'Thêm chú thích cho ảnh (không bắt buộc)...'
+                      : 'Nhắn tin trao đổi cùng nhóm...'
+                  }
                   className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#14B8A6] focus:bg-white focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#14B8A6] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#0D9488]"
+                  disabled={!chatInput.trim() && !pendingImageFile}
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#14B8A6] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#0D9488] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Send className="h-3.5 w-3.5" />
                   <span>Gửi</span>
@@ -970,10 +1116,12 @@ export const CollabTab: React.FC<CollabTabProps> = ({
           )}
 
           {activeSection === 'polls' && (
-            <div className="custom-scrollbar min-h-0 flex-1 space-y-3.5 overflow-y-auto bg-slate-50/40 p-4">
+            <div className="custom-scrollbar min-h-0 flex-1 space-y-3.5 overflow-y-auto bg-slate-50/40 p-4 sm:p-5">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
-                  <BarChart3 className="h-4 w-4 text-[#0F766E]" />
+                <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-50 text-[#0F766E]">
+                    <BarChart3 className="h-4 w-4" />
+                  </div>
                   <span>Bình chọn nhóm ({displayPolls.length})</span>
                 </div>
                 <button
@@ -1047,191 +1195,183 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                 </form>
               )}
 
-              <div className="space-y-2.5">
-                {displayPolls.map((poll) => {
-                  const totalVotes = poll.options.reduce(
-                    (sum, o) => sum + o.votes,
-                    0
-                  );
-                  const isExpanded = Boolean(expandedPollIds[String(poll.id)]);
-                  const myChoice = poll.options.find((o) => o.votedByMe);
-
-                  return (
-                    <div
-                      key={poll.id}
-                      className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => togglePollExpand(poll.id)}
-                        aria-expanded={isExpanded}
-                        className="flex w-full cursor-pointer items-center justify-between gap-3 p-3.5 text-left transition-colors hover:bg-slate-50/70"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-xs font-extrabold text-slate-900">
-                            {poll.question}
-                          </p>
-                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                            <span>
-                              {poll.createdBy} • {totalVotes} lượt bình chọn
-                            </span>
-                            {myChoice && (
-                              <span className="rounded-md bg-teal-50 px-1.5 py-0.5 text-[10px] font-bold text-[#0F766E]">
-                                Đã chọn: {myChoice.label}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <ChevronDown
-                          className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${
-                            isExpanded ? 'rotate-180 text-[#0F766E]' : ''
-                          }`}
-                        />
-                      </button>
-
-                      {isExpanded && (
-                        <div className="space-y-2 border-t border-slate-100 bg-slate-50/40 p-3.5">
-                          {poll.options.map((opt) => {
-                            const pct =
-                              totalVotes > 0
-                                ? Math.round((opt.votes / totalVotes) * 100)
-                                : 0;
-                            const voters = resolveOptionVoters(
-                              opt,
-                              displayMembers
-                            );
-
-                            return (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                onClick={() => {
-                                  void handleToggleVote(poll.id, opt.id);
-                                }}
-                                className={`w-full cursor-pointer rounded-xl border bg-white px-3 py-2.5 text-left transition-all ${
-                                  opt.votedByMe
-                                    ? 'border-[#14B8A6] bg-teal-50/70'
-                                    : 'border-slate-200 hover:bg-slate-50'
-                                }`}
-                              >
-                                <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-800">
-                                  <span>{opt.label}</span>
-                                  <span className="tabular-nums text-[#0F766E]">
-                                    {opt.votes} ({pct}%)
-                                  </span>
-                                </div>
-
-                                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                                  <div
-                                    style={{ width: `${pct}%` }}
-                                    className="h-full rounded-full bg-[#14B8A6] transition-all duration-300"
-                                  />
-                                </div>
-
-                                <div className="mt-2 flex flex-wrap items-center gap-1">
-                                  {voters.length === 0 ? (
-                                    <span className="text-[10px] text-slate-400">
-                                      Chưa có ai bình chọn
-                                    </span>
-                                  ) : (
-                                    voters.map((voterName, idx) => (
-                                      <span
-                                        key={`${opt.id}-voter-${idx}`}
-                                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                          voterName === 'Bạn'
-                                            ? 'bg-[#14B8A6] text-white'
-                                            : 'bg-slate-100 text-slate-600'
-                                        }`}
-                                      >
-                                        <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-black/10 text-[9px] font-extrabold">
-                                          {voterName.charAt(0).toUpperCase()}
-                                        </span>
-                                        <span>{voterName}</span>
-                                      </span>
-                                    ))
-                                  )}
-                                </div>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {activeSection === 'media' && (
-            <div className="custom-scrollbar min-h-0 flex-1 space-y-3.5 overflow-y-auto bg-slate-50/40 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  {(
-                    [
-                      { key: 'all', label: 'Tất cả' },
-                      { key: 'image', label: 'Ảnh' },
-                      { key: 'document', label: 'Tài liệu' },
-                    ] as { key: AttachmentFilterType; label: string }[]
-                  ).map((f) => (
-                    <button
-                      key={f.key}
-                      type="button"
-                      onClick={() => setAttachmentFilter(f.key)}
-                      className={`cursor-pointer rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${
-                        attachmentFilter === f.key
-                          ? 'bg-[#14B8A6] text-white'
-                          : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
-                      }`}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
+              {displayPolls.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center">
+                  <Vote className="mx-auto h-7 w-7 text-slate-300" />
+                  <p className="mt-2 text-xs font-extrabold text-slate-800">
+                    Chưa có cuộc bình chọn nào
+                  </p>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Tạo bình chọn để cả nhóm chốt địa điểm ăn uống, khách sạn hoặc giờ xuất phát.
+                  </p>
                 </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {displayPolls.map((poll) => {
+                    const totalVotes = poll.options.reduce(
+                      (sum, o) => sum + o.votes,
+                      0
+                    );
+                    const isExpanded = Boolean(
+                      expandedPollIds[String(poll.id)]
+                    );
+                    const myChoice = poll.options.find((o) => o.votedByMe);
 
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#14B8A6] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#0D9488]">
-                  <Upload className="h-3.5 w-3.5" />
-                  <span>Tải lên</span>
-                  <input
-                    type="file"
-                    onChange={handleFileChange}
-                    className="hidden"
-                  />
-                </label>
-              </div>
+                    return (
+                      <div
+                        key={poll.id}
+                        className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => togglePollExpand(poll.id)}
+                          aria-expanded={isExpanded}
+                          className="flex w-full cursor-pointer items-center justify-between gap-3 p-3.5 text-left transition-colors hover:bg-slate-50/70"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-extrabold text-slate-900">
+                              {poll.question}
+                            </p>
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                              <span>
+                                {poll.createdBy} • {totalVotes} lượt bình chọn
+                              </span>
+                              {myChoice && (
+                                <span className="rounded-md bg-teal-50 px-1.5 py-0.5 text-[10px] font-bold text-[#0F766E]">
+                                  Đã chọn: {myChoice.label}
+                                </span>
+                              )}
+                            </div>
+                          </div>
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {filteredAttachments.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-2xs"
-                  >
-                    {item.type === 'image' ? (
-                      <img
-                        src={item.url}
-                        alt={item.name}
-                        className="h-12 w-12 shrink-0 rounded-xl bg-slate-100 object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-[#0F766E]">
-                        <FileText className="h-5 w-5" />
+                          <ChevronDown
+                            className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${
+                              isExpanded ? 'rotate-180 text-[#0F766E]' : ''
+                            }`}
+                          />
+                        </button>
+
+                        {isExpanded && (
+                          <div className="space-y-2 border-t border-slate-100 bg-slate-50/40 p-3.5">
+                            {poll.options.map((opt) => {
+                              const pct =
+                                totalVotes > 0
+                                  ? Math.round((opt.votes / totalVotes) * 100)
+                                  : 0;
+                              const voters = resolveOptionVoters(
+                                opt,
+                                displayMembers
+                              );
+
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => {
+                                    void handleToggleVote(poll.id, opt.id);
+                                  }}
+                                  className={`w-full cursor-pointer rounded-xl border bg-white px-3 py-2.5 text-left transition-all ${
+                                    opt.votedByMe
+                                      ? 'border-[#14B8A6] bg-teal-50/70'
+                                      : 'border-slate-200 hover:bg-slate-50'
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-800">
+                                    <span>{opt.label}</span>
+                                    <span className="tabular-nums text-[#0F766E]">
+                                      {opt.votes} ({pct}%)
+                                    </span>
+                                  </div>
+
+                                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                                    <div
+                                      style={{ width: `${pct}%` }}
+                                      className="h-full rounded-full bg-[#14B8A6] transition-all duration-300"
+                                    />
+                                  </div>
+
+                                  <div className="mt-2 flex flex-wrap items-center gap-1">
+                                    {voters.length === 0 ? (
+                                      <span className="text-[10px] text-slate-400">
+                                        Chưa có ai bình chọn
+                                      </span>
+                                    ) : (
+                                      voters.map((voterName, idx) => (
+                                        <span
+                                          key={`${opt.id}-voter-${idx}`}
+                                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                            voterName === 'Bạn'
+                                              ? 'bg-[#14B8A6] text-white'
+                                              : 'bg-slate-100 text-slate-600'
+                                          }`}
+                                        >
+                                          <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-black/10 text-[9px] font-extrabold">
+                                            {voterName.charAt(0).toUpperCase()}
+                                          </span>
+                                          <span>{voterName}</span>
+                                        </span>
+                                      ))
+                                    )}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-bold text-slate-900">
-                        {item.name}
-                      </p>
-                      <p className="mt-0.5 truncate text-[11px] text-slate-500">
-                        {item.sizeLabel} • {item.uploadedBy}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>
+
+        {/* Lightbox phóng to hình ảnh trong Chat */}
+        {lightboxImage && (
+          <div
+            onClick={() => setLightboxImage(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-xs animate-in fade-in duration-150"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative flex max-h-[90vh] max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-slate-900 shadow-2xl"
+            >
+              <div className="flex items-center justify-between gap-4 border-b border-white/10 px-4 py-3 text-white">
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-extrabold">
+                    Ảnh gửi bởi {lightboxImage.senderName}
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    {lightboxImage.timestamp}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLightboxImage(null)}
+                  aria-label="Đóng xem ảnh phóng to"
+                  className="cursor-pointer rounded-xl bg-white/10 p-2 text-white transition-colors hover:bg-white/20"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="flex min-h-0 flex-1 items-center justify-center bg-black/60 p-3">
+                <img
+                  src={lightboxImage.url}
+                  alt={`Ảnh phóng to từ ${lightboxImage.senderName}`}
+                  className="max-h-[72vh] w-auto max-w-full rounded-lg object-contain"
+                />
+              </div>
+
+              {lightboxImage.caption && (
+                <div className="border-t border-white/10 bg-slate-900 px-4 py-2.5 text-xs text-slate-200">
+                  {lightboxImage.caption}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Modal Chia sẻ chuyến đi */}
         <InviteCollaboratorModal
