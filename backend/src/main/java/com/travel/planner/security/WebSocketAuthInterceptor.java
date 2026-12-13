@@ -36,6 +36,9 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
 
     private static final String TOPIC_TRIPS_PREFIX = "/topic/trips/";
     private static final String APP_TRIPS_PREFIX = "/app/trips/";
+    private static final String TOPIC_USERS_PREFIX = "/topic/users/";
+    private static final String USER_DESTINATION_PREFIX = "/user/";
+    private static final String NOTIFICATIONS_SUFFIX = "/notifications";
 
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
@@ -128,6 +131,7 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
                 "Định dạng kênh không hợp lệ: ",
                 "Bạn không có quyền truy cập chuyến đi với ID: "
         );
+        authorizeUserNotificationSubscription(accessor);
     }
 
     // ===================== SEND: Kiểm tra quyền gửi message vào Trip =====================
@@ -141,6 +145,9 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
         if (destination != null && destination.startsWith(TOPIC_TRIPS_PREFIX)) {
             throw new IllegalArgumentException("Kênh sự kiện chuyến đi chỉ nhận dữ liệu từ máy chủ.");
         }
+        if (destination != null && destination.startsWith(TOPIC_USERS_PREFIX)) {
+            throw new IllegalArgumentException("Kênh thông báo cá nhân chỉ nhận dữ liệu từ máy chủ.");
+        }
         authorizeTripDestination(
                 accessor,
                 APP_TRIPS_PREFIX,
@@ -152,6 +159,55 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
     }
 
     // ===================== Hàm tiện ích =====================
+
+    private void authorizeUserNotificationSubscription(StompHeaderAccessor accessor) {
+        String destination = accessor.getDestination();
+        if (destination == null) {
+            return;
+        }
+
+        if (destination.startsWith(TOPIC_USERS_PREFIX)) {
+            if (accessor.getUser() == null) {
+                log.warn("SUBSCRIBE bị từ chối: user chưa authenticate, destination='{}'", destination);
+                throw new IllegalArgumentException("Bạn cần đăng nhập trước khi đăng ký lắng nghe kênh thông báo cá nhân.");
+            }
+
+            Long targetUserId = extractUserNotificationId(destination);
+            if (targetUserId == null) {
+                log.warn("SUBSCRIBE bị từ chối: định dạng kênh thông báo cá nhân không hợp lệ '{}'", destination);
+                throw new IllegalArgumentException("Định dạng kênh thông báo cá nhân không hợp lệ: " + destination);
+            }
+
+            Long currentUserId = extractUserId(accessor);
+            if (!targetUserId.equals(currentUserId)) {
+                log.warn("SUBSCRIBE bị từ chối: user {} cố đăng ký kênh thông báo của user {}", currentUserId, targetUserId);
+                throw new IllegalArgumentException("Bạn không có quyền đăng ký kênh thông báo của người dùng khác.");
+            }
+            log.debug("SUBSCRIBE hợp lệ: user {} → {}", currentUserId, destination);
+            return;
+        }
+
+        if (destination.startsWith(USER_DESTINATION_PREFIX) && accessor.getUser() == null) {
+            log.warn("SUBSCRIBE bị từ chối: user chưa authenticate, destination='{}'", destination);
+            throw new IllegalArgumentException("Bạn cần đăng nhập trước khi đăng ký lắng nghe kênh thông báo cá nhân.");
+        }
+    }
+
+    private Long extractUserNotificationId(String destination) {
+        try {
+            String remaining = destination.substring(TOPIC_USERS_PREFIX.length());
+            if (!remaining.endsWith(NOTIFICATIONS_SUFFIX)) {
+                return null;
+            }
+            String userIdPart = remaining.substring(0, remaining.length() - NOTIFICATIONS_SUFFIX.length());
+            if (userIdPart.isEmpty() || userIdPart.indexOf('/') >= 0) {
+                return null;
+            }
+            return Long.parseLong(userIdPart);
+        } catch (NumberFormatException | StringIndexOutOfBoundsException e) {
+            return null;
+        }
+    }
 
     private void authorizeTripDestination(
             StompHeaderAccessor accessor,

@@ -21,6 +21,12 @@ public class RouteOptimizationResponse {
     private Double totalDistanceKm;
     private List<OptimizedStop> stops;
     private List<RouteCoordinate> routeCoordinates;
+    private List<RouteCoordinateDto> roadGeometry;
+    private Double realDistanceKm;
+    private Double durationMinutes;
+    private List<RouteLegResponse> legs;
+    private boolean fallbackUsed;
+    private String routingSource;
 
     @Data
     @Builder

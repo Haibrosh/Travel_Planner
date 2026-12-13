@@ -308,6 +308,15 @@ public class ExpenseService {
         ExpenseBalanceResponse updatedBalances = buildExpenseBalances(trip);
         tripEventPublisher.publish(tripId, TripEvent.SETTLEMENT_UPDATED, updatedBalances,
                 TripEventPublisher.resolveActor(currentUser));
+        notificationService.notifyTripMembers(
+                trip,
+                currentUser,
+                NotificationService.TYPE_SETTLEMENT_UPDATED,
+                NotificationService.resolveActorName(currentUser)
+                        + " đã ghi nhận thanh toán công nợ " + amount.toPlainString() + " VND từ "
+                        + NotificationService.resolveActorName(fromUser) + " tới "
+                        + NotificationService.resolveActorName(toUser) + "."
+        );
         return SettlementResponse.fromEntity(saved);
     }
 
@@ -319,12 +328,24 @@ public class ExpenseService {
         Settlement settlement = settlementRepository.findBySettlementIdAndTrip_TripId(settlementId, tripId)
                 .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy giao dịch thanh toán với ID: " + settlementId));
 
+        String amountText = settlement.getAmount() != null ? settlement.getAmount().toPlainString() : "0";
+        String fromName = NotificationService.resolveActorName(settlement.getFromUser());
+        String toName = NotificationService.resolveActorName(settlement.getToUser());
+
         settlementRepository.delete(settlement);
         settlementRepository.flush();
 
         ExpenseBalanceResponse updatedBalances = buildExpenseBalances(trip);
         tripEventPublisher.publish(tripId, TripEvent.SETTLEMENT_UPDATED, updatedBalances,
                 TripEventPublisher.resolveActor(currentUser));
+        notificationService.notifyTripMembers(
+                trip,
+                currentUser,
+                NotificationService.TYPE_SETTLEMENT_UPDATED,
+                NotificationService.resolveActorName(currentUser)
+                        + " đã xóa giao dịch thanh toán công nợ " + amountText + " VND giữa "
+                        + fromName + " và " + toName + "."
+        );
     }
 
     private ExpenseBalanceResponse buildExpenseBalances(Trip trip) {

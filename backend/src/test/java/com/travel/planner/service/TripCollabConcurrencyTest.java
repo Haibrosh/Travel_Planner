@@ -203,6 +203,7 @@ class TripCollabConcurrencyTest {
                 tripVoteRepository,
                 tripSecurityService,
                 tripEventPublisher,
+                notificationService,
                 entityManager);
     }
 
