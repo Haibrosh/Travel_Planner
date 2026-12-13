@@ -15,6 +15,7 @@ import {
   ImagePlus,
   Link2,
   Loader2,
+  Lock,
   LogOut,
   MessageSquare,
   Plus,
@@ -36,6 +37,7 @@ import {
   type CollaboratorMember,
   type CollaboratorRole,
   type PollItem,
+  type PollOptionItem,
 } from '@/mocks/collabData';
 import { useCollabUiStore } from '@/store/useCollabUiStore';
 import { InviteCollaboratorModal } from '@/components/modals/InviteCollaboratorModal';
@@ -44,6 +46,18 @@ import {
   useCreateInviteLinkMutation,
   useRemoveCollaboratorMutation,
 } from '@/hooks/useCollaborators';
+import {
+  useChatMessagesQuery,
+  useClosePollMutation,
+  useCreatePollMutation,
+  useDeletePollMutation,
+  useSendChatImageMutation,
+  useSendChatMessageMutation,
+  useTripPollsQuery,
+  useUnvotePollMutation,
+  useVotePollMutation,
+} from '@/hooks/useCollab';
+import { validateChatImageFile } from '@/services/collab.service';
 import { useAuthStore } from '@/store/useAuthStore';
 
 export interface MemberItem {
@@ -58,6 +72,16 @@ export interface MemberItem {
 export interface ChatMessageWithImage extends ChatMessageItem {
   imageUrl?: string | null;
   attachmentUrl?: string | null;
+  createdAtMs?: number;
+}
+
+export interface EnrichedPollOption extends PollOptionItem {
+  voterIds?: number[];
+}
+
+export interface EnrichedPollItem extends Omit<PollItem, 'options'> {
+  createdById?: number;
+  options: EnrichedPollOption[];
 }
 
 export interface LightboxImageState {
@@ -127,10 +151,51 @@ function normalizeCollaborators(
   });
 }
 
+function formatChatTimestamp(isoStr?: string | null): string {
+  if (!isoStr) return 'Vừa xong';
+  const parsed = new Date(isoStr);
+  if (Number.isNaN(parsed.getTime())) return isoStr;
+
+  const now = new Date();
+  const isSameDay =
+    parsed.getFullYear() === now.getFullYear() &&
+    parsed.getMonth() === now.getMonth() &&
+    parsed.getDate() === now.getDate();
+
+  const timePart = parsed.toLocaleTimeString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  if (isSameDay) return timePart;
+
+  const datePart = parsed.toLocaleDateString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+  });
+  return `${timePart} ${datePart}`;
+}
+
 function resolveOptionVoters(
-  option: PollItem['options'][number],
-  members: CollaboratorMember[]
+  option: EnrichedPollOption,
+  members: CollaboratorMember[],
+  currentUserId?: number | string | null
 ): string[] {
+  if (Array.isArray(option.voterIds)) {
+    if (option.voterIds.length === 0) return [];
+    return option.voterIds.map((vid) => {
+      if (
+        currentUserId !== undefined &&
+        currentUserId !== null &&
+        Number(vid) === Number(currentUserId)
+      ) {
+        return 'Bạn';
+      }
+      const found = members.find((m) => Number(m.id) === Number(vid));
+      return found ? found.name : `Thành viên #${vid}`;
+    });
+  }
+
   const rawRecord = option as unknown as {
     voters?: Array<string | { name?: string }>;
   };
@@ -217,6 +282,32 @@ export const CollabTab: React.FC<CollabTabProps> = ({
 
   const resolvedCurrentUserId =
     currentMember?.userId ?? currentUser?.id ?? null;
+  const numericCurrentUserId =
+    resolvedCurrentUserId !== null ? Number(resolvedCurrentUserId) : null;
+
+  // Real API hooks cho Chat kèm ảnh & Bình chọn nhóm khi có `trip`
+  const chatMessagesQuery = useChatMessagesQuery(realTripId);
+  const sendChatMessageMutation = useSendChatMessageMutation(realTripId ?? 0);
+  const sendChatImageMutation = useSendChatImageMutation(realTripId ?? 0);
+
+  const pollsQuery = useTripPollsQuery(realTripId, numericCurrentUserId);
+  const createPollMutation = useCreatePollMutation(
+    realTripId ?? 0,
+    numericCurrentUserId
+  );
+  const votePollMutation = useVotePollMutation(
+    realTripId ?? 0,
+    numericCurrentUserId
+  );
+  const unvotePollMutation = useUnvotePollMutation(
+    realTripId ?? 0,
+    numericCurrentUserId
+  );
+  const closePollMutation = useClosePollMutation(
+    realTripId ?? 0,
+    numericCurrentUserId
+  );
+  const deletePollMutation = useDeletePollMutation(realTripId ?? 0);
 
   const isTripOwner = Boolean(
     trip &&
@@ -259,15 +350,13 @@ export const CollabTab: React.FC<CollabTabProps> = ({
   const [lightboxImage, setLightboxImage] =
     useState<LightboxImageState | null>(null);
   const [localUnreadCount, setLocalUnreadCount] = useState<number>(0);
+  const [lastReadChatMs, setLastReadChatMs] = useState<number>(() => Date.now());
   const [localMuted, setLocalMuted] = useState<boolean>(Boolean(isChatMuted));
 
-  const [localPolls, setLocalPolls] = useState<PollItem[]>(MOCK_POLLS);
+  const [localPolls, setLocalPolls] = useState<EnrichedPollItem[]>(MOCK_POLLS);
   const [expandedPollIds, setExpandedPollIds] = useState<
     Record<string, boolean>
-  >(() => {
-    const first = (polls ?? MOCK_POLLS)[0];
-    return first ? { [String(first.id)]: true } : {};
-  });
+  >({});
   const [pollQuestion, setPollQuestion] = useState<string>('');
   const [pollOptions, setPollOptions] = useState<string[]>(['', '']);
 
@@ -305,10 +394,92 @@ export const CollabTab: React.FC<CollabTabProps> = ({
     ? createInviteLinkMutation.data?.inviteLink ?? ''
     : inviteUrl;
 
-  const displayMessages = messages ?? localMessages;
-  const displayUnreadCount = unreadCount ?? localUnreadCount;
   const mutedState = isChatMuted ?? localMuted;
-  const displayPolls = polls ?? localPolls;
+
+  const apiMappedMessages: ChatMessageWithImage[] = useMemo(() => {
+    if (!trip) return [];
+    const rawList = chatMessagesQuery.data ?? [];
+    return rawList.map((dto) => {
+      const isMe = Boolean(
+        (numericCurrentUserId !== null &&
+          Number(dto.senderId) === numericCurrentUserId) ||
+          (currentUser?.username && dto.senderName === currentUser.username)
+      );
+      const matchedMember = displayMembers.find(
+        (m) =>
+          Number(m.id) === Number(dto.senderId) || m.name === dto.senderName
+      );
+      const avatarBgColor = isMe
+        ? 'bg-slate-800'
+        : matchedMember?.avatarBgColor ||
+          AVATAR_PALETTE[Math.abs(Number(dto.senderId)) % AVATAR_PALETTE.length];
+      const isImageMsg = dto.messageType === 'IMAGE';
+      const parsedMs = Date.parse(dto.createdAt);
+
+      return {
+        id: dto.messageId,
+        senderName: isMe ? 'Bạn' : dto.senderName,
+        senderRole: matchedMember?.role ?? 'COLLABORATOR',
+        avatarBgColor,
+        content: isImageMsg ? '' : dto.content,
+        imageUrl: isImageMsg ? dto.content : null,
+        timestamp: formatChatTimestamp(dto.createdAt),
+        isMe,
+        createdAtMs: Number.isNaN(parsedMs) ? undefined : parsedMs,
+      };
+    });
+  }, [trip, chatMessagesQuery.data, numericCurrentUserId, currentUser, displayMembers]);
+
+  const apiMappedPolls: EnrichedPollItem[] = useMemo(() => {
+    if (!trip) return [];
+    const rawPolls = pollsQuery.data ?? [];
+    return rawPolls.map((dto) => ({
+      id: dto.pollId,
+      question: dto.question,
+      createdBy: dto.createdByName,
+      createdById: dto.createdById,
+      createdAt: formatChatTimestamp(dto.createdAt),
+      isClosed: dto.status === 'CLOSED',
+      options: dto.options.map((opt) => ({
+        id: String(opt.optionId),
+        label: opt.optionText,
+        votes: opt.voteCount,
+        votedByMe: opt.votedByMe,
+        voterIds: opt.voterIds,
+      })),
+    }));
+  }, [trip, pollsQuery.data]);
+
+  const displayMessages: ChatMessageWithImage[] = trip
+    ? apiMappedMessages
+    : (messages ?? localMessages);
+
+  const latestMessageTimestampMs = useMemo(
+    () =>
+      apiMappedMessages.reduce(
+        (max, m) => (m.createdAtMs && m.createdAtMs > max ? m.createdAtMs : max),
+        0
+      ),
+    [apiMappedMessages]
+  );
+
+  const computedRealtimeUnread = useMemo(() => {
+    if (!trip || activeSection === 'chat' || mutedState) return 0;
+    return apiMappedMessages.filter(
+      (m) =>
+        !m.isMe &&
+        m.createdAtMs !== undefined &&
+        m.createdAtMs > lastReadChatMs
+    ).length;
+  }, [trip, activeSection, mutedState, apiMappedMessages, lastReadChatMs]);
+
+  const displayUnreadCount =
+    unreadCount ?? (trip ? computedRealtimeUnread : localUnreadCount);
+  const displayPolls: EnrichedPollItem[] = trip
+    ? apiMappedPolls
+    : (polls ?? localPolls);
+  const isSendingChat =
+    sendChatMessageMutation.isPending || sendChatImageMutation.isPending;
 
   useEffect(() => {
     if (activeSection === 'chat') {
@@ -332,6 +503,7 @@ export const CollabTab: React.FC<CollabTabProps> = ({
     setActiveSection(key);
     if (key === 'chat') {
       setLocalUnreadCount(0);
+      setLastReadChatMs((prev) => Math.max(prev, latestMessageTimestampMs));
       setShowScrollBottomBtn(false);
       void onMarkMessagesRead?.();
     }
@@ -377,6 +549,7 @@ export const CollabTab: React.FC<CollabTabProps> = ({
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     setShowScrollBottomBtn(false);
     setLocalUnreadCount(0);
+    setLastReadChatMs((prev) => Math.max(prev, latestMessageTimestampMs));
     void onMarkMessagesRead?.();
   };
 
@@ -390,11 +563,13 @@ export const CollabTab: React.FC<CollabTabProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      setActionError('Vui lòng chỉ chọn tệp hình ảnh (JPG, PNG, WEBP, GIF).');
+    const imgErr = validateChatImageFile(file);
+    if (imgErr) {
+      setActionError(imgErr);
       e.target.value = '';
       return;
     }
+    setActionError(null);
 
     if (pendingImagePreview) {
       URL.revokeObjectURL(pendingImagePreview);
@@ -416,7 +591,31 @@ export const CollabTab: React.FC<CollabTabProps> = ({
   const handleChatSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = chatInput.trim();
-    if (!trimmed && !pendingImageFile) return;
+    if ((!trimmed && !pendingImageFile) || isSendingChat) return;
+
+    setActionError(null);
+
+    if (trip) {
+      try {
+        if (pendingImageFile) {
+          await sendChatImageMutation.mutateAsync(pendingImageFile);
+        }
+        if (trimmed) {
+          await sendChatMessageMutation.mutateAsync(trimmed);
+        }
+        setChatInput('');
+        clearPendingImage();
+        setLastReadChatMs((prev) => Math.max(prev, latestMessageTimestampMs));
+      } catch (err) {
+        setActionError(
+          extractCollabError(
+            err,
+            'Không thể gửi tin nhắn hoặc tải ảnh lên lúc này. Vui lòng thử lại.'
+          )
+        );
+      }
+      return;
+    }
 
     if (onSendMessage) {
       await onSendMessage(trimmed, pendingImageFile);
@@ -444,11 +643,14 @@ export const CollabTab: React.FC<CollabTabProps> = ({
     clearPendingImage();
   };
 
-  const togglePollExpand = (pollId: string | number) => {
+  const togglePollExpand = (
+    pollId: string | number,
+    currentlyExpanded: boolean
+  ) => {
     const key = String(pollId);
     setExpandedPollIds((prev) => ({
       ...prev,
-      [key]: !prev[key],
+      [key]: !currentlyExpanded,
     }));
   };
 
@@ -456,6 +658,29 @@ export const CollabTab: React.FC<CollabTabProps> = ({
     pollId: string | number,
     optionId: string
   ) => {
+    setActionError(null);
+
+    if (trip) {
+      const targetPoll = displayPolls.find((p) => String(p.id) === String(pollId));
+      if (!targetPoll || targetPoll.isClosed) return;
+
+      const targetOpt = targetPoll.options.find(
+        (o) => String(o.id) === String(optionId)
+      );
+      try {
+        if (targetOpt?.votedByMe) {
+          await unvotePollMutation.mutateAsync({ pollId });
+        } else {
+          await votePollMutation.mutateAsync({ pollId, optionId });
+        }
+      } catch (err) {
+        setActionError(
+          extractCollabError(err, 'Không thể cập nhật phiếu bình chọn.')
+        );
+      }
+      return;
+    }
+
     if (onVoteOption) {
       await onVoteOption(pollId, optionId);
       return;
@@ -480,6 +705,30 @@ export const CollabTab: React.FC<CollabTabProps> = ({
     );
   };
 
+  const handleClosePoll = async (pollId: string | number) => {
+    if (!trip) return;
+    setActionError(null);
+    try {
+      await closePollMutation.mutateAsync(pollId);
+    } catch (err) {
+      setActionError(
+        extractCollabError(err, 'Không thể đóng cuộc bình chọn này.')
+      );
+    }
+  };
+
+  const handleDeletePoll = async (pollId: string | number) => {
+    if (!trip) return;
+    setActionError(null);
+    try {
+      await deletePollMutation.mutateAsync(pollId);
+    } catch (err) {
+      setActionError(
+        extractCollabError(err, 'Không thể xóa cuộc bình chọn này.')
+      );
+    }
+  };
+
   const handleOptionChange = (index: number, value: string) => {
     setPollOptions((prev) =>
       prev.map((opt, idx) => (idx === index ? value : opt))
@@ -499,13 +748,36 @@ export const CollabTab: React.FC<CollabTabProps> = ({
     e.preventDefault();
     const q = pollQuestion.trim();
     const optList = pollOptions.map((o) => o.trim()).filter(Boolean);
-    if (!q || optList.length < 2) return;
+    if (!q || optList.length < 2 || createPollMutation.isPending) return;
+
+    setActionError(null);
+
+    if (trip) {
+      try {
+        const created = await createPollMutation.mutateAsync({
+          question: q,
+          options: optList,
+        });
+        setExpandedPollIds((prev) => ({
+          ...prev,
+          [String(created.pollId)]: true,
+        }));
+        setPollQuestion('');
+        setPollOptions(['', '']);
+        setIsCreatingPoll(false);
+      } catch (err) {
+        setActionError(
+          extractCollabError(err, 'Không thể tạo cuộc bình chọn mới.')
+        );
+      }
+      return;
+    }
 
     if (onCreatePoll) {
       await onCreatePoll(q, optList);
     } else {
       const newId = Date.now();
-      const created: PollItem = {
+      const created: EnrichedPollItem = {
         id: newId,
         question: q,
         createdBy: currentUser?.username || 'Bạn',
@@ -597,7 +869,17 @@ export const CollabTab: React.FC<CollabTabProps> = ({
         collaboratorsQuery.error,
         'Không thể tải danh sách thành viên chuyến đi.'
       )
-    : null;
+    : chatMessagesQuery.error
+      ? extractCollabError(
+          chatMessagesQuery.error,
+          'Không thể tải lịch sử trò chuyện.'
+        )
+      : pollsQuery.error
+        ? extractCollabError(
+            pollsQuery.error,
+            'Không thể tải danh sách bình chọn.'
+          )
+        : null;
 
   return (
     <div
@@ -930,7 +1212,12 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                   onScroll={handleChatScroll}
                   className="custom-scrollbar h-full space-y-3.5 overflow-y-auto bg-slate-50/40 p-4"
                 >
-                  {displayMessages.length === 0 ? (
+                  {trip && chatMessagesQuery.isLoading ? (
+                    <div className="flex h-full flex-col items-center justify-center py-10 text-xs font-semibold text-slate-400">
+                      <Loader2 className="h-5 w-5 animate-spin text-[#14B8A6]" />
+                      <span className="mt-2">Đang tải lịch sử trò chuyện...</span>
+                    </div>
+                  ) : displayMessages.length === 0 ? (
                     <div className="flex h-full flex-col items-center justify-center text-center py-10">
                       <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-50 text-[#0F766E]">
                         <MessageSquare className="h-5 w-5" />
@@ -1105,11 +1392,22 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                 />
                 <button
                   type="submit"
-                  disabled={!chatInput.trim() && !pendingImageFile}
+                  disabled={(!chatInput.trim() && !pendingImageFile) || isSendingChat}
                   className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#14B8A6] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#0D9488] disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <Send className="h-3.5 w-3.5" />
-                  <span>Gửi</span>
+                  {isSendingChat ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>
+                        {sendChatImageMutation.isPending ? 'Đang tải ảnh...' : 'Đang gửi...'}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Send className="h-3.5 w-3.5" />
+                      <span>Gửi</span>
+                    </>
+                  )}
                 </button>
               </form>
             </>
@@ -1187,15 +1485,24 @@ export const CollabTab: React.FC<CollabTabProps> = ({
 
                     <button
                       type="submit"
-                      className="cursor-pointer rounded-xl bg-[#14B8A6] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#0D9488]"
+                      disabled={createPollMutation.isPending}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#14B8A6] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#0D9488] disabled:opacity-60"
                     >
-                      Đăng bình chọn
+                      {createPollMutation.isPending && (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      )}
+                      <span>Đăng bình chọn</span>
                     </button>
                   </div>
                 </form>
               )}
 
-              {displayPolls.length === 0 ? (
+              {trip && pollsQuery.isLoading ? (
+                <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs font-semibold text-slate-400">
+                  <Loader2 className="mx-auto h-5 w-5 animate-spin text-[#14B8A6]" />
+                  <p className="mt-2">Đang tải danh sách bình chọn...</p>
+                </div>
+              ) : displayPolls.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center">
                   <Vote className="mx-auto h-7 w-7 text-slate-300" />
                   <p className="mt-2 text-xs font-extrabold text-slate-800">
@@ -1207,49 +1514,97 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                 </div>
               ) : (
                 <div className="space-y-2.5">
-                  {displayPolls.map((poll) => {
+                  {displayPolls.map((poll, pollIdx) => {
                     const totalVotes = poll.options.reduce(
                       (sum, o) => sum + o.votes,
                       0
                     );
-                    const isExpanded = Boolean(
-                      expandedPollIds[String(poll.id)]
-                    );
+                    const storedExpanded = expandedPollIds[String(poll.id)];
+                    const isExpanded =
+                      storedExpanded !== undefined ? storedExpanded : pollIdx === 0;
                     const myChoice = poll.options.find((o) => o.votedByMe);
+                    const canManagePoll = Boolean(
+                      trip &&
+                        (isTripOwner ||
+                          (numericCurrentUserId !== null &&
+                            poll.createdById !== undefined &&
+                            Number(poll.createdById) === numericCurrentUserId))
+                    );
 
                     return (
                       <div
                         key={poll.id}
                         className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs"
                       >
-                        <button
-                          type="button"
-                          onClick={() => togglePollExpand(poll.id)}
-                          aria-expanded={isExpanded}
-                          className="flex w-full cursor-pointer items-center justify-between gap-3 p-3.5 text-left transition-colors hover:bg-slate-50/70"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-xs font-extrabold text-slate-900">
-                              {poll.question}
-                            </p>
-                            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                              <span>
-                                {poll.createdBy} • {totalVotes} lượt bình chọn
-                              </span>
-                              {myChoice && (
-                                <span className="rounded-md bg-teal-50 px-1.5 py-0.5 text-[10px] font-bold text-[#0F766E]">
-                                  Đã chọn: {myChoice.label}
+                        <div className="flex items-center justify-between gap-2 p-3.5 transition-colors hover:bg-slate-50/70">
+                          <button
+                            type="button"
+                            onClick={() => togglePollExpand(poll.id, isExpanded)}
+                            aria-expanded={isExpanded}
+                            className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 text-left"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <p className="text-xs font-extrabold text-slate-900">
+                                  {poll.question}
+                                </p>
+                                {poll.isClosed && (
+                                  <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
+                                    <Lock className="h-2.5 w-2.5" />
+                                    <span>Đã đóng</span>
+                                  </span>
+                                )}
+                              </div>
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                                <span>
+                                  {poll.createdBy} • {totalVotes} lượt bình chọn
                                 </span>
-                              )}
+                                {myChoice && (
+                                  <span className="rounded-md bg-teal-50 px-1.5 py-0.5 text-[10px] font-bold text-[#0F766E]">
+                                    Đã chọn: {myChoice.label}
+                                  </span>
+                                )}
+                              </div>
                             </div>
-                          </div>
 
-                          <ChevronDown
-                            className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${
-                              isExpanded ? 'rotate-180 text-[#0F766E]' : ''
-                            }`}
-                          />
-                        </button>
+                            <ChevronDown
+                              className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${
+                                isExpanded ? 'rotate-180 text-[#0F766E]' : ''
+                              }`}
+                            />
+                          </button>
+
+                          {canManagePoll && (
+                            <div className="flex shrink-0 items-center gap-1 border-l border-slate-100 pl-2">
+                              {!poll.isClosed && (
+                                <button
+                                  type="button"
+                                  disabled={closePollMutation.isPending}
+                                  onClick={() => {
+                                    void handleClosePoll(poll.id);
+                                  }}
+                                  title="Đóng bình chọn"
+                                  aria-label="Đóng bình chọn"
+                                  className="cursor-pointer rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-amber-50 hover:text-amber-600 disabled:opacity-50"
+                                >
+                                  <Lock className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                disabled={deletePollMutation.isPending}
+                                onClick={() => {
+                                  void handleDeletePoll(poll.id);
+                                }}
+                                title="Xóa bình chọn"
+                                aria-label="Xóa bình chọn"
+                                className="cursor-pointer rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
 
                         {isExpanded && (
                           <div className="space-y-2 border-t border-slate-100 bg-slate-50/40 p-3.5">
@@ -1260,17 +1615,23 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                                   : 0;
                               const voters = resolveOptionVoters(
                                 opt,
-                                displayMembers
+                                displayMembers,
+                                numericCurrentUserId
                               );
 
                               return (
                                 <button
                                   key={opt.id}
                                   type="button"
+                                  disabled={Boolean(poll.isClosed)}
                                   onClick={() => {
                                     void handleToggleVote(poll.id, opt.id);
                                   }}
-                                  className={`w-full cursor-pointer rounded-xl border bg-white px-3 py-2.5 text-left transition-all ${
+                                  className={`w-full rounded-xl border bg-white px-3 py-2.5 text-left transition-all ${
+                                    poll.isClosed
+                                      ? 'cursor-not-allowed opacity-80'
+                                      : 'cursor-pointer'
+                                  } ${
                                     opt.votedByMe
                                       ? 'border-[#14B8A6] bg-teal-50/70'
                                       : 'border-slate-200 hover:bg-slate-50'

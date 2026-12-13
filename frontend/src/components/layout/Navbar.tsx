@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -15,6 +15,13 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useTripUiStore, type TripTab } from '@/store/useTripUiStore';
+import {
+  useMarkAllNotificationsReadMutation,
+  useMarkNotificationReadMutation,
+  useNotificationRealtime,
+  useNotificationsQuery,
+} from '@/hooks/useNotifications';
 
 export type NavTabType = 'trips' | 'explore';
 
@@ -26,6 +33,7 @@ export interface NavbarNotificationItem {
   unread?: boolean;
   href?: string;
   type?: 'chat' | 'budget' | 'trip';
+  targetTab?: TripTab;
 }
 
 export interface NavbarProps {
@@ -86,10 +94,11 @@ export const Navbar: React.FC<NavbarProps> = ({
   const pathname = usePathname();
   const router = useRouter();
   const { user, isAuthenticated, logout, hydrateAuth } = useAuthStore();
+  const setActiveWorkspaceTab = useTripUiStore((s) => s.setActiveTab);
 
   const [isNotifOpen, setIsNotifOpen] = useState(false);
-  const [localNotifs, setLocalNotifs] = useState<NavbarNotificationItem[]>(
-    () => notifications ?? DEFAULT_PREVIEW_NOTIFICATIONS
+  const [readPreviewIds, setReadPreviewIds] = useState<Record<string, boolean>>(
+    {}
   );
   const notifContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -98,6 +107,16 @@ export const Navbar: React.FC<NavbarProps> = ({
     () => true,
     () => false
   );
+
+  const isRealNotifMode =
+    notifications === undefined && isHydrated && isAuthenticated;
+
+  const realNotifsQuery = useNotificationsQuery({
+    enabled: isRealNotifMode,
+  });
+  useNotificationRealtime(isRealNotifMode);
+  const markNotifReadMutation = useMarkNotificationReadMutation();
+  const markAllNotifsReadMutation = useMarkAllNotificationsReadMutation();
 
   useEffect(() => {
     hydrateAuth();
@@ -124,11 +143,51 @@ export const Navbar: React.FC<NavbarProps> = ({
     };
   }, [isNotifOpen]);
 
-  const activeNotifs = notifications ?? localNotifs;
+  const mappedRealNotifs: NavbarNotificationItem[] = useMemo(() => {
+    if (!isRealNotifMode) return [];
+    const items = realNotifsQuery.data?.items ?? [];
+    return items.map((item) => ({
+      id: item.id,
+      title: item.title,
+      description: item.message,
+      timeLabel: item.timeLabel,
+      unread: !item.isRead,
+      href:
+        item.tripId !== null ? `/trips/${item.tripId}` : '/my-trips',
+      type: item.uiCategory,
+      targetTab: item.targetTab,
+    }));
+  }, [isRealNotifMode, realNotifsQuery.data?.items]);
+
+  const activeNotifs: NavbarNotificationItem[] = useMemo(() => {
+    if (notifications !== undefined) {
+      return notifications.map((n) =>
+        readPreviewIds[String(n.id)] ? { ...n, unread: false } : n
+      );
+    }
+    if (isRealNotifMode) {
+      return mappedRealNotifs;
+    }
+    if (forceAuthenticated) {
+      return DEFAULT_PREVIEW_NOTIFICATIONS.map((n) =>
+        readPreviewIds[String(n.id)] ? { ...n, unread: false } : n
+      );
+    }
+    return [];
+  }, [
+    notifications,
+    readPreviewIds,
+    isRealNotifMode,
+    mappedRealNotifs,
+    forceAuthenticated,
+  ]);
+
   const computedUnread =
     unreadCount !== undefined
       ? unreadCount
-      : activeNotifs.filter((item) => item.unread).length;
+      : isRealNotifMode
+        ? (realNotifsQuery.data?.totalUnread ?? 0)
+        : activeNotifs.filter((item) => item.unread).length;
 
   const resolvedActiveTab: NavTabType | undefined =
     activeTab ??
@@ -174,13 +233,30 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   const handleMarkAllRead = () => {
-    setLocalNotifs((prev) => prev.map((n) => ({ ...n, unread: false })));
+    if (isRealNotifMode) {
+      markAllNotifsReadMutation.mutate();
+      return;
+    }
+    const nextMap: Record<string, boolean> = { ...readPreviewIds };
+    activeNotifs.forEach((n) => {
+      nextMap[String(n.id)] = true;
+    });
+    setReadPreviewIds(nextMap);
   };
 
   const handleClickNotifItem = (item: NavbarNotificationItem) => {
-    setLocalNotifs((prev) =>
-      prev.map((n) => (n.id === item.id ? { ...n, unread: false } : n))
-    );
+    if (isRealNotifMode) {
+      if (item.unread) {
+        markNotifReadMutation.mutate(item.id);
+      }
+    } else {
+      setReadPreviewIds((prev) => ({ ...prev, [String(item.id)]: true }));
+    }
+
+    if (item.targetTab) {
+      setActiveWorkspaceTab(item.targetTab);
+    }
+
     setIsNotifOpen(false);
     if (item.href) {
       router.push(item.href);

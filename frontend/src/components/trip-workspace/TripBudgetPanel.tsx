@@ -34,6 +34,7 @@ import {
   type ModalExpensePayload,
   type SplitMode,
 } from '@/components/modals/AddExpenseModal';
+import type { ExpenseBalanceDto } from '@/services/budget.service';
 
 export interface ExtendedExpenseItem extends ExpenseItem {
   splitMethod?: SplitMode;
@@ -45,23 +46,37 @@ export interface ExtendedExpenseItem extends ExpenseItem {
 }
 
 export interface SettlementRecord {
-  id: string;
+  id: string | number;
   from: string;
+  fromUserId?: number;
   to: string;
+  toUserId?: number;
   amount: number;
   settledAt: string;
+}
+
+export interface TransferSuggestion {
+  from: string;
+  fromUserId?: number;
+  to: string;
+  toUserId?: number;
+  amount: number;
 }
 
 export interface TripBudgetPanelProps {
   fundBalance?: number;
   expenses?: ExtendedExpenseItem[];
   currentUsername?: string;
+  currentUserId?: number | null;
   defaultPaidBy?: string;
   defaultPaidByUserId?: number | null;
   members?: ExpenseMemberOption[];
+  balancesData?: ExpenseBalanceDto | null;
+  settlementsList?: SettlementRecord[];
   isLoading?: boolean;
   isSavingBudget?: boolean;
   isSubmittingExpense?: boolean;
+  isSubmittingSettlement?: boolean;
   errorMessage?: string | null;
   onDismissError?: () => void;
   onUpdateBalance?: (newBalance: number) => void | Promise<void>;
@@ -71,6 +86,10 @@ export interface TripBudgetPanelProps {
     expense: ModalExpensePayload
   ) => void | Promise<void>;
   onDeleteExpense?: (id: string | number) => void | Promise<void>;
+  onCreateSettlement?: (
+    transfer: TransferSuggestion
+  ) => void | Promise<void>;
+  onDeleteSettlement?: (id: string | number) => void | Promise<void>;
 }
 
 const CATEGORIES: ExpenseCategory[] = [
@@ -196,18 +215,24 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
   fundBalance,
   expenses,
   currentUsername,
+  currentUserId = null,
   defaultPaidBy,
   defaultPaidByUserId = null,
   members,
+  balancesData,
+  settlementsList,
   isLoading = false,
   isSavingBudget = false,
   isSubmittingExpense = false,
+  isSubmittingSettlement = false,
   errorMessage = null,
   onDismissError,
   onUpdateBalance,
   onAddExpense,
   onEditExpense,
   onDeleteExpense,
+  onCreateSettlement,
+  onDeleteSettlement,
 }) => {
   const [internalBudget, setInternalBudget] = useState<number>(
     fundBalance ?? 10000000
@@ -230,6 +255,7 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
   const budgetAmount =
     onUpdateBalance && fundBalance !== undefined ? fundBalance : internalBudget;
   const activeExpenses = expenses ?? internalExpenses;
+  const activeSettlements = settlementsList ?? settlements;
 
   const activeMeLabel =
     currentUsername || defaultPaidBy || members?.[0]?.username || 'Bạn';
@@ -237,6 +263,9 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
   const participantNames = useMemo(() => {
     const set = new Set<string>();
     (members ?? []).forEach((m) => {
+      if (m.username?.trim()) set.add(m.username.trim());
+    });
+    balancesData?.memberBalances.forEach((m) => {
       if (m.username?.trim()) set.add(m.username.trim());
     });
     if (activeMeLabel?.trim()) set.add(activeMeLabel.trim());
@@ -251,7 +280,7 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
     });
     if (set.size === 0) set.add('Bạn');
     return Array.from(set);
-  }, [members, activeMeLabel, activeExpenses]);
+  }, [members, balancesData, activeMeLabel, activeExpenses]);
 
   const totalSpent = useMemo(
     () =>
@@ -290,6 +319,78 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
   }, [activeExpenses]);
 
   const memberLedger = useMemo(() => {
+    if (balancesData) {
+      const paidMap: Record<string, number> = {};
+      const shareMap: Record<string, number> = {};
+      const adjustedNet: Record<string, number> = {};
+
+      participantNames.forEach((name) => {
+        paidMap[name] = 0;
+        shareMap[name] = 0;
+        adjustedNet[name] = 0;
+      });
+
+      balancesData.memberBalances.forEach((mb) => {
+        paidMap[mb.username] = mb.totalPaid;
+        shareMap[mb.username] = mb.totalOwed;
+        adjustedNet[mb.username] = mb.netBalance;
+      });
+
+      const remainingTransfers: TransferSuggestion[] =
+        balancesData.suggestedSettlements.map((s) => ({
+          from: s.fromUsername,
+          fromUserId: s.fromUserId,
+          to: s.toUsername,
+          toUserId: s.toUserId,
+          amount: Math.round(s.amount),
+        }));
+
+      const meRecord = balancesData.memberBalances.find(
+        (mb) =>
+          (currentUserId !== null &&
+            Number(mb.userId) === Number(currentUserId)) ||
+          mb.username === activeMeLabel
+      );
+
+      const myPaid = Math.round(
+        meRecord?.totalPaid ?? paidMap[activeMeLabel] ?? 0
+      );
+      const myShare = Math.round(
+        meRecord?.totalOwed ?? shareMap[activeMeLabel] ?? 0
+      );
+      const myNet = Math.round(
+        meRecord?.netBalance ?? adjustedNet[activeMeLabel] ?? 0
+      );
+
+      const youOwe = remainingTransfers
+        .filter((t) =>
+          currentUserId !== null && t.fromUserId !== undefined
+            ? Number(t.fromUserId) === Number(currentUserId)
+            : t.from === activeMeLabel
+        )
+        .reduce((sum, t) => sum + t.amount, 0);
+
+      const youAreOwed = remainingTransfers
+        .filter((t) =>
+          currentUserId !== null && t.toUserId !== undefined
+            ? Number(t.toUserId) === Number(currentUserId)
+            : t.to === activeMeLabel
+        )
+        .reduce((sum, t) => sum + t.amount, 0);
+
+      return {
+        paidMap,
+        shareMap,
+        adjustedNet,
+        remainingTransfers,
+        myPaid,
+        myShare,
+        myNet,
+        youOwe,
+        youAreOwed,
+      };
+    }
+
     const paidMap: Record<string, number> = {};
     const shareMap: Record<string, number> = {};
     participantNames.forEach((name) => {
@@ -333,9 +434,9 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
 
     const rawTransfers = computeMinimalTransfers(netBeforeSettlement);
 
-    const remainingTransfers = rawTransfers
+    const remainingTransfers: TransferSuggestion[] = rawTransfers
       .map((t) => {
-        const settledSum = settlements
+        const settledSum = activeSettlements
           .filter((s) => s.from === t.from && s.to === t.to)
           .reduce((acc, s) => acc + s.amount, 0);
         return {
@@ -346,7 +447,7 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
       .filter((t) => t.amount > 0);
 
     const adjustedNet: Record<string, number> = { ...netBeforeSettlement };
-    settlements.forEach((s) => {
+    activeSettlements.forEach((s) => {
       adjustedNet[s.from] = (adjustedNet[s.from] ?? 0) + s.amount;
       adjustedNet[s.to] = (adjustedNet[s.to] ?? 0) - s.amount;
     });
@@ -372,7 +473,14 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
       youOwe,
       youAreOwed,
     };
-  }, [activeExpenses, participantNames, activeMeLabel, settlements]);
+  }, [
+    balancesData,
+    currentUserId,
+    activeExpenses,
+    participantNames,
+    activeMeLabel,
+    activeSettlements,
+  ]);
 
   const filteredExpenses = useMemo(() => {
     if (selectedCategory === 'Tất cả') return activeExpenses;
@@ -431,7 +539,12 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
     }));
   };
 
-  const handleMarkSettled = (from: string, to: string, amount: number) => {
+  const handleMarkSettled = async (transfer: TransferSuggestion) => {
+    if (onCreateSettlement) {
+      await onCreateSettlement(transfer);
+      return;
+    }
+
     const nowLabel = new Date().toLocaleString('vi-VN', {
       hour: '2-digit',
       minute: '2-digit',
@@ -440,18 +553,24 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
     });
     setSettlements((prev) => [
       {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        from,
-        to,
-        amount: Math.round(amount),
+        id: `${prev.length + 1}-${transfer.from}-${transfer.to}`,
+        from: transfer.from,
+        fromUserId: transfer.fromUserId,
+        to: transfer.to,
+        toUserId: transfer.toUserId,
+        amount: Math.round(transfer.amount),
         settledAt: nowLabel,
       },
       ...prev,
     ]);
   };
 
-  const handleRemoveSettlement = (id: string) => {
-    setSettlements((prev) => prev.filter((s) => s.id !== id));
+  const handleRemoveSettlement = async (id: string | number) => {
+    if (onDeleteSettlement) {
+      await onDeleteSettlement(id);
+      return;
+    }
+    setSettlements((prev) => prev.filter((s) => String(s.id) !== String(id)));
   };
 
   const commitBudgetDraft = async () => {
@@ -966,11 +1085,16 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
 
                     <button
                       type="button"
-                      onClick={() => handleMarkSettled(t.from, t.to, t.amount)}
-                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 px-3 py-1.5 text-[11px] font-bold text-white transition-colors cursor-pointer"
+                      disabled={isSubmittingSettlement}
+                      onClick={() => {
+                        void handleMarkSettled(t);
+                      }}
+                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 px-3 py-1.5 text-[11px] font-bold text-white transition-colors cursor-pointer disabled:opacity-50"
                     >
                       <Check className="w-3.5 h-3.5" />
-                      <span>Đã thanh toán</span>
+                      <span>
+                        {isSubmittingSettlement ? 'Đang ghi nhận...' : 'Đã thanh toán'}
+                      </span>
                     </button>
                   </div>
                 ))}
@@ -1018,17 +1142,17 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
             <div className="flex items-center gap-2">
               <History className="w-4 h-4 text-slate-600" />
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
-                Lịch sử thanh toán ({settlements.length})
+                Lịch sử thanh toán ({activeSettlements.length})
               </h3>
             </div>
 
-            {settlements.length === 0 ? (
+            {activeSettlements.length === 0 ? (
               <p className="text-[11px] text-slate-400 py-2 text-center">
                 Chưa có giao dịch xác nhận thanh toán nào.
               </p>
             ) : (
               <div className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar">
-                {settlements.map((s) => (
+                {activeSettlements.map((s) => (
                   <div
                     key={s.id}
                     className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2 text-[11px]"
@@ -1048,9 +1172,12 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                       </span>
                       <button
                         type="button"
-                        onClick={() => handleRemoveSettlement(s.id)}
+                        disabled={isSubmittingSettlement}
+                        onClick={() => {
+                          void handleRemoveSettlement(s.id);
+                        }}
                         title="Hoàn tác xác nhận thanh toán"
-                        className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                        className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer disabled:opacity-50"
                       >
                         <X className="w-3 h-3" />
                       </button>

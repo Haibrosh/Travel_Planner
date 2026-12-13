@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useEffect } from 'react';
+import { use, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -20,6 +20,8 @@ import {
 import { useTrip } from '@/hooks/useTrips';
 import { useTripRealtime } from '@/hooks/useTripRealtime';
 import { useCollaboratorsQuery } from '@/hooks/useCollaborators';
+import { useMarkTripNotificationsReadMutation } from '@/hooks/useNotifications';
+import { notificationService } from '@/services/notification.service';
 import { useTripUiStore, type TripTab } from '@/store/useTripUiStore';
 import { useCollabUiStore } from '@/store/useCollabUiStore';
 import ItineraryTab from '@/components/trips/workspace/ItineraryTab';
@@ -37,6 +39,18 @@ export default function TripWorkspacePage({ params }: PageProps) {
   const { data: trip, isLoading, isError, error } = useTrip(id);
   const { activeTab, setActiveTab, setSelectedTripId } = useTripUiStore();
   const openInviteModal = useCollabUiStore((s) => s.openInviteModal);
+  const markTripReadMutation = useMarkTripNotificationsReadMutation();
+  const autoMarkedReadTripRef = useRef<string | number | null>(null);
+
+  useEffect(() => {
+    if (
+      trip?.tripId &&
+      autoMarkedReadTripRef.current !== trip.tripId
+    ) {
+      autoMarkedReadTripRef.current = trip.tripId;
+      markTripReadMutation.mutate(trip.tripId);
+    }
+  }, [trip?.tripId, markTripReadMutation]);
 
   const {
     status: realtimeStatus,
@@ -45,6 +59,13 @@ export default function TripWorkspacePage({ params }: PageProps) {
     dismissActivity,
   } = useTripRealtime(trip?.tripId ?? id, {
     enabled: Boolean(trip?.tripId),
+    onRemoteActivity: () => {
+      if (trip?.tripId) {
+        setTimeout(() => {
+          void notificationService.markAllAsReadForTrip(trip.tripId);
+        }, 600);
+      }
+    },
     onTripDeleted: () => {
       router.replace('/my-trips');
     },
