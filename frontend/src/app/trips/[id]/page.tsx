@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useEffect, useMemo, useRef } from 'react';
+import { use, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -24,7 +24,6 @@ import { useMarkTripNotificationsReadMutation } from '@/hooks/useNotifications';
 import { notificationService } from '@/services/notification.service';
 import { useTripUiStore, type TripTab } from '@/store/useTripUiStore';
 import { useCollabUiStore } from '@/store/useCollabUiStore';
-import type { OnlineMember } from '@/types/trip';
 import ItineraryTab from '@/components/trips/workspace/ItineraryTab';
 import BudgetTab from '@/components/trips/workspace/BudgetTab';
 import ChecklistTab from '@/components/trips/workspace/ChecklistTab';
@@ -55,6 +54,7 @@ export default function TripWorkspacePage({ params }: PageProps) {
 
   const {
     status: realtimeStatus,
+    onlineMembers,
     lastActivity,
     dismissActivity,
   } = useTripRealtime(trip?.tripId ?? id, {
@@ -74,24 +74,12 @@ export default function TripWorkspacePage({ params }: PageProps) {
     },
   });
 
-  const { data: collaborators = [] } = useCollaboratorsQuery(trip?.tripId);
-  const activeMembers = useMemo<OnlineMember[]>(() => {
-    if (collaborators.length > 0) {
-      return collaborators.map((c) => ({
-        userId: c.userId,
-        username: c.username,
-        avatarUrl: c.avatarUrl ?? null,
-      }));
-    }
-    if (!trip) return [];
-    return [
-      {
-        userId: trip.ownerId,
-        username: trip.ownerUsername,
-        avatarUrl: null,
-      },
-    ];
-  }, [collaborators, trip]);
+  const { data: collaborators } = useCollaboratorsQuery(trip?.tripId);
+  const activeMembers = onlineMembers.filter((member) =>
+    member.userId === trip?.ownerId
+    || !collaborators
+    || collaborators.some((collaborator) => collaborator.userId === member.userId)
+  );
 
   useEffect(() => {
     if (id) {
