@@ -137,6 +137,10 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
      * Chỉ cho phép user đã authenticate VÀ là thành viên ACTIVE (hoặc owner) của trip.
      */
     private void handleSend(StompHeaderAccessor accessor) {
+        String destination = accessor.getDestination();
+        if (destination != null && destination.startsWith(TOPIC_TRIPS_PREFIX)) {
+            throw new IllegalArgumentException("Kênh sự kiện chuyến đi chỉ nhận dữ liệu từ máy chủ.");
+        }
         authorizeTripDestination(
                 accessor,
                 APP_TRIPS_PREFIX,

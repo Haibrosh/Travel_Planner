@@ -65,6 +65,7 @@ public class TripEvent {
     public static final String TRIP_DELETED = "TRIP_DELETED";
     public static final String MEMBER_JOINED = "MEMBER_JOINED";
     public static final String MEMBER_LEFT = "MEMBER_LEFT";
+    public static final String PRESENCE_UPDATED = "PRESENCE_UPDATED";
 
     // Chat & Poll events
     public static final String CHAT_MESSAGE_SENT = "CHAT_MESSAGE_SENT";
