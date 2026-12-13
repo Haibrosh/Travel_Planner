@@ -18,15 +18,24 @@ import {
   type ItineraryItemResponse,
 } from '@/services/itinerary.service';
 import {
+  normalizeExpenseBalanceDto,
   normalizeExpenseDto,
   normalizeSummaryDto,
   type BudgetSummaryDto,
+  type ExpenseBalanceDto,
   type ExpenseResponseDto,
 } from '@/services/budget.service';
 import {
   normalizeChecklistItem,
   type ChecklistItemDto,
 } from '@/services/checklist.service';
+import {
+  normalizeChatMessageDto,
+  normalizePollDto,
+  sortAndDedupeChatMessages,
+  type TripMessageDto,
+  type TripPollDto,
+} from '@/services/collab.service';
 import type { CollaboratorDto } from '@/services/collaborator.service';
 import type { TripResponse } from '@/types/trip';
 import {
@@ -105,6 +114,8 @@ function buildActivityMessage(
       return `${actorLabel} vừa chỉnh sửa một khoản chi phí`;
     case TRIP_EVENT_TYPES.EXPENSE_DELETED:
       return `${actorLabel} vừa xóa một khoản chi phí`;
+    case TRIP_EVENT_TYPES.SETTLEMENT_UPDATED:
+      return `${actorLabel} vừa cập nhật thanh toán công nợ nhóm`;
     case TRIP_EVENT_TYPES.CHECKLIST_ADDED:
       return `${actorLabel} vừa thêm vật dụng vào danh sách hành lý`;
     case TRIP_EVENT_TYPES.CHECKLIST_UPDATED:
@@ -124,6 +135,10 @@ function buildActivityMessage(
     case TRIP_EVENT_TYPES.POLL_VOTED:
     case TRIP_EVENT_TYPES.POLL_UNVOTED:
       return `${actorLabel} vừa cập nhật phiếu bình chọn`;
+    case TRIP_EVENT_TYPES.POLL_CLOSED:
+      return `${actorLabel} vừa đóng một cuộc bình chọn`;
+    case TRIP_EVENT_TYPES.POLL_DELETED:
+      return `${actorLabel} vừa xóa một cuộc bình chọn`;
     default:
       return null;
   }
@@ -151,7 +166,8 @@ function extractNumericId(payload: unknown, fieldName: string): number | null {
 async function applyTripEventToQueryCache(
   queryClient: QueryClient,
   tripId: number | string,
-  event: TripEventEnvelope
+  event: TripEventEnvelope,
+  currentUserId?: number | null
 ): Promise<void> {
   const key = String(tripId);
   const numericTripId = Number(tripId);
@@ -321,6 +337,9 @@ async function applyTripEventToQueryCache(
       void queryClient.invalidateQueries({
         queryKey: BUDGET_KEYS.summary(tripId),
       });
+      void queryClient.invalidateQueries({
+        queryKey: BUDGET_KEYS.balances(tripId),
+      });
       break;
     }
 
@@ -348,6 +367,9 @@ async function applyTripEventToQueryCache(
       void queryClient.invalidateQueries({
         queryKey: BUDGET_KEYS.summary(tripId),
       });
+      void queryClient.invalidateQueries({
+        queryKey: BUDGET_KEYS.balances(tripId),
+      });
       break;
     }
 
@@ -370,6 +392,29 @@ async function applyTripEventToQueryCache(
       }
       void queryClient.invalidateQueries({
         queryKey: BUDGET_KEYS.summary(tripId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: BUDGET_KEYS.balances(tripId),
+      });
+      break;
+    }
+
+    case TRIP_EVENT_TYPES.SETTLEMENT_UPDATED: {
+      if (rawPayload && typeof rawPayload === 'object') {
+        const balances = normalizeExpenseBalanceDto(
+          rawPayload as Record<string, unknown>
+        );
+        queryClient.setQueryData<ExpenseBalanceDto>(
+          BUDGET_KEYS.balances(tripId),
+          balances
+        );
+      } else {
+        void queryClient.invalidateQueries({
+          queryKey: BUDGET_KEYS.balances(tripId),
+        });
+      }
+      void queryClient.invalidateQueries({
+        queryKey: BUDGET_KEYS.settlements(tripId),
       });
       break;
     }
@@ -521,20 +566,72 @@ async function applyTripEventToQueryCache(
 
     // ===================== 5. NHÓM CHAT & POLL (PR #54) =====================
     case TRIP_EVENT_TYPES.CHAT_MESSAGE_SENT: {
-      void queryClient.invalidateQueries({
-        queryKey: CHAT_POLL_KEYS.messages(tripId),
-      });
+      if (rawPayload && typeof rawPayload === 'object') {
+        const incoming = normalizeChatMessageDto(
+          rawPayload as Record<string, unknown>,
+          numericTripId
+        );
+        queryClient.setQueryData<TripMessageDto[]>(
+          CHAT_POLL_KEYS.messages(tripId),
+          (prev) => sortAndDedupeChatMessages([...(prev ?? []), incoming])
+        );
+      } else {
+        void queryClient.invalidateQueries({
+          queryKey: CHAT_POLL_KEYS.messages(tripId),
+        });
+      }
       break;
     }
 
     case TRIP_EVENT_TYPES.POLL_CREATED:
     case TRIP_EVENT_TYPES.POLL_VOTED:
     case TRIP_EVENT_TYPES.POLL_UNVOTED:
-    case TRIP_EVENT_TYPES.POLL_CLOSED:
+    case TRIP_EVENT_TYPES.POLL_CLOSED: {
+      if (rawPayload && typeof rawPayload === 'object') {
+        const incomingPoll = normalizePollDto(
+          rawPayload as Record<string, unknown>,
+          currentUserId,
+          numericTripId
+        );
+        queryClient.setQueryData<TripPollDto[]>(
+          CHAT_POLL_KEYS.polls(tripId),
+          (prev) => {
+            if (!prev) return [incomingPoll];
+            const exists = prev.some(
+              (p) => Number(p.pollId) === Number(incomingPoll.pollId)
+            );
+            return exists
+              ? prev.map((p) =>
+                  Number(p.pollId) === Number(incomingPoll.pollId)
+                    ? incomingPoll
+                    : p
+                )
+              : [incomingPoll, ...prev];
+          }
+        );
+      } else {
+        void queryClient.invalidateQueries({
+          queryKey: CHAT_POLL_KEYS.polls(tripId),
+        });
+      }
+      break;
+    }
+
     case TRIP_EVENT_TYPES.POLL_DELETED: {
-      void queryClient.invalidateQueries({
-        queryKey: CHAT_POLL_KEYS.polls(tripId),
-      });
+      const deletedPollId = extractNumericId(rawPayload, 'pollId');
+      if (deletedPollId !== null) {
+        queryClient.setQueryData<TripPollDto[]>(
+          CHAT_POLL_KEYS.polls(tripId),
+          (prev) =>
+            prev
+              ? prev.filter((p) => Number(p.pollId) !== deletedPollId)
+              : prev
+        );
+      } else {
+        void queryClient.invalidateQueries({
+          queryKey: CHAT_POLL_KEYS.polls(tripId),
+        });
+      }
       break;
     }
 
@@ -635,21 +732,25 @@ export function useTripRealtime(
                   actorRaw === user.username?.trim().toLowerCase())
             );
 
+            const cachedCollabsForSelf = queryClient.getQueryData<CollaboratorDto[]>(
+              COLLAB_KEYS.list(tripId)
+            );
+            const matchedSelfCollab = cachedCollabsForSelf?.find(
+              (c) =>
+                user &&
+                (c.email === user.email || c.username === user.username)
+            );
+            const resolvedSelfUserId =
+              matchedSelfCollab?.userId ??
+              (user?.id !== undefined ? Number(user.id) : null);
+
             // Kiểm tra nếu chính người dùng hiện tại bị xóa khỏi chuyến đi trước khi cache bị xóa
             if (parsed.eventType === TRIP_EVENT_TYPES.MEMBER_LEFT) {
               const removedUserId = extractNumericId(parsed.payload, 'userId');
-              const cachedCollabs = queryClient.getQueryData<CollaboratorDto[]>(
-                COLLAB_KEYS.list(tripId)
-              );
-              const myCollab = cachedCollabs?.find(
-                (c) =>
-                  user &&
-                  (c.email === user.email || c.username === user.username)
-              );
               if (
                 removedUserId !== null &&
-                myCollab &&
-                Number(myCollab.userId) === removedUserId
+                matchedSelfCollab &&
+                Number(matchedSelfCollab.userId) === removedUserId
               ) {
                 optionsRef.current.onSelfRemoved?.(Number(tripId));
               }
@@ -660,7 +761,12 @@ export function useTripRealtime(
             }
 
             // Cập nhật tức thì React Query cache (< 1s)
-            void applyTripEventToQueryCache(queryClient, tripId, parsed);
+            void applyTripEventToQueryCache(
+              queryClient,
+              tripId,
+              parsed,
+              resolvedSelfUserId
+            );
 
             // Gọi callback mở rộng (phục vụ Chat / Poll ở Sprint 10)
             optionsRef.current.onEvent?.(parsed);

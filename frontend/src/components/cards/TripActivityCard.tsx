@@ -129,7 +129,15 @@ export const TripActivityCard: React.FC<TripActivityCardProps> = ({
               <img
                 src={imageUrl}
                 alt={title}
-                className="w-14 h-14 rounded-xl object-cover shrink-0 border border-slate-100"
+                draggable={false}
+                onError={(e) => {
+                  const fallback =
+                    'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=600&q=80';
+                  if (e.currentTarget.src !== fallback) {
+                    e.currentTarget.src = fallback;
+                  }
+                }}
+                className="w-14 h-14 rounded-xl object-cover shrink-0 border border-slate-100 select-none"
               />
             )}
           </div>

@@ -155,6 +155,8 @@ interface SortableItineraryCardProps {
   daysList: { dayNum: number; dateLabel: string; rawDate: string }[];
   isSelected: boolean;
   isSavingUpdate: boolean;
+  isPhotoFailed?: boolean;
+  onPhotoError?: (url?: string | null) => void;
   onSelectPlace: (placeId: string) => void;
   onHoverPlace: (placeId: string | null) => void;
   onDelete: (itemId: number, placeId: number) => void;
@@ -173,6 +175,8 @@ function SortableItineraryCard({
   daysList,
   isSelected,
   isSavingUpdate,
+  isPhotoFailed = false,
+  onPhotoError,
   onSelectPlace,
   onHoverPlace,
   onDelete,
@@ -181,6 +185,8 @@ function SortableItineraryCard({
 }: SortableItineraryCardProps) {
   const { place } = item;
   const fallbackImg = getPlaceFallbackImage(place.category, place.placeId);
+  const resolvedImgSrc =
+    !place.photoUrl || isPhotoFailed ? fallbackImg : place.photoUrl;
   const hasRating =
     place.rating !== null &&
     place.rating !== undefined &&
@@ -296,17 +302,19 @@ function SortableItineraryCard({
       </div>
 
       {/* Ảnh địa điểm */}
-      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-zinc-100">
+      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-zinc-100 select-none">
         <img
-          src={place.photoUrl || fallbackImg}
+          src={resolvedImgSrc}
           alt={place.name}
           loading="lazy"
+          draggable={false}
           onError={(e) => {
+            onPhotoError?.(place.photoUrl);
             if (e.currentTarget.src !== fallbackImg) {
               e.currentTarget.src = fallbackImg;
             }
           }}
-          className="h-full w-full object-cover"
+          className="h-full w-full object-cover select-none"
         />
       </div>
 
@@ -572,7 +580,14 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
   const [debouncedPoolSearch, setDebouncedPoolSearch] = useState('');
   const [poolCategory, setPoolCategory] = useState<string>('all');
   const [activeDragItemId, setActiveDragItemId] = useState<number | null>(null);
+  const [failedPhotoUrls, setFailedPhotoUrls] = useState<Record<string, boolean>>({});
   const [isFilteredByMap, setIsFilteredByMap] = useState<boolean>(true);
+
+  const handlePhotoError = (url?: string | null) => {
+    const trimmed = url?.trim();
+    if (!trimmed) return;
+    setFailedPhotoUrls((prev) => (prev[trimmed] ? prev : { ...prev, [trimmed]: true }));
+  };
   const [optimizeToast, setOptimizeToast] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -1051,6 +1066,10 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
                         daysList={daysList}
                         isSelected={isSelected}
                         isSavingUpdate={updateItemMutation.isPending}
+                        isPhotoFailed={Boolean(
+                          item.place.photoUrl && failedPhotoUrls[item.place.photoUrl.trim()]
+                        )}
+                        onPhotoError={handlePhotoError}
                         onSelectPlace={setSelectedPlaceId}
                         onHoverPlace={setHoveredPlaceId}
                         onDelete={handleDeleteItineraryItem}
@@ -1081,14 +1100,20 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
                         className="flex items-center gap-3 rounded-xl border border-amber-200/80 bg-amber-50/40 p-2.5"
                       >
                         <img
-                          src={place.photoUrl || fallbackImg}
+                          src={
+                            !place.photoUrl || failedPhotoUrls[place.photoUrl.trim()]
+                              ? fallbackImg
+                              : place.photoUrl
+                          }
                           alt={place.name}
+                          draggable={false}
                           onError={(e) => {
+                            handlePhotoError(place.photoUrl);
                             if (e.currentTarget.src !== fallbackImg) {
                               e.currentTarget.src = fallbackImg;
                             }
                           }}
-                          className="h-11 w-11 shrink-0 rounded-lg object-cover bg-zinc-100"
+                          className="h-11 w-11 shrink-0 rounded-lg object-cover bg-zinc-100 select-none"
                         />
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-bold text-zinc-900 truncate">
@@ -1206,15 +1231,21 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
                         className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white p-2.5 hover:border-teal-300 transition-all dark:border-zinc-800 dark:bg-zinc-800/60"
                       >
                         <img
-                          src={place.photoUrl || fallbackImg}
+                          src={
+                            !place.photoUrl || failedPhotoUrls[place.photoUrl.trim()]
+                              ? fallbackImg
+                              : place.photoUrl
+                          }
                           alt={place.name}
                           loading="lazy"
+                          draggable={false}
                           onError={(e) => {
+                            handlePhotoError(place.photoUrl);
                             if (e.currentTarget.src !== fallbackImg) {
                               e.currentTarget.src = fallbackImg;
                             }
                           }}
-                          className="h-12 w-12 shrink-0 rounded-lg object-cover bg-zinc-100"
+                          className="h-12 w-12 shrink-0 rounded-lg object-cover bg-zinc-100 select-none"
                         />
 
                         <div className="flex-1 min-w-0">
@@ -1266,39 +1297,54 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
         </div>
 
         <DragOverlay dropAnimation={{ duration: 180, easing: 'ease-out' }}>
-          {activeDragEntry ? (
-            <div className="flex items-start gap-2.5 rounded-2xl border border-teal-500 bg-white p-3.5 shadow-2xl ring-2 ring-teal-500/30 rotate-1 scale-[1.02] cursor-grabbing">
-              <div
-                style={{ backgroundColor: activeDayColor }}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white shadow-2xs mt-0.5 tabular-nums"
-              >
-                {activeDragEntry.idx + 1}
-              </div>
-              <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-zinc-100">
-                <img
-                  src={
-                    activeDragEntry.item.place.photoUrl ||
-                    getPlaceFallbackImage(
-                      activeDragEntry.item.place.category,
-                      activeDragEntry.item.place.placeId
-                    )
-                  }
-                  alt={activeDragEntry.item.place.name}
-                  className="h-full w-full object-cover"
-                />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-extrabold text-zinc-900 truncate">
-                  {activeDragEntry.item.place.name}
-                </p>
-                <span className="mt-1 inline-block rounded-md bg-teal-50 px-2 py-0.5 text-[11px] font-bold text-teal-700">
-                  {CATEGORY_LABEL_MAP[activeDragEntry.item.place.category] ||
-                    activeDragEntry.item.place.subcategory ||
-                    'Điểm tham quan'}
-                </span>
-              </div>
-            </div>
-          ) : null}
+          {activeDragEntry
+            ? (() => {
+                const dragPlace = activeDragEntry.item.place;
+                const dragFallbackImg = getPlaceFallbackImage(
+                  dragPlace.category,
+                  dragPlace.placeId
+                );
+                const dragImgSrc =
+                  !dragPlace.photoUrl || failedPhotoUrls[dragPlace.photoUrl.trim()]
+                    ? dragFallbackImg
+                    : dragPlace.photoUrl;
+
+                return (
+                  <div className="pointer-events-none select-none w-full flex items-start gap-2.5 rounded-2xl border border-teal-500 bg-white p-3.5 shadow-2xl ring-2 ring-teal-500/30 rotate-1 scale-[1.02] cursor-grabbing">
+                    <div
+                      style={{ backgroundColor: activeDayColor }}
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white shadow-2xs mt-0.5 tabular-nums"
+                    >
+                      {activeDragEntry.idx + 1}
+                    </div>
+                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-zinc-100">
+                      <img
+                        src={dragImgSrc}
+                        alt={dragPlace.name}
+                        draggable={false}
+                        onError={(e) => {
+                          handlePhotoError(dragPlace.photoUrl);
+                          if (e.currentTarget.src !== dragFallbackImg) {
+                            e.currentTarget.src = dragFallbackImg;
+                          }
+                        }}
+                        className="h-full w-full object-cover select-none"
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-extrabold text-zinc-900 truncate">
+                        {dragPlace.name}
+                      </p>
+                      <span className="mt-1 inline-block rounded-md bg-teal-50 px-2 py-0.5 text-[11px] font-bold text-teal-700">
+                        {CATEGORY_LABEL_MAP[dragPlace.category] ||
+                          dragPlace.subcategory ||
+                          'Điểm tham quan'}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()
+            : null}
         </DragOverlay>
       </DndContext>
 

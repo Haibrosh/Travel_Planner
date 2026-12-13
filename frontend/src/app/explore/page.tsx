@@ -194,7 +194,6 @@ function ExplorePageContent() {
             router.push('/my-trips');
           }
         }}
-        onNotificationClick={() => router.push('/my-trips')}
         onUserClick={() => router.push('/my-trips')}
         onLogoClick={() => router.push('/')}
       />

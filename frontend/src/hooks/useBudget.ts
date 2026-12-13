@@ -2,7 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   budgetService,
   type BudgetSummaryDto,
+  type CreateSettlementPayload,
+  type ExpenseBalanceDto,
   type ExpenseResponseDto,
+  type SettlementDto,
   type UpsertExpensePayload,
 } from '@/services/budget.service';
 import { TRIP_KEYS } from './useTrips';
@@ -10,8 +13,14 @@ import type { TripResponse } from '@/types/trip';
 
 export const BUDGET_KEYS = {
   all: ['budgets'] as const,
-  expenses: (tripId: number | string) => [...BUDGET_KEYS.all, 'list', String(tripId)] as const,
-  summary: (tripId: number | string) => [...BUDGET_KEYS.all, 'summary', String(tripId)] as const,
+  expenses: (tripId: number | string) =>
+    [...BUDGET_KEYS.all, 'list', String(tripId)] as const,
+  summary: (tripId: number | string) =>
+    [...BUDGET_KEYS.all, 'summary', String(tripId)] as const,
+  balances: (tripId: number | string) =>
+    [...BUDGET_KEYS.all, 'balances', String(tripId)] as const,
+  settlements: (tripId: number | string) =>
+    [...BUDGET_KEYS.all, 'settlements', String(tripId)] as const,
 };
 
 export function useExpensesQuery(tripId: number | string | null | undefined) {
@@ -29,6 +38,28 @@ export function useBudgetSummaryQuery(tripId: number | string | null | undefined
     queryFn: () => budgetService.getBudgetSummary(tripId as number | string),
     enabled: Boolean(tripId),
     staleTime: 30 * 1000,
+  });
+}
+
+export function useExpenseBalancesQuery(
+  tripId: number | string | null | undefined
+) {
+  return useQuery<ExpenseBalanceDto, Error>({
+    queryKey: BUDGET_KEYS.balances(tripId ?? ''),
+    queryFn: () => budgetService.getBalances(tripId as number | string),
+    enabled: Boolean(tripId),
+    staleTime: 20 * 1000,
+  });
+}
+
+export function useSettlementsQuery(
+  tripId: number | string | null | undefined
+) {
+  return useQuery<SettlementDto[], Error>({
+    queryKey: BUDGET_KEYS.settlements(tripId ?? ''),
+    queryFn: () => budgetService.getSettlements(tripId as number | string),
+    enabled: Boolean(tripId),
+    staleTime: 20 * 1000,
   });
 }
 
@@ -102,6 +133,7 @@ export function useCreateExpenseMutation(tripId: number | string) {
       );
       queryClient.invalidateQueries({ queryKey: BUDGET_KEYS.expenses(tripId) });
       queryClient.invalidateQueries({ queryKey: BUDGET_KEYS.summary(tripId) });
+      queryClient.invalidateQueries({ queryKey: BUDGET_KEYS.balances(tripId) });
     },
   });
 }
@@ -151,6 +183,7 @@ export function useUpdateExpenseMutation(tripId: number | string) {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: BUDGET_KEYS.expenses(tripId) });
       queryClient.invalidateQueries({ queryKey: BUDGET_KEYS.summary(tripId) });
+      queryClient.invalidateQueries({ queryKey: BUDGET_KEYS.balances(tripId) });
     },
   });
 }
@@ -188,6 +221,60 @@ export function useDeleteExpenseMutation(tripId: number | string) {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: BUDGET_KEYS.expenses(tripId) });
       queryClient.invalidateQueries({ queryKey: BUDGET_KEYS.summary(tripId) });
+      queryClient.invalidateQueries({ queryKey: BUDGET_KEYS.balances(tripId) });
+    },
+  });
+}
+
+export function useCreateSettlementMutation(tripId: number | string) {
+  const queryClient = useQueryClient();
+
+  return useMutation<SettlementDto, Error, CreateSettlementPayload>({
+    mutationFn: (payload) => budgetService.createSettlement(tripId, payload),
+    onSuccess: (created) => {
+      queryClient.setQueryData<SettlementDto[]>(
+        BUDGET_KEYS.settlements(tripId),
+        (prev) => (prev ? [created, ...prev] : [created])
+      );
+      queryClient.invalidateQueries({ queryKey: BUDGET_KEYS.settlements(tripId) });
+      queryClient.invalidateQueries({ queryKey: BUDGET_KEYS.balances(tripId) });
+    },
+  });
+}
+
+export function useDeleteSettlementMutation(tripId: number | string) {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    { message: string },
+    Error,
+    number | string,
+    { prevList?: SettlementDto[] }
+  >({
+    mutationFn: (settlementId) =>
+      budgetService.deleteSettlement(tripId, settlementId),
+    onMutate: async (settlementId) => {
+      const key = BUDGET_KEYS.settlements(tripId);
+      await queryClient.cancelQueries({ queryKey: key });
+      const prevList = queryClient.getQueryData<SettlementDto[]>(key);
+      if (prevList) {
+        queryClient.setQueryData<SettlementDto[]>(
+          key,
+          prevList.filter(
+            (s) => String(s.settlementId) !== String(settlementId)
+          )
+        );
+      }
+      return { prevList };
+    },
+    onError: (_err, _id, ctx) => {
+      if (ctx?.prevList) {
+        queryClient.setQueryData(BUDGET_KEYS.settlements(tripId), ctx.prevList);
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: BUDGET_KEYS.settlements(tripId) });
+      queryClient.invalidateQueries({ queryKey: BUDGET_KEYS.balances(tripId) });
     },
   });
 }
