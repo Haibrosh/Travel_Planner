@@ -28,7 +28,7 @@ import {
   type ChecklistItemDto,
 } from '@/services/checklist.service';
 import type { CollaboratorDto } from '@/services/collaborator.service';
-import type { TripResponse } from '@/types/trip';
+import type { OnlineMember, TripResponse } from '@/types/trip';
 import {
   TRIP_EVENT_TYPES,
   type RealtimeActivityNotice,
@@ -52,6 +52,7 @@ export interface UseTripRealtimeOptions {
 export interface UseTripRealtimeResult {
   status: TripRealtimeStatus;
   isConnected: boolean;
+  onlineMembers: OnlineMember[];
   lastActivity: RealtimeActivityNotice | null;
   dismissActivity: () => void;
 }
@@ -557,6 +558,7 @@ export function useTripRealtime(
   const currentUser = useAuthStore((s) => s.user);
 
   const [status, setStatus] = useState<TripRealtimeStatus>('idle');
+  const [presence, setPresence] = useState<{ tripId: string; members: OnlineMember[] } | null>(null);
   const [lastActivity, setLastActivity] =
     useState<RealtimeActivityNotice | null>(null);
 
@@ -592,8 +594,22 @@ export function useTripRealtime(
 
     let isDisposed = false;
     let subscription: StompSubscription | null = null;
+    let connectedOnce = false;
+    let cacheUpdates = Promise.resolve();
     const sockJsUrl = resolveSockJsUrl();
     const destination = `/topic/trips/${tripId}`;
+    const refreshItinerary = () => queryClient.invalidateQueries({
+      queryKey: ['itinerary', String(tripId)],
+    });
+
+    // Keep asynchronous place lookups and reconnect refreshes in STOMP order.
+    const enqueueCacheUpdate = (update: () => Promise<void>) => {
+      cacheUpdates = cacheUpdates.then(async () => {
+        if (!isDisposed) await update();
+      }).catch(() => {
+        if (!isDisposed) void refreshItinerary();
+      });
+    };
 
     const client = new Client({
       webSocketFactory: () => new SockJS(sockJsUrl),
@@ -617,6 +633,8 @@ export function useTripRealtime(
       onConnect: () => {
         if (isDisposed) return;
         setStatus('connected');
+        if (connectedOnce) enqueueCacheUpdate(refreshItinerary);
+        connectedOnce = true;
 
         subscription?.unsubscribe();
         subscription = client.subscribe(destination, (frame: IMessage) => {
@@ -624,7 +642,13 @@ export function useTripRealtime(
 
           try {
             const parsed = JSON.parse(frame.body) as TripEventEnvelope;
-            if (!parsed || !parsed.eventType) return;
+            if (!parsed || !parsed.eventType || String(parsed.tripId) !== String(tripId)) return;
+            if (parsed.eventType === TRIP_EVENT_TYPES.PRESENCE_UPDATED) {
+              if (Array.isArray(parsed.payload)) {
+                setPresence({ tripId: String(tripId), members: parsed.payload });
+              }
+              return;
+            }
 
             const user = currentUserRef.current;
             const actorRaw = (parsed.triggeredBy ?? '').trim().toLowerCase();
@@ -659,8 +683,7 @@ export function useTripRealtime(
               optionsRef.current.onTripDeleted?.(Number(tripId));
             }
 
-            // Cập nhật tức thì React Query cache (< 1s)
-            void applyTripEventToQueryCache(queryClient, tripId, parsed);
+            enqueueCacheUpdate(() => applyTripEventToQueryCache(queryClient, tripId, parsed));
 
             // Gọi callback mở rộng (phục vụ Chat / Poll ở Sprint 10)
             optionsRef.current.onEvent?.(parsed);
@@ -695,10 +718,13 @@ export function useTripRealtime(
       },
       onStompError: () => {
         if (isDisposed) return;
+        setPresence(null);
         setStatus('error');
       },
       onWebSocketClose: () => {
         if (isDisposed) return;
+        subscription = null;
+        setPresence(null);
         setStatus((prev) => (prev === 'error' ? 'error' : 'reconnecting'));
       },
     });
@@ -726,6 +752,9 @@ export function useTripRealtime(
   return {
     status: effectiveStatus,
     isConnected: effectiveStatus === 'connected',
+    onlineMembers: effectiveStatus === 'connected' && presence && presence.tripId === String(tripId)
+      ? presence.members
+      : [],
     lastActivity,
     dismissActivity,
   };

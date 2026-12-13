@@ -48,6 +48,8 @@ import {
   type ItineraryItemResponse,
 } from '@/services/itinerary.service';
 import TripMapLoader from '@/components/map/TripMapLoader';
+import type { MapRouteGroup } from '@/components/map/TripRoute';
+import { isRoutePoint } from '@/utils/osrmRoute';
 import { ItineraryDayHeader } from '@/components/trip-workspace/ItineraryDayHeader';
 import { useTripUiStore } from '@/store/useTripUiStore';
 import { useMapStore } from '@/store/useMapStore';
@@ -702,59 +704,49 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
     return counts;
   }, [itineraryItems]);
 
-  // Chuyển đổi danh sách địa điểm sang định dạng MapPlace cho TripMapLoader
-  // - Khi isFilteredByMap = true: chỉ hiển thị các địa điểm của ngày đang chọn
-  // - Khi isFilteredByMap = false: hiển thị toàn bộ địa điểm đã xếp ngày của chuyến đi (khử trùng lặp placeId)
-  const mapPlaces = useMemo<MapPlace[]>(() => {
+  const { mapPlaces, mapRoutes } = useMemo(() => {
     const sourceItems = isFilteredByMap
       ? dayItems
-      : sortItineraryItems(
-          itineraryItems.filter(
-            (item) => item.dayNumber !== null && item.dayNumber > 0
-          )
-        );
-
+      : sortItineraryItems(itineraryItems.filter((item) => (item.dayNumber ?? 0) > 0));
     const seenPlaceIds = new Set<string>();
-    const result: MapPlace[] = [];
+    const mapPlaces: MapPlace[] = [];
+    const routesByDay = new Map<number, MapRouteGroup>();
 
     for (const [index, item] of sourceItems.entries()) {
-      if (
-        item.place.latitude === null ||
-        item.place.latitude === undefined ||
-        item.place.longitude === null ||
-        item.place.longitude === undefined
-      ) {
-        continue;
-      }
-      const placeKey = String(item.place.placeId);
-      if (!isFilteredByMap && seenPlaceIds.has(placeKey)) continue;
-      seenPlaceIds.add(placeKey);
+      const { dayNumber, place } = item;
+      const coordinates = [place.latitude, place.longitude];
+      if (dayNumber === null || !isRoutePoint(coordinates)) continue;
 
-      result.push({
-        id: placeKey,
+      const stop: MapPlace = {
+        id: String(place.placeId),
         stopKey: String(item.itemId),
-        order: isFilteredByMap ? index + 1 : result.length + 1,
-        name: item.place.name,
-        lat: Number(item.place.latitude),
-        lng: Number(item.place.longitude),
-        category: item.place.category,
-      });
+        order: isFilteredByMap ? index + 1 : mapPlaces.length + 1,
+        name: place.name,
+        lat: coordinates[0],
+        lng: coordinates[1],
+        category: place.category,
+      };
+
+      let route = routesByDay.get(dayNumber);
+      if (!route) {
+        route = { id: String(dayNumber), color: getDayColor(dayNumber), places: [] };
+        routesByDay.set(dayNumber, route);
+      }
+      route.places.push(stop);
+
+      if (isFilteredByMap || !seenPlaceIds.has(stop.id)) {
+        mapPlaces.push(stop);
+        seenPlaceIds.add(stop.id);
+      }
     }
 
-    return result;
+    return { mapPlaces, mapRoutes: [...routesByDay.values()] };
   }, [dayItems, itineraryItems, isFilteredByMap]);
 
-  const tripCoordinates = useMemo<[number, number][]>(
-    () =>
-      itineraryItems.flatMap(({ dayNumber, place }) =>
-        dayNumber != null &&
-        typeof place.latitude === 'number' &&
-        typeof place.longitude === 'number'
-          ? [[place.latitude, place.longitude] as [number, number]]
-          : []
-      ),
-    [itineraryItems]
-  );
+  const tripCoordinates = useMemo(() => itineraryItems.flatMap(({ dayNumber, place }) => {
+    const coordinates = [place.latitude, place.longitude];
+    return (dayNumber ?? 0) > 0 && isRoutePoint(coordinates) ? [coordinates] : [];
+  }), [itineraryItems]);
 
   // Xử lý chuyển một địa điểm sang ngày khác (bằng kéo thả lên chip Ngày hoặc chọn từ dropdown)
   const handleMoveItemToDay = (movedItem: ItineraryItemResponse, targetDayNum: number) => {
@@ -1307,6 +1299,7 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
         <TripMapLoader
           places={mapPlaces}
           tripCoordinates={tripCoordinates}
+          routeGroups={mapRoutes}
           dayKey={String(trip.tripId) + (isFilteredByMap ? '-day-' + activeDayNum : '-all')}
           dayColor={activeDayColor}
           ready={!isItineraryLoading}
