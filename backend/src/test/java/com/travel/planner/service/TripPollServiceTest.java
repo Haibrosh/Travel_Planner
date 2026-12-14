@@ -53,6 +53,9 @@ class TripPollServiceTest {
         private TripEventPublisher tripEventPublisher;
 
         @Mock
+        private NotificationService notificationService;
+
+        @Mock
         private EntityManager entityManager;
 
         @InjectMocks
@@ -108,6 +111,11 @@ class TripPollServiceTest {
                                 eq(TripEvent.POLL_CREATED),
                                 any(TripPollResponse.class),
                                 eq("collab@travel.com"));
+                verify(notificationService).notifyTripMembers(
+                                eq(trip),
+                                eq(collaborator),
+                                eq(NotificationService.TYPE_POLL_CREATED),
+                                any(String.class));
         }
 
         @Test
@@ -264,10 +272,14 @@ class TripPollServiceTest {
                 TripPollResponse closed = tripPollService.closePoll(10L, 20L, owner);
                 assertThat(closed.getStatus()).isEqualTo("CLOSED");
                 verify(entityManager).refresh(poll);
+                verify(notificationService).notifyTripMembers(
+                                eq(trip), eq(owner), eq(NotificationService.TYPE_POLL_CLOSED), any(String.class));
 
                 tripPollService.deletePoll(10L, 20L, owner);
                 verify(tripPollRepository).delete(poll);
                 verify(tripEventPublisher).publish(10L, TripEvent.POLL_DELETED, 20L, "owner@travel.com");
+                verify(notificationService).notifyTripMembers(
+                                eq(trip), eq(owner), eq(NotificationService.TYPE_POLL_DELETED), any(String.class));
         }
 
         @Test

@@ -41,6 +41,9 @@ class NotificationServiceTest {
     @Mock
     private TripSecurityService tripSecurityService;
 
+    @Mock
+    private TripEventPublisher tripEventPublisher;
+
     @InjectMocks
     private NotificationService notificationService;
 
@@ -106,6 +109,12 @@ class NotificationServiceTest {
         assertThat(saved).extracting(n -> n.getRecipient().getUserId()).containsExactlyInAnyOrder(1L, 3L);
         assertThat(saved).allMatch(n -> Boolean.FALSE.equals(n.getIsRead()));
         assertThat(saved).allMatch(n -> NotificationService.TYPE_ITINERARY_ADDED.equals(n.getType()));
+
+        ArgumentCaptor<NotificationResponse> pushedCaptor = ArgumentCaptor.forClass(NotificationResponse.class);
+        verify(tripEventPublisher, times(1)).publishUserNotification(eq(1L), pushedCaptor.capture());
+        verify(tripEventPublisher, times(1)).publishUserNotification(eq(3L), pushedCaptor.capture());
+        verify(tripEventPublisher, never()).publishUserNotification(eq(2L), any());
+        assertThat(pushedCaptor.getAllValues()).allMatch(r -> r.getCreatedAt() != null);
     }
 
     @Test
@@ -120,6 +129,7 @@ class NotificationServiceTest {
         notificationService.notifyTripMembers(trip10, owner, NotificationService.TYPE_TRIP_UPDATED, " ");
 
         verify(tripNotificationRepository, never()).saveAll(any());
+        verifyNoInteractions(tripEventPublisher);
     }
 
     @Test
@@ -186,10 +196,12 @@ class NotificationServiceTest {
         NotificationResponse read = notificationService.markAsRead(55L, collaborator);
         assertThat(read.getIsRead()).isTrue();
         verify(tripNotificationRepository).save(notif);
+        verify(tripEventPublisher, times(1)).publishUserNotification(eq(2L), any(NotificationResponse.class));
 
-        // Idempotent khi gọi lại lần 2 đã đọc sẵn
+        // Idempotent khi gọi lại lần 2 đã đọc sẵn -> không phát lại
         notificationService.markAsRead(55L, collaborator);
         verify(tripNotificationRepository, times(1)).save(notif);
+        verify(tripEventPublisher, times(1)).publishUserNotification(eq(2L), any(NotificationResponse.class));
 
         // User khác (outsider) cố đánh dấu thông báo của collaborator -> 403
         assertThatThrownBy(() -> notificationService.markAsRead(55L, outsider))
@@ -210,6 +222,11 @@ class NotificationServiceTest {
 
         assertThat(notificationService.markAllAsReadForTrip(10L, collaborator)).isEqualTo(3);
         assertThat(notificationService.markAllAsRead(collaborator)).isEqualTo(5);
+        verify(tripEventPublisher, times(2)).publishUserNotification(eq(2L), any(Map.class));
+
+        when(tripNotificationRepository.markAllAsReadByRecipient(2L)).thenReturn(0);
+        assertThat(notificationService.markAllAsRead(collaborator)).isZero();
+        verify(tripEventPublisher, times(2)).publishUserNotification(eq(2L), any(Map.class));
 
         when(tripSecurityService.getTripIfMember(10L, outsider))
                 .thenThrow(new AccessDeniedException("Không có quyền"));
@@ -296,7 +313,8 @@ class NotificationServiceTest {
             return updated;
         });
 
-        NotificationService liveNotifService = new NotificationService(liveRepo, liveMemberRepo, liveSecurity);
+        NotificationService liveNotifService = new NotificationService(
+                liveRepo, liveMemberRepo, liveSecurity, eventPublisher);
 
         // Wire TripService, ItineraryService, ExpenseService, TripChatService với liveNotifService
         TripRepository tripRepo = mock(TripRepository.class);

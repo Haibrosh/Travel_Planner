@@ -18,6 +18,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,8 +45,12 @@ public class NotificationService {
     public static final String TYPE_EXPENSE_ADDED = "EXPENSE_ADDED";
     public static final String TYPE_EXPENSE_UPDATED = "EXPENSE_UPDATED";
     public static final String TYPE_EXPENSE_DELETED = "EXPENSE_DELETED";
+    public static final String TYPE_SETTLEMENT_UPDATED = "SETTLEMENT_UPDATED";
 
     public static final String TYPE_CHAT_MESSAGE = "CHAT_MESSAGE";
+    public static final String TYPE_POLL_CREATED = "POLL_CREATED";
+    public static final String TYPE_POLL_CLOSED = "POLL_CLOSED";
+    public static final String TYPE_POLL_DELETED = "POLL_DELETED";
 
     private static final int DEFAULT_LIMIT = 50;
     private static final int MAX_LIMIT = 200;
@@ -54,6 +59,7 @@ public class NotificationService {
     private final TripNotificationRepository tripNotificationRepository;
     private final TripMemberRepository tripMemberRepository;
     private final TripSecurityService tripSecurityService;
+    private final TripEventPublisher tripEventPublisher;
 
     /**
      * Tạo thông báo cho tất cả thành viên đang hoạt động (OWNER + COLLABORATOR ACTIVE) của chuyến đi,
@@ -103,7 +109,16 @@ public class NotificationService {
                     .isRead(false)
                     .build());
         }
-        tripNotificationRepository.saveAll(notifications);
+        List<TripNotification> saved = tripNotificationRepository.saveAll(notifications);
+        List<TripNotification> toPublish = (saved != null && !saved.isEmpty()) ? saved : notifications;
+        LocalDateTime fallbackCreatedAt = LocalDateTime.now();
+        for (TripNotification item : toPublish) {
+            NotificationResponse payload = NotificationResponse.fromEntity(item);
+            if (payload.getCreatedAt() == null) {
+                payload.setCreatedAt(fallbackCreatedAt);
+            }
+            tripEventPublisher.publishUserNotification(payload.getRecipientId(), payload);
+        }
     }
 
     /**
@@ -175,12 +190,17 @@ public class NotificationService {
             throw new AccessDeniedException("Bạn không có quyền thao tác trên thông báo của người dùng khác.");
         }
 
-        if (!Boolean.TRUE.equals(notification.getIsRead())) {
+        boolean changed = !Boolean.TRUE.equals(notification.getIsRead());
+        if (changed) {
             notification.setIsRead(true);
             tripNotificationRepository.save(notification);
         }
 
-        return NotificationResponse.fromEntity(notification);
+        NotificationResponse response = NotificationResponse.fromEntity(notification);
+        if (changed) {
+            tripEventPublisher.publishUserNotification(recipientId, response);
+        }
+        return response;
     }
 
     /**
@@ -189,7 +209,17 @@ public class NotificationService {
     @Transactional
     public int markAllAsReadForTrip(Long tripId, User currentUser) {
         tripSecurityService.getTripIfMember(tripId, currentUser);
-        return tripNotificationRepository.markAllAsReadByRecipientAndTrip(currentUser.getUserId(), tripId);
+        Long recipientId = currentUser.getUserId();
+        int updated = tripNotificationRepository.markAllAsReadByRecipientAndTrip(recipientId, tripId);
+        if (updated > 0) {
+            tripEventPublisher.publishUserNotification(recipientId, Map.of(
+                    "eventType", "NOTIFICATIONS_READ",
+                    "recipientId", recipientId,
+                    "tripId", tripId,
+                    "markedCount", updated
+            ));
+        }
+        return updated;
     }
 
     /**
@@ -198,7 +228,15 @@ public class NotificationService {
     @Transactional
     public int markAllAsRead(User currentUser) {
         Long recipientId = requireAuthenticatedUserId(currentUser);
-        return tripNotificationRepository.markAllAsReadByRecipient(recipientId);
+        int updated = tripNotificationRepository.markAllAsReadByRecipient(recipientId);
+        if (updated > 0) {
+            tripEventPublisher.publishUserNotification(recipientId, Map.of(
+                    "eventType", "NOTIFICATIONS_READ_ALL",
+                    "recipientId", recipientId,
+                    "markedCount", updated
+            ));
+        }
+        return updated;
     }
 
     public static String resolveActorName(User actor) {

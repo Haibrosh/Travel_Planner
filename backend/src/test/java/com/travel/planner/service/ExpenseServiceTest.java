@@ -675,6 +675,8 @@ class ExpenseServiceTest {
         assertThat(created.getAmount()).isEqualByComparingTo("100000");
         verify(entityManager).refresh(any(Settlement.class));
         verify(tripEventPublisher).publish(eq(10L), eq(TripEvent.SETTLEMENT_UPDATED), any(ExpenseBalanceResponse.class), eq("ban2@test.com"));
+        verify(notificationService).notifyTripMembers(
+                eq(trip), eq(user2), eq(NotificationService.TYPE_SETTLEMENT_UPDATED), any(String.class));
     }
 
     @Test
@@ -731,6 +733,8 @@ class ExpenseServiceTest {
         verify(settlementRepository).delete(existing);
         verify(settlementRepository).flush();
         verify(tripEventPublisher).publish(eq(10L), eq(TripEvent.SETTLEMENT_UPDATED), any(ExpenseBalanceResponse.class), eq("owner@test.com"));
+        verify(notificationService).notifyTripMembers(
+                eq(trip), eq(user1), eq(NotificationService.TYPE_SETTLEMENT_UPDATED), any(String.class));
 
         when(settlementRepository.findBySettlementIdAndTrip_TripId(999L, 10L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> expenseService.deleteSettlement(10L, 999L, user1))

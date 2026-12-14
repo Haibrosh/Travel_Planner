@@ -29,6 +29,7 @@ public class TripPollService {
     private final TripVoteRepository tripVoteRepository;
     private final TripSecurityService tripSecurityService;
     private final TripEventPublisher tripEventPublisher;
+    private final NotificationService notificationService;
     private final EntityManager entityManager;
 
     /**
@@ -119,6 +120,13 @@ public class TripPollService {
                 TripEvent.POLL_CREATED,
                 neutralPayload,
                 TripEventPublisher.resolveActor(currentUser));
+        notificationService.notifyTripMembers(
+                trip,
+                currentUser,
+                NotificationService.TYPE_POLL_CREATED,
+                NotificationService.resolveActorName(currentUser)
+                        + " đã tạo bình chọn \"" + savedPoll.getQuestion() + "\"."
+        );
 
         return buildPollResponse(savedPoll, savedOptions, List.of(), currentUser.getUserId());
     }
@@ -187,7 +195,15 @@ public class TripPollService {
         TripPoll saved = tripPollRepository.saveAndFlush(poll);
         entityManager.refresh(saved);
 
-        return publishAndBuildSinglePollResponse(tripId, saved, TripEvent.POLL_CLOSED, currentUser);
+        TripPollResponse response = publishAndBuildSinglePollResponse(tripId, saved, TripEvent.POLL_CLOSED, currentUser);
+        notificationService.notifyTripMembers(
+                trip,
+                currentUser,
+                NotificationService.TYPE_POLL_CLOSED,
+                NotificationService.resolveActorName(currentUser)
+                        + " đã đóng bình chọn \"" + saved.getQuestion() + "\"."
+        );
+        return response;
     }
 
     /**
@@ -200,6 +216,7 @@ public class TripPollService {
         TripPoll poll = findPollInTripForUpdate(pollId, tripId);
         ensureCanManagePoll(poll, trip, currentUser);
 
+        String question = poll.getQuestion() != null ? poll.getQuestion() : ("#" + pollId);
         tripPollRepository.delete(poll);
 
         tripEventPublisher.publish(
@@ -207,6 +224,13 @@ public class TripPollService {
                 TripEvent.POLL_DELETED,
                 pollId,
                 TripEventPublisher.resolveActor(currentUser));
+        notificationService.notifyTripMembers(
+                trip,
+                currentUser,
+                NotificationService.TYPE_POLL_DELETED,
+                NotificationService.resolveActorName(currentUser)
+                        + " đã xóa bình chọn \"" + question + "\"."
+        );
     }
 
     private TripPoll findPollInTripForUpdate(Long pollId, Long tripId) {

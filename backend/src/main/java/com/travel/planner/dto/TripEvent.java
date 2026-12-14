@@ -32,6 +32,13 @@ import java.time.Instant;
  *   <li>{@link #TRIP_DELETED} – chuyến đi bị xóa ({@code Long tripId})</li>
  *   <li>{@link #MEMBER_JOINED} – thành viên mới tham gia ({@code CollaboratorResponse})</li>
  *   <li>{@link #MEMBER_LEFT} – thành viên rời / bị xóa khỏi chuyến đi ({@code Long userId})</li>
+ *   <li>{@link #PRESENCE_UPDATED} – cập nhật danh sách thành viên đang online ({@code List<OnlineMember>})</li>
+ *   <li>{@link #CHAT_MESSAGE_SENT} – tin nhắn mới trong chat nhóm ({@code TripMessageResponse})</li>
+ *   <li>{@link #POLL_CREATED} – tạo mới cuộc bình chọn ({@code TripPollResponse})</li>
+ *   <li>{@link #POLL_VOTED} – bỏ phiếu / đổi lựa chọn bình chọn ({@code TripPollResponse})</li>
+ *   <li>{@link #POLL_UNVOTED} – hủy phiếu bình chọn ({@code TripPollResponse})</li>
+ *   <li>{@link #POLL_CLOSED} – đóng cuộc bình chọn ({@code TripPollResponse})</li>
+ *   <li>{@link #POLL_DELETED} – xóa cuộc bình chọn ({@code Long pollId})</li>
  * </ul>
  */
 @Data

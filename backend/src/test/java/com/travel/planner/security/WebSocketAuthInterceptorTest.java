@@ -154,6 +154,51 @@ class WebSocketAuthInterceptorTest {
 
         Message<byte[]> demoSend = buildFrame(StompCommand.SEND, "/app/chat.sendMessage", authPrincipal);
         assertThat(interceptor.preSend(demoSend, messageChannel)).isSameAs(demoSend);
+
+        Message<byte[]> clientToTripTopic = buildFrame(StompCommand.SEND, "/topic/trips/10", authPrincipal);
+        assertThatThrownBy(() -> interceptor.preSend(clientToTripTopic, messageChannel))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("máy chủ");
+
+        Message<byte[]> clientToUserTopic = buildFrame(StompCommand.SEND, "/topic/users/1/notifications", authPrincipal);
+        assertThatThrownBy(() -> interceptor.preSend(clientToUserTopic, messageChannel))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("máy chủ");
+    }
+
+    @Test
+    @DisplayName("SUBSCRIBE tới kênh cá nhân /topic/users/{userId}/notifications và /user/queue/notifications")
+    void subscribe_userNotificationChannelAuthorization() {
+        Message<byte[]> ownTopic = buildFrame(StompCommand.SUBSCRIBE, "/topic/users/1/notifications", authPrincipal);
+        assertThat(interceptor.preSend(ownTopic, messageChannel)).isSameAs(ownTopic);
+
+        Message<byte[]> userQueue = buildFrame(StompCommand.SUBSCRIBE, "/user/queue/notifications", authPrincipal);
+        assertThat(interceptor.preSend(userQueue, messageChannel)).isSameAs(userQueue);
+
+        Message<byte[]> otherUserTopic = buildFrame(StompCommand.SUBSCRIBE, "/topic/users/2/notifications", authPrincipal);
+        assertThatThrownBy(() -> interceptor.preSend(otherUserTopic, messageChannel))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("người dùng khác");
+
+        Message<byte[]> unauthUserTopic = buildFrame(StompCommand.SUBSCRIBE, "/topic/users/1/notifications", null);
+        assertThatThrownBy(() -> interceptor.preSend(unauthUserTopic, messageChannel))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("đăng nhập");
+
+        Message<byte[]> unauthUserQueue = buildFrame(StompCommand.SUBSCRIBE, "/user/queue/notifications", null);
+        assertThatThrownBy(() -> interceptor.preSend(unauthUserQueue, messageChannel))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("đăng nhập");
+
+        Message<byte[]> malformedTopic = buildFrame(StompCommand.SUBSCRIBE, "/topic/users/abc/notifications", authPrincipal);
+        assertThatThrownBy(() -> interceptor.preSend(malformedTopic, messageChannel))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("không hợp lệ");
+
+        Message<byte[]> wrongSuffix = buildFrame(StompCommand.SUBSCRIBE, "/topic/users/1/other", authPrincipal);
+        assertThatThrownBy(() -> interceptor.preSend(wrongSuffix, messageChannel))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("không hợp lệ");
     }
 
     private Message<byte[]> buildFrame(
