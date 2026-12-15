@@ -35,6 +35,7 @@ import {
   type SplitMode,
 } from '@/components/modals/AddExpenseModal';
 import type { ExpenseBalanceDto } from '@/services/budget.service';
+import DeleteConfirmModal from '@/components/modals/DeleteConfirmModal';
 
 export interface ExtendedExpenseItem extends ExpenseItem {
   splitMethod?: SplitMode;
@@ -247,6 +248,8 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] =
     useState<ExtendedExpenseItem | null>(null);
+  const [pendingDeleteExpense, setPendingDeleteExpense] =
+  useState<ExtendedExpenseItem | null>(null);
   const [collapsedDays, setCollapsedDays] = useState<Record<string, boolean>>(
     {}
   );
@@ -979,9 +982,7 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => {
-                                        void handleRemoveExpense(item.id);
-                                      }}
+                                      onClick={() => setPendingDeleteExpense(item)}
                                       title="Xóa khoản chi"
                                       className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
                                     >
@@ -1191,6 +1192,21 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
           </div>
         </div>
       </div>
+
+    <DeleteConfirmModal
+      isOpen={Boolean(pendingDeleteExpense)}
+      onClose={() => setPendingDeleteExpense(null)}
+      onConfirm={async () => {
+        if (!pendingDeleteExpense) return;
+        const targetId = pendingDeleteExpense.id;
+        setPendingDeleteExpense(null);
+        await handleRemoveExpense(targetId);
+      }}
+      title="XÁC NHẬN XÓA KHOẢN CHI"
+      description={`Bạn có chắc muốn xóa khoản chi "${pendingDeleteExpense?.title}"?`}
+      warningText="Số dư chi tiêu và bảng cân bằng công nợ của nhóm sẽ được cập nhật lại."
+      confirmLabel="Xóa khoản chi"
+    />
 
       {/* Modal thêm / chỉnh sửa khoản chi */}
       <AddExpenseModal

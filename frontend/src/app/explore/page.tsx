@@ -340,9 +340,29 @@ function ExplorePageContent() {
                 />
               ))
             ) : (
-              <div className="col-span-full text-center py-20 bg-white rounded-2xl border border-[#E2E8F0] text-slate-400 text-sm font-medium shadow-xs">
-                Không tìm thấy địa điểm phù hợp với từ khóa hoặc bộ lọc của bạn.
-              </div>
+            <div className="col-span-full text-center py-14 px-6 bg-white rounded-2xl border border-dashed border-slate-300 shadow-2xs space-y-2.5">
+              <p className="text-sm font-extrabold text-[#0F172A]">
+                Không tìm thấy địa điểm phù hợp
+              </p>
+              <p className="text-xs text-[#64748B]">
+                Thử thay đổi từ khóa, danh mục hoặc đặt lại bộ lọc tỉnh thành.
+              </p>
+              {(selectedProvince || rawSearchQuery || activeCategory !== 'all') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedProvince('');
+                    setRawSearchQuery('');
+                    setDebouncedSearchQuery('');
+                    setActiveCategory('all');
+                    setCurrentPage(1);
+                  }}
+                  className="mt-2 inline-flex items-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-[#0F766E] hover:bg-teal-50 transition-colors cursor-pointer"
+                >
+                  Đặt lại bộ lọc
+                </button>
+              )}
+            </div>
             )}
           </div>
         )}

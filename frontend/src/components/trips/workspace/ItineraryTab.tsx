@@ -53,6 +53,7 @@ import TripMapLoader from '@/components/map/TripMapLoader';
 import type { MapRouteGroup } from '@/components/map/TripRoute';
 import { isRoutePoint } from '@/utils/osrmRoute';
 import { ItineraryDayHeader } from '@/components/trip-workspace/ItineraryDayHeader';
+import DeleteConfirmModal from '@/components/modals/DeleteConfirmModal';
 import { useTripUiStore } from '@/store/useTripUiStore';
 import { useMapStore } from '@/store/useMapStore';
 import { useMapHoverStore } from '@/store/useMapHoverStore';
@@ -163,7 +164,7 @@ interface SortableItineraryCardProps {
   onPhotoError?: (url?: string | null) => void;
   onSelectPlace: (placeId: string) => void;
   onHoverPlace: (placeId: string | null) => void;
-  onDelete: (itemId: number, placeId: number) => void;
+  onDelete: (itemId: number, placeId: number, placeName?: string) => void;
   onSaveMeta: (
     itemId: number,
     payload: { startTime: string | null; endTime: string | null; note: string }
@@ -384,7 +385,7 @@ function SortableItineraryCard({
             <button
               type="button"
               title="Xóa địa điểm khỏi ngày này"
-              onClick={() => onDelete(item.itemId, place.placeId)}
+              onClick={() => onDelete(item.itemId, place.placeId, place.name)}
               className="rounded-lg p-1.5 text-zinc-400 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -589,6 +590,11 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
   const [activeDragItemId, setActiveDragItemId] = useState<number | null>(null);
   const [failedPhotoUrls, setFailedPhotoUrls] = useState<Record<string, boolean>>({});
   const [isFilteredByMap, setIsFilteredByMap] = useState<boolean>(true);
+  const [pendingDeletePlace, setPendingDeletePlace] = useState<{
+    itemId: number;
+    placeId: number;
+    placeName: string;
+  } | null>(null);
 
   const handlePhotoError = (url?: string | null) => {
     const trimmed = url?.trim();
@@ -922,8 +928,22 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
     });
   };
 
-  // Xử lý xóa địa điểm khỏi lịch trình
-  const handleDeleteItineraryItem = (itemId: number, placeId: number) => {
+  // Mở hộp thoại xác nhận trước khi xóa địa điểm khỏi lịch trình
+  const handleRequestDeletePlace = (
+    itemId: number,
+    placeId: number,
+    placeName?: string
+  ) => {
+    setPendingDeletePlace({
+      itemId,
+      placeId,
+      placeName: placeName || 'địa điểm này',
+    });
+  };
+
+  const handleConfirmDeletePlace = () => {
+    if (!pendingDeletePlace) return;
+    const { itemId, placeId } = pendingDeletePlace;
     if (String(selectedPlaceId) === String(placeId)) {
       setSelectedPlaceId(null);
     }
@@ -931,6 +951,7 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
       tripId: trip.tripId,
       itemId,
     });
+    setPendingDeletePlace(null);
   };
 
   // Xử lý tối ưu lộ trình di chuyển trong ngày & hiển thị Toast thông báo kết quả
@@ -1073,7 +1094,7 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
                         onPhotoError={handlePhotoError}
                         onSelectPlace={setSelectedPlaceId}
                         onHoverPlace={setHoveredPlaceId}
-                        onDelete={handleDeleteItineraryItem}
+                        onDelete={handleRequestDeletePlace}
                         onSaveMeta={handleSaveCardMeta}
                         onMoveToDay={handleMoveItemToDay}
                       />
@@ -1139,7 +1160,7 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
                         <button
                           type="button"
                           onClick={() =>
-                            handleDeleteItineraryItem(item.itemId, place.placeId)
+                            handleRequestDeletePlace(item.itemId, place.placeId, place.name)
                           }
                           title="Xóa khỏi Pool"
                           className="shrink-0 rounded-lg p-1.5 text-zinc-400 hover:text-rose-600 cursor-pointer"
@@ -1387,7 +1408,6 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
         )}
       </button>
 
-
       {/* Toast thông báo kết quả tối ưu lộ trình */}
       {optimizeToast && (
         <div
@@ -1424,6 +1444,18 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
           </button>
         </div>
       )}
+
+      {/* Hộp thoại xác nhận trước khi xóa địa điểm */}
+      <DeleteConfirmModal
+        isOpen={Boolean(pendingDeletePlace)}
+        onClose={() => setPendingDeletePlace(null)}
+        onConfirm={handleConfirmDeletePlace}
+        title="XÁC NHẬN XÓA ĐỊA ĐIỂM"
+        description={`Bạn có chắc muốn xóa "${pendingDeletePlace?.placeName}" khỏi lịch trình chuyến đi?`}
+        warningText="Địa điểm này sẽ được gỡ khỏi danh sách lịch trình hiện tại."
+        confirmLabel="Xóa địa điểm"
+        isLoading={deleteItemMutation.isPending}
+      />
     </div>
   );
 }

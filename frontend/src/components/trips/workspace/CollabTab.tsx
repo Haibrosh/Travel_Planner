@@ -56,6 +56,7 @@ import {
 } from '@/hooks/useCollab';
 import { validateChatImageFile } from '@/services/collab.service';
 import { useAuthStore } from '@/store/useAuthStore';
+import DeleteConfirmModal from '@/components/modals/DeleteConfirmModal';
 
 export interface MemberItem {
   id: string | number;
@@ -257,7 +258,8 @@ export const CollabTab: React.FC<CollabTabProps> = ({
   const [activeSection, setActiveSection] = useState<CollabSectionKey>('members');
   const [actionError, setActionError] = useState<string | null>(null);
   const [copiedInline, setCopiedInline] = useState<boolean>(false);
-
+  const [pendingDeleteMember, setPendingDeleteMember] =
+    useState<CollaboratorMember | null>(null);
   const realTripId = trip?.tripId;
   const collaboratorsQuery = useCollaboratorsQuery(realTripId);
   const createInviteLinkMutation = useCreateInviteLinkMutation(realTripId ?? 0);
@@ -1134,9 +1136,7 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                             {canRemove && (
                               <button
                                 type="button"
-                                onClick={() => {
-                                  void handleRemoveMember(member.id);
-                                }}
+                                onClick={() => setPendingDeleteMember(member)}
                                 title={
                                   isSelf && !isTripOwner
                                     ? 'Rời khỏi chuyến đi'
@@ -1743,6 +1743,40 @@ export const CollabTab: React.FC<CollabTabProps> = ({
             </div>
           </div>
         )}
+
+              <DeleteConfirmModal
+        isOpen={Boolean(pendingDeleteMember)}
+        onClose={() => setPendingDeleteMember(null)}
+        onConfirm={async () => {
+          if (!pendingDeleteMember) return;
+          const targetId = pendingDeleteMember.id;
+          setPendingDeleteMember(null);
+          await handleRemoveMember(targetId);
+        }}
+        title={
+          pendingDeleteMember &&
+          resolvedCurrentUserId !== null &&
+          String(pendingDeleteMember.id) === String(resolvedCurrentUserId) &&
+          !isTripOwner
+            ? 'RỜI KHỎI CHUYẾN ĐI'
+            : 'XÁC NHẬN XÓA THÀNH VIÊN'
+        }
+        description={
+          pendingDeleteMember
+            ? `Bạn có chắc muốn xóa @${pendingDeleteMember.name} (${pendingDeleteMember.email}) khỏi chuyến đi?`
+            : ''
+        }
+        warningText="Người này sẽ không còn quyền xem hoặc chỉnh sửa chuyến đi."
+        confirmLabel={
+          pendingDeleteMember &&
+          resolvedCurrentUserId !== null &&
+          String(pendingDeleteMember.id) === String(resolvedCurrentUserId) &&
+          !isTripOwner
+            ? 'Rời chuyến đi'
+            : 'Xóa thành viên'
+        }
+        isLoading={removeCollaboratorMutation.isPending}
+      />
 
         {/* Modal Chia sẻ chuyến đi */}
         <InviteCollaboratorModal
