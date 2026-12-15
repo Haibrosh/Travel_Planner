@@ -24,9 +24,11 @@ export const ExploreFilterBar: React.FC<ExploreFilterBarProps> = ({
   const [isProvinceOpen, setIsProvinceOpen] = useState<boolean>(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    setProvinceInput(selectedProvince === '' ? '' : selectedProvince);
-  }, [selectedProvince]);
+const [prevSelectedProvince, setPrevSelectedProvince] = useState(selectedProvince);
+if (selectedProvince !== prevSelectedProvince) {
+  setPrevSelectedProvince(selectedProvince);
+  setProvinceInput(selectedProvince === '' ? '' : selectedProvince);
+}
 
   const filteredProvinces = provincesList.filter((p: string) =>
     p.toLowerCase().includes(provinceInput.toLowerCase())

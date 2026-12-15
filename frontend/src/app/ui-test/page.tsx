@@ -9,7 +9,6 @@ import {
   Plus,
   RefreshCw,
   Star,
-  Trash2,
   X,
 } from 'lucide-react';
 
