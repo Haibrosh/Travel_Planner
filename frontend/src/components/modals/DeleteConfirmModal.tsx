@@ -20,7 +20,7 @@ export default function DeleteConfirmModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 animate-fadeIn">
       <div 
         style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-        className="bg-white w-full max-w-[500px] rounded-[20px] shadow-2xl overflow-hidden border border-slate-200/80 p-6 relative"
+        className="bg-white w-full max-w-[500px] rounded-[20px] shadow-2xl overflow-hidden border border-slate-200/80 p-4 sm:p-6 relative min-w-0"
       >
         
         {/* Header Modal */}

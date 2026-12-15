@@ -30,6 +30,8 @@ import {
   CheckCircle2,
   Clock,
   GripVertical,
+  ListChecks,
+  Map as MapIcon,
   MapPin,
   Pencil,
   Plus,
@@ -577,6 +579,9 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
   const setSelectedPlaceId = useMapStore((s) => s.setSelectedPlaceId);
   const setHoveredPlaceId = useMapHoverStore((s) => s.setHoveredPlaceId);
 
+  // State chuyển view Lịch trình <-> Bản đồ trên Mobile (< md)
+  const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
+
   // State bộ lọc cho Pool địa điểm trong Workspace, lọc bản đồ & Toast tối ưu lộ trình
   const [poolSearch, setPoolSearch] = useState('');
   const [debouncedPoolSearch, setDebouncedPoolSearch] = useState('');
@@ -963,7 +968,7 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
   };
 
   return (
-    <div className="flex h-[calc(100vh-125px)] w-full overflow-hidden">
+    <div className="relative flex h-[calc(100vh-125px)] w-full overflow-hidden">
       {/* Cột trái: Timeline lịch trình các ngày & Pool địa điểm */}
       <DndContext
         id="workspace-itinerary-dnd"
@@ -973,7 +978,11 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
         onDragEnd={handleDragEnd}
         onDragCancel={() => setActiveDragItemId(null)}
       >
-        <div className="w-full md:w-[480px] lg:w-[540px] shrink-0 border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 flex flex-col overflow-y-auto">
+        <div
+          className={`${
+            mobileView === 'map' ? 'hidden md:flex' : 'flex'
+          } w-full md:w-[480px] lg:w-[540px] shrink-0 border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 flex-col overflow-y-auto`}
+        >
           {/* Day Selector Chips (Lưu trạng thái vào useTripUiStore.selectedDayNumber + nhận kéo thả đổi ngày) */}
           <div className="sticky top-0 z-10 border-b border-zinc-200 bg-white/95 px-4 py-3 backdrop-blur-xs dark:border-zinc-800 dark:bg-zinc-900/95">
             <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -1341,7 +1350,11 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
       </DndContext>
 
       {/* Cột phải: Bản đồ tương tác (tự động vẽ marker & đường nối theo dayItems của ngày đang chọn) */}
-      <div className="hidden md:block flex-1 h-full relative bg-zinc-100 dark:bg-zinc-950">
+      <div
+        className={`${
+          mobileView === 'map' ? 'block' : 'hidden md:block'
+        } flex-1 h-full relative bg-zinc-100 dark:bg-zinc-950`}
+      >
         <TripMapLoader
           places={mapPlaces}
           tripCoordinates={tripCoordinates}
@@ -1352,6 +1365,28 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
           members={members}
         />
       </div>
+
+      {/* Nút chuyển nổi Xem Lịch trình ↔ Xem Bản đồ cố định góc phải trên Mobile (< md) */}
+      <button
+        type="button"
+        onClick={() =>
+          setMobileView((prev) => (prev === 'list' ? 'map' : 'list'))
+        }
+        className="md:hidden fixed bottom-16 right-3 z-[600] inline-flex items-center gap-2 rounded-full bg-[#0F766E] hover:bg-[#115E59] px-4 py-2.5 text-xs font-extrabold text-white shadow-lg ring-2 ring-white/90 transition-all active:scale-95 cursor-pointer"
+      >
+        {mobileView === 'list' ? (
+          <>
+            <MapIcon className="w-4 h-4" />
+            <span>Xem Bản đồ</span>
+          </>
+        ) : (
+          <>
+            <ListChecks className="w-4 h-4" />
+            <span>Xem Lịch trình</span>
+          </>
+        )}
+      </button>
+
 
       {/* Toast thông báo kết quả tối ưu lộ trình */}
       {optimizeToast && (
