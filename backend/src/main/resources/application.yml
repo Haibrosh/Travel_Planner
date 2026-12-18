@@ -41,11 +41,18 @@ spring:
 
 server:
   port: ${PORT:8080} # Render/Railway cấp cổng qua biến PORT; local mặc định 8080
+  error:
+    include-stacktrace: never
+    include-exception: false
+    include-message: never
+    include-binding-errors: never
+    whitelabel:
+      enabled: false
 
 # Cấu hình JWT từ nhánh feature/auth-login (Token có hiệu lực trong 7 ngày)
 jwt:
   secret: ${JWT_SECRET:84518923c5837651a51187493a3848b61c15f91752b5757b32d20b601f2f8118}
-  expiration: 604800000
+  expiration: ${JWT_EXPIRATION:604800000}
 
 # Cấu hình CORS & URL Frontend dùng để tạo link mời cộng tác
 app:

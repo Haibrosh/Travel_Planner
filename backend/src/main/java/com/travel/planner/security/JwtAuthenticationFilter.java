@@ -53,8 +53,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        // Nếu trích xuất được email và request này chưa được authenticate trong context hiện tại
-        if (userEmail != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+        // Nếu trích xuất được email hợp lệ (không phải invite token) và request chưa được authenticate
+        if (userEmail == null || userEmail.isBlank() || JwtService.INVITE_TOKEN_SUBJECT.equals(userEmail)) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        if (SecurityContextHolder.getContext().getAuthentication() == null) {
             UserDetails userDetails;
             try {
                 userDetails = this.userDetailsService.loadUserByUsername(userEmail);

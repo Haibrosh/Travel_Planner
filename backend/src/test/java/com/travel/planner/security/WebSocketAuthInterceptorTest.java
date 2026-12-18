@@ -1,6 +1,8 @@
 package com.travel.planner.security;
 
 import com.travel.planner.model.User;
+import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.security.SignatureException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -108,6 +110,34 @@ class WebSocketAuthInterceptorTest {
     }
 
     @Test
+    @DisplayName("CONNECT với JWT hết hạn / sai chữ ký bị từ chối và không lộ thông báo nội bộ")
+    void connect_expiredOrInvalidJwt_throwsSanitizedMessage() {
+        StompHeaderAccessor expiredAccessor = StompHeaderAccessor.create(StompCommand.CONNECT);
+        expiredAccessor.addNativeHeader("Authorization", "Bearer expired-token");
+        Message<byte[]> expiredMsg = MessageBuilder.createMessage(new byte[0], expiredAccessor.getMessageHeaders());
+
+        when(jwtService.extractUsername("expired-token"))
+                .thenThrow(new ExpiredJwtException(null, null, "sensitive internal key info"));
+
+        assertThatThrownBy(() -> interceptor.preSend(expiredMsg, messageChannel))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("JWT token không hợp lệ hoặc đã hết hạn.")
+                .satisfies(ex -> assertThat(ex.getMessage()).doesNotContain("sensitive internal key info"));
+
+        StompHeaderAccessor badSigAccessor = StompHeaderAccessor.create(StompCommand.CONNECT);
+        badSigAccessor.addNativeHeader("Authorization", "Bearer bad-sig-token");
+        Message<byte[]> badSigMsg = MessageBuilder.createMessage(new byte[0], badSigAccessor.getMessageHeaders());
+
+        when(jwtService.extractUsername("bad-sig-token"))
+                .thenThrow(new SignatureException("JWT signature does not match locally computed signature"));
+
+        assertThatThrownBy(() -> interceptor.preSend(badSigMsg, messageChannel))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("JWT token không hợp lệ hoặc đã hết hạn.")
+                .satisfies(ex -> assertThat(ex.getMessage()).doesNotContain("signature does not match"));
+    }
+
+    @Test
     @DisplayName("SUBSCRIBE tới /topic/trips/{tripId}: thành viên hợp lệ thành công, ngoài nhóm/chưa login bị từ chối")
     void subscribe_tripChannelAuthorization() {
         when(tripSecurityService.isMember(10L, 1L)).thenReturn(true);
@@ -162,6 +192,16 @@ class WebSocketAuthInterceptorTest {
 
         Message<byte[]> clientToUserTopic = buildFrame(StompCommand.SEND, "/topic/users/1/notifications", authPrincipal);
         assertThatThrownBy(() -> interceptor.preSend(clientToUserTopic, messageChannel))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("máy chủ");
+
+        Message<byte[]> clientToUserDestination = buildFrame(StompCommand.SEND, "/user/1/queue/notifications", authPrincipal);
+        assertThatThrownBy(() -> interceptor.preSend(clientToUserDestination, messageChannel))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("máy chủ");
+
+        Message<byte[]> clientToQueueDestination = buildFrame(StompCommand.SEND, "/queue/notifications", authPrincipal);
+        assertThatThrownBy(() -> interceptor.preSend(clientToQueueDestination, messageChannel))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("máy chủ");
     }
