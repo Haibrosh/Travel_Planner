@@ -8,7 +8,8 @@ import {
   type DragEndEvent,
   type DragStartEvent,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCenter,
   pointerWithin,
   useDroppable,
@@ -307,7 +308,7 @@ function SortableItineraryCard({
       </div>
 
       {/* Ảnh địa điểm */}
-      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-zinc-100 select-none">
+      <div className="h-12 w-12 sm:h-16 sm:w-16 shrink-0 overflow-hidden rounded-xl bg-zinc-100 select-none">
         <img
           src={resolvedImgSrc}
           alt={place.name}
@@ -326,9 +327,9 @@ function SortableItineraryCard({
 
       {/* Thông tin địa điểm + Giờ tham quan + Ghi chú */}
       <div className="flex-1 min-w-0">
-        <div className="flex items-start justify-between gap-1.5">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <h4 className="text-xs font-extrabold text-zinc-900 dark:text-zinc-100 truncate">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1.5">
+          <div className="flex items-start sm:items-center gap-1.5 min-w-0">
+            <h4 className="text-xs font-extrabold text-zinc-900 dark:text-zinc-100 line-clamp-2 sm:line-clamp-none sm:truncate leading-snug">
               {place.name}
             </h4>
             {justSaved && (
@@ -340,7 +341,7 @@ function SortableItineraryCard({
           </div>
 
           <div
-            className="flex items-center gap-1 shrink-0"
+            className="flex items-center justify-end sm:justify-start gap-1 shrink-0"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Đổi ngày nhanh */}
@@ -621,9 +622,10 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
     return () => clearTimeout(timer);
   }, [poolSearch]);
 
-  // Cảm biến kéo thả dnd-kit (yêu cầu dịch chuyển 5px mới kích hoạt để không cản click)
+  // Cảm biến kéo thả dnd-kit: MouseSensor cho Desktop + TouchSensor (nhấn giữ 180ms) cho Mobile không cản cuộn trang
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
@@ -1387,6 +1389,7 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
           dayKey={String(trip.tripId) + (isFilteredByMap ? '-day-' + activeDayNum : '-all')}
           dayColor={activeDayColor}
           ready={!isItineraryLoading}
+          visible={mobileView === 'map'}
           members={members}
         />
       </div>
@@ -1397,7 +1400,9 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
         onClick={() =>
           setMobileView((prev) => (prev === 'list' ? 'map' : 'list'))
         }
-        className="md:hidden fixed bottom-16 right-3 z-[600] inline-flex items-center gap-2 rounded-full bg-[#0F766E] hover:bg-[#115E59] px-4 py-2.5 text-xs font-extrabold text-white shadow-lg ring-2 ring-white/90 transition-all active:scale-95 cursor-pointer"
+        className={`md:hidden fixed right-3 z-[600] inline-flex items-center gap-2 rounded-full bg-[#0F766E] hover:bg-[#115E59] px-4 py-2.5 text-xs font-extrabold text-white shadow-lg ring-2 ring-white/90 transition-all active:scale-95 cursor-pointer ${
+          mobileView === 'map' ? 'bottom-24' : 'bottom-5'
+        }`}
       >
         {mobileView === 'list' ? (
           <>
@@ -1412,12 +1417,12 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
         )}
       </button>
 
-      {/* Toast thông báo kết quả tối ưu lộ trình */}
+      {/* Toast thông báo kết quả tối ưu lộ trình (đặt phía trên góc phải để không đè thanh bản quyền Leaflet) */}
       {optimizeToast && (
         <div
           role="status"
           aria-live="polite"
-          className={`fixed bottom-5 right-5 z-50 max-w-md rounded-2xl border bg-white p-4 shadow-xl flex items-start gap-3 animate-in slide-in-from-bottom-3 duration-200 dark:bg-zinc-900 ${
+          className={`fixed top-20 left-3 right-3 sm:left-auto sm:right-5 z-[650] sm:max-w-md rounded-2xl border bg-white p-4 shadow-xl flex items-start gap-3 animate-in slide-in-from-top-3 duration-200 dark:bg-zinc-900 ${
             optimizeToast.type === 'success'
               ? 'border-teal-200 dark:border-teal-800'
               : 'border-rose-200 dark:border-rose-800'

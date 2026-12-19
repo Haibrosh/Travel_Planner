@@ -107,25 +107,35 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
       ? `${lat},${lng}`
       : `${displayTitle} ${displayAddress}`;
 
+  const resolvedImage =
+    !displayImage || imgFailed ? fallbackImage : displayImage;
+
   return (
     <div
-      style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-      className="fixed bottom-3 left-3 right-3 sm:left-auto sm:bottom-6 sm:right-6 z-40 w-auto sm:w-full max-w-[420px] bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in slide-in-from-bottom-4 duration-200"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-3 sm:p-4 animate-in fade-in duration-150"
     >
-      {/* 1. Header ảnh & Nút đóng */}
-      <div className="relative w-full h-[180px] bg-slate-100">
-        <img
-          src={displayImage}
-          alt={displayTitle}
-          referrerPolicy="no-referrer"
-          onError={(e) => {
-            setFailedImageSrc(displayImage);
-            if (e.currentTarget.src !== fallbackImage) {
-              e.currentTarget.src = fallbackImage;
-            }
-          }}
-          className="w-full h-full object-cover"
-        />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={displayTitle}
+        onClick={(e) => e.stopPropagation()}
+        style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
+        className="w-full max-w-[440px] max-h-[90dvh] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-slate-200 animate-in slide-in-from-bottom-4 duration-200"
+      >
+        {/* 1. Header ảnh & Nút đóng */}
+        <div className="relative w-full h-[180px] bg-slate-100">
+          <img
+            src={resolvedImage}
+            alt={displayTitle}
+            referrerPolicy="no-referrer"
+            onError={() => {
+              if (displayImage && failedImageSrc !== displayImage) {
+                setFailedImageSrc(displayImage);
+              }
+            }}
+            className="w-full h-full object-cover"
+          />
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
 
         <button
@@ -316,6 +326,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
             </a>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

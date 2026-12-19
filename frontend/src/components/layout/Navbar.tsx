@@ -308,10 +308,10 @@ export const Navbar: React.FC<NavbarProps> = ({
           </span>
         </button>
 
-        {/* Cụm 2: Navigation Switcher (Desktop) */}
+        {/* Cụm 2: Navigation Switcher (Desktop - dùng flex thay cho absolute để không bao giờ bị nút Tạo chuyến đi che khuất) */}
         <nav
           aria-label="Điều hướng chính"
-          className="hidden md:flex absolute left-1/2 -translate-x-1/2 items-center w-[310px] lg:w-[330px] h-[48px] p-1.5 bg-[#64748B]/[0.06] border border-slate-200 rounded-[14px]"
+          className="hidden md:flex shrink-0 items-center w-[250px] lg:w-[300px] h-[46px] p-1.5 bg-[#64748B]/[0.06] border border-slate-200 rounded-[14px]"
         >
           <button
             type="button"

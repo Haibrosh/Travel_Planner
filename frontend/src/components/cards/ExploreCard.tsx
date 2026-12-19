@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { MapPin, Plus, Star, BookOpen } from 'lucide-react';
 import { getPlaceFallbackImage } from '@/services/explore.service';
 
@@ -32,6 +32,9 @@ export const ExploreCard: React.FC<ExploreCardProps> = ({
   onClick,
 }) => {
   const fallbackImg = getPlaceFallbackImage(category, id);
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+  const resolvedSrc =
+    !imageUrl || failedImageUrl === imageUrl ? fallbackImg : imageUrl;
   const hasValidRating =
     rating !== null && rating !== undefined && !Number.isNaN(Number(rating));
 
@@ -47,13 +50,13 @@ export const ExploreCard: React.FC<ExploreCardProps> = ({
       {/* 1. Phần ảnh bìa phía trên */}
       <div className="relative w-full h-[180px] overflow-hidden flex-shrink-0 bg-slate-100">
         <img
-          src={imageUrl || fallbackImg}
+          src={resolvedSrc}
           alt={title}
           loading="lazy"
           referrerPolicy="no-referrer"
-          onError={(e) => {
-            if (e.currentTarget.src !== fallbackImg) {
-              e.currentTarget.src = fallbackImg;
+          onError={() => {
+            if (imageUrl && failedImageUrl !== imageUrl) {
+              setFailedImageUrl(imageUrl);
             }
           }}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
