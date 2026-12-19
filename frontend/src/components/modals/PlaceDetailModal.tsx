@@ -110,7 +110,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
   return (
     <div
       style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-      className="fixed bottom-6 right-6 z-40 w-[calc(100vw-3rem)] max-w-[420px] bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in slide-in-from-bottom-4 duration-200"
+      className="fixed bottom-3 left-3 right-3 sm:left-auto sm:bottom-6 sm:right-6 z-40 w-auto sm:w-full max-w-[420px] bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in slide-in-from-bottom-4 duration-200"
     >
       {/* 1. Header ảnh & Nút đóng */}
       <div className="relative w-full h-[180px] bg-slate-100">

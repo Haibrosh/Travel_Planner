@@ -645,7 +645,7 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
                         [m.username]: e.target.value,
                       }))
                     }
-                    className="w-32 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-right text-xs font-bold text-slate-900 tabular-nums focus:border-[#14B8A6] focus:bg-white focus:outline-none"
+                    className="w-24 sm:w-32 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-right text-xs font-bold text-slate-900 tabular-nums focus:border-[#14B8A6] focus:bg-white focus:outline-none"
                   />
                 </div>
               ))}

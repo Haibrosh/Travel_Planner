@@ -29,15 +29,12 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import type { TripResponse } from '@/types/trip';
-import {
-  MOCK_CHAT_MESSAGES,
-  MOCK_COLLABORATORS,
-  MOCK_POLLS,
-  type ChatMessageItem,
-  type CollaboratorMember,
-  type CollaboratorRole,
-  type PollItem,
-  type PollOptionItem,
+import type {
+  ChatMessageItem,
+  CollaboratorMember,
+  CollaboratorRole,
+  PollItem,
+  PollOptionItem,
 } from '@/mocks/collabData';
 import { useCollabUiStore } from '@/store/useCollabUiStore';
 import { InviteCollaboratorModal } from '@/components/modals/InviteCollaboratorModal';
@@ -59,6 +56,7 @@ import {
 } from '@/hooks/useCollab';
 import { validateChatImageFile } from '@/services/collab.service';
 import { useAuthStore } from '@/store/useAuthStore';
+import DeleteConfirmModal from '@/components/modals/DeleteConfirmModal';
 
 export interface MemberItem {
   id: string | number;
@@ -129,7 +127,7 @@ function normalizeCollaborators(
   rawMembers?: ReadonlyArray<CollaboratorMember | MemberItem>
 ): CollaboratorMember[] {
   if (!rawMembers || rawMembers.length === 0) {
-    return MOCK_COLLABORATORS;
+    return [];
   }
 
   return rawMembers.map((m): CollaboratorMember => {
@@ -257,13 +255,11 @@ export const CollabTab: React.FC<CollabTabProps> = ({
     setIsCreatingPoll,
   } = useCollabUiStore();
 
-  const [activeSection, setActiveSection] = useState<CollabSectionKey>(
-    trip ? 'members' : 'chat'
-  );
+  const [activeSection, setActiveSection] = useState<CollabSectionKey>('members');
   const [actionError, setActionError] = useState<string | null>(null);
   const [copiedInline, setCopiedInline] = useState<boolean>(false);
-
-  // Real API hooks when `trip` is provided
+  const [pendingDeleteMember, setPendingDeleteMember] =
+    useState<CollaboratorMember | null>(null);
   const realTripId = trip?.tripId;
   const collaboratorsQuery = useCollaboratorsQuery(realTripId);
   const createInviteLinkMutation = useCreateInviteLinkMutation(realTripId ?? 0);
@@ -285,7 +281,6 @@ export const CollabTab: React.FC<CollabTabProps> = ({
   const numericCurrentUserId =
     resolvedCurrentUserId !== null ? Number(resolvedCurrentUserId) : null;
 
-  // Real API hooks cho Chat kèm ảnh & Bình chọn nhóm khi có `trip`
   const chatMessagesQuery = useChatMessagesQuery(realTripId);
   const sendChatMessageMutation = useSendChatMessageMutation(realTripId ?? 0);
   const sendChatImageMutation = useSendChatImageMutation(realTripId ?? 0);
@@ -341,7 +336,7 @@ export const CollabTab: React.FC<CollabTabProps> = ({
   );
 
   const [localMessages, setLocalMessages] =
-    useState<ChatMessageWithImage[]>(MOCK_CHAT_MESSAGES);
+    useState<ChatMessageWithImage[]>(() => messages ?? []);
   const [chatInput, setChatInput] = useState<string>('');
   const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
   const [pendingImagePreview, setPendingImagePreview] = useState<string | null>(
@@ -353,7 +348,9 @@ export const CollabTab: React.FC<CollabTabProps> = ({
   const [lastReadChatMs, setLastReadChatMs] = useState<number>(() => Date.now());
   const [localMuted, setLocalMuted] = useState<boolean>(Boolean(isChatMuted));
 
-  const [localPolls, setLocalPolls] = useState<EnrichedPollItem[]>(MOCK_POLLS);
+  const [localPolls, setLocalPolls] = useState<EnrichedPollItem[]>(
+    () => (polls as EnrichedPollItem[]) ?? []
+  );
   const [expandedPollIds, setExpandedPollIds] = useState<
     Record<string, boolean>
   >({});
@@ -477,7 +474,7 @@ export const CollabTab: React.FC<CollabTabProps> = ({
     unreadCount ?? (trip ? computedRealtimeUnread : localUnreadCount);
   const displayPolls: EnrichedPollItem[] = trip
     ? apiMappedPolls
-    : (polls ?? localPolls);
+    : ((polls as EnrichedPollItem[]) ?? localPolls);
   const isSendingChat =
     sendChatMessageMutation.isPending || sendChatImageMutation.isPending;
 
@@ -487,7 +484,6 @@ export const CollabTab: React.FC<CollabTabProps> = ({
     }
   }, [activeSection, displayMessages.length]);
 
-  // Đóng Lightbox khi bấm phím Escape
   useEffect(() => {
     if (!lightboxImage) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -848,19 +844,19 @@ export const CollabTab: React.FC<CollabTabProps> = ({
       key: 'members',
       label: 'Thành viên',
       badge: displayMembers.length,
-      icon: <Users className="h-4 w-4 shrink-0" />,
+      icon: <Users className="h-3.5 w-3.5 md:h-4 md:w-4 shrink-0" />,
     },
     {
       key: 'chat',
       label: 'Chat nhóm',
       badge: displayUnreadCount > 0 ? displayUnreadCount : undefined,
-      icon: <MessageSquare className="h-4 w-4 shrink-0" />,
+      icon: <MessageSquare className="h-3.5 w-3.5 md:h-4 md:w-4 shrink-0" />,
     },
     {
       key: 'polls',
       label: 'Bình chọn',
       badge: displayPolls.length,
-      icon: <Vote className="h-4 w-4 shrink-0" />,
+      icon: <Vote className="h-3.5 w-3.5 md:h-4 md:w-4 shrink-0" />,
     },
   ];
 
@@ -884,11 +880,11 @@ export const CollabTab: React.FC<CollabTabProps> = ({
   return (
     <div
       style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-      className="mx-auto flex h-[calc(100vh-4rem)] max-w-6xl flex-col p-4 sm:p-6"
+      className="mx-auto flex flex-1 min-h-0 w-full max-w-6xl flex-col p-2.5 sm:p-6 min-w-0"
     >
       {(actionError || collabQueryError) && (
-        <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700">
-          <div className="flex items-center gap-2">
+        <div className="mb-3 flex shrink-0 items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
+          <div className="flex items-center gap-2 min-w-0">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{actionError ?? collabQueryError}</span>
           </div>
@@ -896,7 +892,7 @@ export const CollabTab: React.FC<CollabTabProps> = ({
             <button
               type="button"
               onClick={() => setActionError(null)}
-              className="rounded-lg p-1 text-rose-500 hover:bg-rose-100 cursor-pointer"
+              className="rounded-lg p-1 text-rose-500 hover:bg-rose-100 cursor-pointer shrink-0"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -904,10 +900,10 @@ export const CollabTab: React.FC<CollabTabProps> = ({
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs animate-in fade-in duration-200">
-        {/* SIDEBAR TRÁI (3 MỤC CHÍNH + CHIA SẺ & MỜI) */}
-        <aside className="flex w-44 shrink-0 flex-col justify-between border-r border-slate-100 bg-slate-50/70 p-2.5 sm:w-52">
-          <div className="space-y-1">
+      <div className="flex min-h-0 flex-1 w-full flex-col md:flex-row overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs animate-in fade-in duration-200 min-w-0">
+        {/* THANH ĐIỀU HƯỚNG: 3 tab chính trên Mobile, Sidebar dọc bên trái trên Desktop */}
+        <aside className="flex w-full md:w-44 lg:w-52 shrink-0 flex-col justify-between border-b md:border-b-0 md:border-r border-slate-100 bg-slate-50/70 p-2 sm:p-2.5 gap-1.5 md:gap-1">
+          <div className="grid grid-cols-3 md:flex md:flex-col gap-1 md:space-y-1">
             {navItems.map((item) => {
               const isActive = activeSection === item.key;
               const isUnreadChatBadge =
@@ -917,13 +913,13 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                   key={item.key}
                   type="button"
                   onClick={() => handleSelectSection(item.key)}
-                  className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-bold transition-all ${
+                  className={`flex w-full cursor-pointer items-center justify-center md:justify-between gap-1 md:gap-2 rounded-xl px-2 md:px-3 py-2 md:py-2.5 text-left text-[11px] md:text-xs font-bold transition-all min-w-0 ${
                     isActive
                       ? 'bg-[#14B8A6] text-white shadow-2xs'
                       : 'text-slate-600 hover:bg-white hover:text-slate-900'
                   }`}
                 >
-                  <span className="flex min-w-0 items-center gap-2">
+                  <span className="flex min-w-0 items-center gap-1 md:gap-2">
                     {item.icon}
                     <span className="truncate">{item.label}</span>
                   </span>
@@ -947,14 +943,14 @@ export const CollabTab: React.FC<CollabTabProps> = ({
             <button
               type="button"
               onClick={openInviteModal}
-              className="mt-2 flex w-full cursor-pointer items-center gap-2 rounded-xl border border-teal-200 bg-teal-50/80 px-3 py-2.5 text-left text-xs font-bold text-[#0F766E] transition-colors hover:bg-teal-100/80"
+              className="hidden md:flex md:mt-2 w-full cursor-pointer items-center gap-2 rounded-xl border border-teal-200 bg-teal-50/80 px-3 py-2.5 text-left text-xs font-bold text-[#0F766E] transition-colors hover:bg-teal-100/80"
             >
               <Share2 className="h-4 w-4 shrink-0" />
               <span className="truncate">Chia sẻ & Mời</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 rounded-xl border border-slate-200/70 bg-white/80 px-2.5 py-2 text-[11px] font-semibold text-slate-500">
+          <div className="hidden md:flex items-center gap-1.5 rounded-xl border border-slate-200/70 bg-white/80 px-2.5 py-2 text-[11px] font-semibold text-slate-500">
             <Users className="h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
             <span className="truncate tabular-nums">
               {displayMembers.length} thành viên
@@ -962,22 +958,21 @@ export const CollabTab: React.FC<CollabTabProps> = ({
           </div>
         </aside>
 
-        {/* NỘI DUNG CHÍNH FULL CHIỀU CAO */}
+        {/* NỘI DUNG CHÍNH */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-white">
           {activeSection === 'members' && (
-            <div className="custom-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto bg-slate-50/40 p-5 sm:p-6">
-              {/* Thẻ tạo và sao chép đường dẫn mời */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-[#0F766E]">
-                      <Link2 className="h-5 w-5" />
+            <div className="custom-scrollbar min-h-0 flex-1 space-y-4 sm:space-y-5 overflow-y-auto bg-slate-50/40 p-3.5 sm:p-6 min-w-0">
+              <div className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-5 shadow-2xs space-y-3.5 sm:space-y-4 min-w-0">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 sm:gap-3">
+                  <div className="flex items-start gap-2.5 sm:gap-3 min-w-0">
+                    <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-[#0F766E]">
+                      <Link2 className="h-4 w-4 sm:h-5 sm:w-5" />
                     </div>
-                    <div>
-                      <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A]">
+                    <div className="min-w-0">
+                      <h3 className="text-xs sm:text-base font-extrabold text-[#0F172A]">
                         Mời bạn bè tham gia chuyến đi chung
                       </h3>
-                      <p className="mt-0.5 text-xs text-slate-500">
+                      <p className="mt-0.5 text-[11px] sm:text-xs text-slate-500 leading-relaxed">
                         {trip && !isTripOwner
                           ? 'Bạn đang tham gia với quyền Cộng tác viên (COLLABORATOR). Chủ chuyến đi có thể tạo link mời mới.'
                           : 'Gửi đường dẫn mời bảo mật (JWT hiệu lực 7 ngày) để bạn bè cùng chỉnh sửa lịch trình, chi phí và hành lý.'}
@@ -985,27 +980,38 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                     </div>
                   </div>
 
-                  {(!trip || isTripOwner) && (
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      disabled={createInviteLinkMutation.isPending}
-                      onClick={() => {
-                        void handleGenerateInviteLink();
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-[#0F766E] hover:bg-teal-50 transition-colors cursor-pointer disabled:opacity-50"
+                      onClick={openInviteModal}
+                      className="md:hidden inline-flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 text-[11px] font-bold text-[#0F766E] hover:bg-teal-100/80 transition-colors cursor-pointer"
                     >
-                      <RefreshCw
-                        className={`h-3.5 w-3.5 ${
-                          createInviteLinkMutation.isPending ? 'animate-spin' : ''
-                        }`}
-                      />
-                      <span>Làm mới link</span>
+                      <Share2 className="h-3.5 w-3.5" />
+                      <span>Chia sẻ & Mời</span>
                     </button>
-                  )}
+
+                    {(!trip || isTripOwner) && (
+                      <button
+                        type="button"
+                        disabled={createInviteLinkMutation.isPending}
+                        onClick={() => {
+                          void handleGenerateInviteLink();
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] sm:text-xs font-bold text-[#0F766E] hover:bg-teal-50 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <RefreshCw
+                          className={`h-3.5 w-3.5 ${
+                            createInviteLinkMutation.isPending ? 'animate-spin' : ''
+                          }`}
+                        />
+                        <span>Làm mới link</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {(!trip || isTripOwner) && (
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2.5">
                     <input
                       type="text"
                       readOnly
@@ -1015,7 +1021,7 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                           ? 'Đang tạo đường dẫn mời bảo mật...'
                           : 'Nhấn "Sao chép link mời" để nhận đường dẫn tham gia')
                       }
-                      className="flex-1 rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none"
+                      className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none truncate"
                     />
                     <button
                       type="button"
@@ -1050,14 +1056,13 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                 )}
               </div>
 
-              {/* Danh sách thành viên */}
-              <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-2xs">
-                <div className="border-b border-slate-100 px-5 py-4 flex items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-sm font-extrabold text-[#0F172A]">
+              <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-2xs min-w-0">
+                <div className="border-b border-slate-100 px-3.5 sm:px-5 py-3.5 sm:py-4 flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <h3 className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
                       Danh sách thành viên ({displayMembers.length})
                     </h3>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-[11px] sm:text-xs text-slate-500">
                       Các tài khoản đang có quyền truy cập và cộng tác trên chuyến đi
                     </p>
                   </div>
@@ -1065,7 +1070,7 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                   <button
                     type="button"
                     onClick={openInviteModal}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-teal-50 hover:bg-teal-100/80 border border-teal-200 px-3 py-1.5 text-xs font-bold text-[#0F766E] transition-colors cursor-pointer"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-teal-50 hover:bg-teal-100/80 border border-teal-200 px-3 py-1.5 text-[11px] sm:text-xs font-bold text-[#0F766E] transition-colors cursor-pointer"
                   >
                     <Share2 className="h-3.5 w-3.5" />
                     <span>Quản lý quyền</span>
@@ -1093,11 +1098,11 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                       return (
                         <div
                           key={member.id}
-                          className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-slate-50/70"
+                          className="flex items-center justify-between gap-2.5 sm:gap-3 px-3.5 sm:px-5 py-3 sm:py-3.5 hover:bg-slate-50/70 min-w-0"
                         >
-                          <div className="flex min-w-0 items-center gap-3">
+                          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                             <div
-                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white ${member.avatarBgColor}`}
+                              className={`flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white ${member.avatarBgColor}`}
                             >
                               {member.name.charAt(0).toUpperCase()}
                             </div>
@@ -1105,25 +1110,25 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                               <p className="truncate text-xs sm:text-sm font-bold text-[#0F172A]">
                                 @{member.name}
                                 {isSelf && (
-                                  <span className="ml-1.5 text-[11px] font-bold text-teal-700">
+                                  <span className="ml-1.5 text-[10px] sm:text-[11px] font-bold text-teal-700">
                                     (Bạn)
                                   </span>
                                 )}
                               </p>
-                              <p className="truncate text-[11px] text-slate-500">
+                              <p className="truncate text-[10px] sm:text-[11px] text-slate-500">
                                 {member.email}
                               </p>
                             </div>
                           </div>
 
-                          <div className="flex shrink-0 items-center gap-2">
+                          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                             {isOwner ? (
-                              <span className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-[11px] font-bold text-[#0F766E]">
-                                <Crown className="h-3 w-3" />
+                              <span className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2 sm:px-2.5 py-0.5 text-[10px] sm:text-[11px] font-bold text-[#0F766E] whitespace-nowrap">
+                                <Crown className="h-3 w-3 shrink-0" />
                                 <span>Chủ chuyến đi</span>
                               </span>
                             ) : (
-                              <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                              <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2 sm:px-2.5 py-0.5 text-[10px] sm:text-[11px] font-bold text-slate-700 whitespace-nowrap">
                                 Cộng tác viên
                               </span>
                             )}
@@ -1131,9 +1136,7 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                             {canRemove && (
                               <button
                                 type="button"
-                                onClick={() => {
-                                  void handleRemoveMember(member.id);
-                                }}
+                                onClick={() => setPendingDeleteMember(member)}
                                 title={
                                   isSelf && !isTripOwner
                                     ? 'Rời khỏi chuyến đi'
@@ -1160,57 +1163,66 @@ export const CollabTab: React.FC<CollabTabProps> = ({
 
           {activeSection === 'chat' && (
             <>
-              {/* Header nhỏ gọn của khung Chat */}
-              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 bg-white px-4 py-2.5">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-2 w-2 rounded-full bg-emerald-500" />
-                  <span className="text-xs font-extrabold text-slate-900">
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 bg-white px-3.5 sm:px-4 py-2.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="flex h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
+                  <span className="text-xs font-extrabold text-slate-900 truncate">
                     Thảo luận nhóm
                   </span>
-                  <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500">
+                  <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500 shrink-0">
                     {displayMessages.length} tin nhắn
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    void handleToggleMute();
-                  }}
-                  title={
-                    mutedState
-                      ? 'Đang tắt thông báo chat (bấm để bật)'
-                      : 'Tắt thông báo chat'
-                  }
-                  aria-label={
-                    mutedState ? 'Bật thông báo chat' : 'Tắt thông báo chat'
-                  }
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors ${
-                    mutedState
-                      ? 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100'
-                      : 'border-slate-200 bg-slate-50/80 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                  }`}
-                >
-                  {mutedState ? (
-                    <>
-                      <BellOff className="h-3.5 w-3.5" />
-                      <span>Đã tắt thông báo</span>
-                    </>
-                  ) : (
-                    <>
-                      <Bell className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Thông báo</span>
-                    </>
-                  )}
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={openInviteModal}
+                    className="md:hidden inline-flex cursor-pointer items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-bold text-[#0F766E]"
+                  >
+                    <Share2 className="h-3 w-3" />
+                    <span>Mời</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleToggleMute();
+                    }}
+                    title={
+                      mutedState
+                        ? 'Đang tắt thông báo chat (bấm để bật)'
+                        : 'Tắt thông báo chat'
+                    }
+                    aria-label={
+                      mutedState ? 'Bật thông báo chat' : 'Tắt thông báo chat'
+                    }
+                    className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                      mutedState
+                        ? 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100'
+                        : 'border-slate-200 bg-slate-50/80 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    }`}
+                  >
+                    {mutedState ? (
+                      <>
+                        <BellOff className="h-3.5 w-3.5" />
+                        <span>Đã tắt thông báo</span>
+                      </>
+                    ) : (
+                      <>
+                        <Bell className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Thông báo</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
 
-              {/* Vùng danh sách tin nhắn */}
               <div className="relative min-h-0 flex-1">
                 <div
                   ref={chatScrollRef}
                   onScroll={handleChatScroll}
-                  className="custom-scrollbar h-full space-y-3.5 overflow-y-auto bg-slate-50/40 p-4"
+                  className="custom-scrollbar h-full space-y-3.5 overflow-y-auto bg-slate-50/40 p-3.5 sm:p-4"
                 >
                   {trip && chatMessagesQuery.isLoading ? (
                     <div className="flex h-full flex-col items-center justify-center py-10 text-xs font-semibold text-slate-400">
@@ -1238,18 +1250,18 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                       return (
                         <div
                           key={msg.id}
-                          className={`flex items-start gap-2.5 ${
+                          className={`flex items-start gap-2 sm:gap-2.5 ${
                             msg.isMe ? 'flex-row-reverse' : ''
                           }`}
                         >
                           <div
-                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white ${msg.avatarBgColor}`}
+                            className={`flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white ${msg.avatarBgColor}`}
                           >
                             {msg.senderName.charAt(0).toUpperCase()}
                           </div>
 
                           <div
-                            className={`max-w-[78%] sm:max-w-[70%] rounded-2xl px-3.5 py-2.5 text-xs ${
+                            className={`max-w-[82%] sm:max-w-[70%] rounded-2xl px-3 sm:px-3.5 py-2 sm:py-2.5 text-xs ${
                               msg.isMe
                                 ? 'rounded-tr-sm bg-[#14B8A6] text-white shadow-2xs'
                                 : 'rounded-tl-sm border border-slate-200 bg-white text-slate-800 shadow-2xs'
@@ -1324,7 +1336,6 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                 )}
               </div>
 
-              {/* Thanh preview ảnh sắp gửi (nếu có) */}
               {pendingImagePreview && pendingImageFile && (
                 <div className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 bg-teal-50/50 px-3.5 py-2">
                   <div className="flex min-w-0 items-center gap-2.5">
@@ -1353,10 +1364,9 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                 </div>
               )}
 
-              {/* Thanh nhập tin nhắn + nút đính kèm ảnh */}
               <form
                 onSubmit={handleChatSubmit}
-                className="flex shrink-0 items-center gap-2 border-t border-slate-100 bg-white p-3"
+                className="flex shrink-0 items-center gap-2 border-t border-slate-100 bg-white p-2.5 sm:p-3"
               >
                 <input
                   ref={chatImageInputRef}
@@ -1385,20 +1395,20 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                   onChange={(e) => setChatInput(e.target.value)}
                   placeholder={
                     pendingImageFile
-                      ? 'Thêm chú thích cho ảnh (không bắt buộc)...'
+                      ? 'Thêm chú thích cho ảnh...'
                       : 'Nhắn tin trao đổi cùng nhóm...'
                   }
-                  className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#14B8A6] focus:bg-white focus:outline-none"
+                  className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#14B8A6] focus:bg-white focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={(!chatInput.trim() && !pendingImageFile) || isSendingChat}
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#14B8A6] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#0D9488] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#14B8A6] px-3 sm:px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#0D9488] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isSendingChat ? (
                     <>
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      <span>
+                      <span className="hidden sm:inline">
                         {sendChatImageMutation.isPending ? 'Đang tải ảnh...' : 'Đang gửi...'}
                       </span>
                     </>
@@ -1414,18 +1424,18 @@ export const CollabTab: React.FC<CollabTabProps> = ({
           )}
 
           {activeSection === 'polls' && (
-            <div className="custom-scrollbar min-h-0 flex-1 space-y-3.5 overflow-y-auto bg-slate-50/40 p-4 sm:p-5">
+            <div className="custom-scrollbar min-h-0 flex-1 space-y-3.5 overflow-y-auto bg-slate-50/40 p-3.5 sm:p-5 min-w-0">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-50 text-[#0F766E]">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900 min-w-0">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-[#0F766E]">
                     <BarChart3 className="h-4 w-4" />
                   </div>
-                  <span>Bình chọn nhóm ({displayPolls.length})</span>
+                  <span className="truncate">Bình chọn nhóm ({displayPolls.length})</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsCreatingPoll(!isCreatingPoll)}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[#14B8A6] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#0D9488]"
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-[#14B8A6] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#0D9488]"
                 >
                   <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
                   <span>{isCreatingPoll ? 'Ẩn form' : 'Tạo poll'}</span>
@@ -1733,6 +1743,40 @@ export const CollabTab: React.FC<CollabTabProps> = ({
             </div>
           </div>
         )}
+
+              <DeleteConfirmModal
+        isOpen={Boolean(pendingDeleteMember)}
+        onClose={() => setPendingDeleteMember(null)}
+        onConfirm={async () => {
+          if (!pendingDeleteMember) return;
+          const targetId = pendingDeleteMember.id;
+          setPendingDeleteMember(null);
+          await handleRemoveMember(targetId);
+        }}
+        title={
+          pendingDeleteMember &&
+          resolvedCurrentUserId !== null &&
+          String(pendingDeleteMember.id) === String(resolvedCurrentUserId) &&
+          !isTripOwner
+            ? 'RỜI KHỎI CHUYẾN ĐI'
+            : 'XÁC NHẬN XÓA THÀNH VIÊN'
+        }
+        description={
+          pendingDeleteMember
+            ? `Bạn có chắc muốn xóa @${pendingDeleteMember.name} (${pendingDeleteMember.email}) khỏi chuyến đi?`
+            : ''
+        }
+        warningText="Người này sẽ không còn quyền xem hoặc chỉnh sửa chuyến đi."
+        confirmLabel={
+          pendingDeleteMember &&
+          resolvedCurrentUserId !== null &&
+          String(pendingDeleteMember.id) === String(resolvedCurrentUserId) &&
+          !isTripOwner
+            ? 'Rời chuyến đi'
+            : 'Xóa thành viên'
+        }
+        isLoading={removeCollaboratorMutation.isPending}
+      />
 
         {/* Modal Chia sẻ chuyến đi */}
         <InviteCollaboratorModal

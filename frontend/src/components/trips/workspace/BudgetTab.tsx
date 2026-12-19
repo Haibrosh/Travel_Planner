@@ -262,7 +262,7 @@ export default function BudgetTab({ trip }: BudgetTabProps) {
       : null;
 
   return (
-    <div className="mx-auto max-w-5xl p-6 sm:p-8">
+    <div className="mx-auto max-w-5xl p-3 sm:p-8">
       <TripBudgetPanel
         fundBalance={fundBalance}
         expenses={mappedExpenses}

@@ -140,7 +140,7 @@ export default function TripWorkspacePage({ params }: PageProps) {
   return (
     <div
       style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-      className="flex h-screen flex-col bg-[#F8FAFC] overflow-hidden"
+      className="flex h-dvh flex-col bg-[#F8FAFC] overflow-hidden"
     >
       {/* Top Navigation & Workspace Header */}
       <header className="sticky top-0 z-30 shrink-0 border-b border-slate-200/80 bg-white">
@@ -272,7 +272,13 @@ export default function TripWorkspacePage({ params }: PageProps) {
       </header>
 
       {/* Main Workspace Body */}
-      <main className="flex-1 overflow-y-auto">
+      <main
+        className={
+          activeTab === 'collab'
+            ? 'flex-1 min-h-0 flex flex-col overflow-hidden'
+            : 'flex-1 overflow-y-auto'
+        }
+      >
         {activeTab === 'itinerary' && <ItineraryTab trip={trip} members={activeMembers} />}
         {activeTab === 'budget' && <BudgetTab trip={trip} />}
         {activeTab === 'checklist' && <ChecklistTab trip={trip} />}

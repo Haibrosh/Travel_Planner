@@ -196,7 +196,7 @@ export const InviteCollaboratorModal: React.FC<
         className="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+        <div className="flex items-start sm:items-center justify-between gap-2.5 border-b border-slate-100 px-4 sm:px-6 py-3.5 sm:py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-[#0F766E]">
               <Users className="h-4 w-4" />
@@ -221,7 +221,7 @@ export const InviteCollaboratorModal: React.FC<
         </div>
 
         {/* Body */}
-        <div className="custom-scrollbar flex-1 space-y-5 overflow-y-auto p-6">
+        <div className="custom-scrollbar flex-1 space-y-4 sm:space-y-5 overflow-y-auto p-4 sm:p-6">
           {errorMessage && (
             <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
@@ -230,10 +230,10 @@ export const InviteCollaboratorModal: React.FC<
           )}
 
           {/* 1. Tạo & copy link mời */}
-          <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-extrabold text-slate-700">
-                Link mời tham gia chuyến đi (hiệu lực 7 ngày)
+          <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 sm:p-4 min-w-0">
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <span className="text-[11px] sm:text-xs font-extrabold text-slate-700 leading-snug min-w-0">
+                Link mời (hiệu lực 7 ngày)
               </span>
               {canManageInvite && (
                 <button
@@ -242,10 +242,10 @@ export const InviteCollaboratorModal: React.FC<
                   onClick={() => {
                     void handleCreateNewLink();
                   }}
-                  className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-bold text-[#0F766E] hover:underline disabled:opacity-50"
+                  className="inline-flex shrink-0 whitespace-nowrap cursor-pointer items-center gap-1 text-[11px] font-bold text-[#0F766E] hover:underline disabled:opacity-50"
                 >
                   <RefreshCw
-                    className={`h-3 w-3 ${isGeneratingLink ? 'animate-spin' : ''}`}
+                    className={`h-3 w-3 shrink-0 ${isGeneratingLink ? 'animate-spin' : ''}`}
                   />
                   <span>{activeLink ? 'Tạo mới link' : 'Tạo link mời'}</span>
                 </button>
@@ -372,7 +372,7 @@ export const InviteCollaboratorModal: React.FC<
                 return (
                   <div
                     key={member.id}
-                    className="flex items-center justify-between gap-3 px-4 py-3"
+                    className="flex items-center justify-between gap-2 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 min-w-0"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <div

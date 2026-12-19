@@ -184,7 +184,7 @@ function ExplorePageContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] pb-24 font-['Plus_Jakarta_Sans',sans-serif] select-none">
+    <div className="min-h-screen bg-[#F8FAFC] pb-24 font-['Plus_Jakarta_Sans',sans-serif] select-none overflow-x-hidden">
       {/* 1. Navbar */}
       <Navbar
         activeTab={currentNavTab}
@@ -200,7 +200,7 @@ function ExplorePageContent() {
 
       {/* Toast thông báo khi vừa thêm địa điểm vào chuyến đi */}
       {addedToast && (
-        <div className="fixed top-20 right-6 z-50 max-w-md rounded-2xl border border-teal-200 bg-white p-4 shadow-xl flex items-start gap-3 animate-in slide-in-from-top-3 duration-200">
+        <div className="fixed top-20 left-3 right-3 sm:left-auto sm:right-6 z-50 sm:max-w-md rounded-2xl border border-teal-200 bg-white p-4 shadow-xl flex items-start gap-3 animate-in slide-in-from-top-3 duration-200">
           <CheckCircle2 className="w-5 h-5 text-teal-600 shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0 text-xs">
             <p className="font-extrabold text-slate-900">
@@ -229,16 +229,16 @@ function ExplorePageContent() {
       )}
 
       {/* 2. Container chính */}
-      <main className="w-full max-w-[1440px] mx-auto px-6 sm:px-12 pt-10 pb-16 space-y-6">
+      <main className="w-full max-w-[1440px] min-w-0 mx-auto px-4 sm:px-12 pt-6 sm:pt-10 pb-16 space-y-5 sm:space-y-6">
         {/* Tiêu đề trang */}
         <div className="text-center space-y-2">
-          <h1 className="text-[32px] sm:text-[38px] font-extrabold text-[#0F172A] tracking-tight">
+          <h1 className="text-[26px] sm:text-[38px] font-extrabold text-[#0F172A] tracking-tight leading-tight">
             Khám phá các địa điểm du lịch
           </h1>
         </div>
 
         {/* Thanh tìm kiếm & Tỉnh thành */}
-        <div className="pt-2">
+        <div className="pt-1 sm:pt-2 min-w-0">
           <ExploreFilterBar
             selectedProvince={selectedProvince}
             onSelectProvince={(prov: string) => {
@@ -252,7 +252,7 @@ function ExplorePageContent() {
         </div>
 
         {/* Thanh chip phân loại danh mục (4 mã category của places_v2) */}
-        <div className="max-w-[900px] mx-auto pt-2">
+        <div className="max-w-[900px] min-w-0 mx-auto pt-1 sm:pt-2">
           <ExploreCategoryFilter
             activeCategory={activeCategory}
             onSelectCategory={(catId: CategoryType) => {
@@ -263,8 +263,8 @@ function ExplorePageContent() {
         </div>
 
         {/* Thống kê kết quả & Bộ chọn Sắp xếp */}
-        <div className="max-w-[1280px] mx-auto flex flex-wrap items-center justify-between gap-3 px-1 pt-4">
-          <span className="text-xs font-extrabold text-[#64748B] uppercase tracking-wider">
+        <div className="max-w-[1280px] min-w-0 mx-auto flex flex-wrap items-center justify-between gap-3 px-1 pt-2 sm:pt-4">
+          <span className="text-xs font-extrabold text-[#64748B] uppercase tracking-wider tabular-nums">
             Tìm thấy <span className="text-[#14B8A6] font-black">{totalElements.toLocaleString('vi-VN')}</span> địa điểm phù hợp
             {isPlacesFetching && !isPlacesLoading && (
               <span className="ml-2 text-[11px] font-medium text-teal-600 normal-case">
@@ -292,11 +292,11 @@ function ExplorePageContent() {
 
         {/* Lưới thẻ địa điểm */}
         {isPlacesLoading ? (
-          <div className="max-w-[1280px] mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
+          <div className="max-w-[1280px] min-w-0 mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 items-stretch">
             {[1, 2, 3, 4, 5, 6, 7, 8].map((skeleton) => (
               <div
                 key={skeleton}
-                className="h-[360px] rounded-[22px] border border-[#E2E8F0] bg-white overflow-hidden animate-pulse flex flex-col"
+                className="h-[360px] rounded-[22px] border border-[#E2E8F0] bg-white overflow-hidden animate-pulse flex flex-col min-w-0"
               >
                 <div className="h-[180px] bg-slate-200" />
                 <div className="p-5 flex-1 flex flex-col justify-between">
@@ -314,7 +314,7 @@ function ExplorePageContent() {
             ))}
           </div>
         ) : (
-          <div className="max-w-[1280px] mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
+          <div className="max-w-[1280px] min-w-0 mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 items-stretch">
             {currentPlaces.length > 0 ? (
               currentPlaces.map((place: Place) => (
                 <ExploreCard
@@ -340,15 +340,35 @@ function ExplorePageContent() {
                 />
               ))
             ) : (
-              <div className="col-span-full text-center py-20 bg-white rounded-2xl border border-[#E2E8F0] text-slate-400 text-sm font-medium shadow-xs">
-                Không tìm thấy địa điểm phù hợp với từ khóa hoặc bộ lọc của bạn.
-              </div>
+            <div className="col-span-full text-center py-14 px-6 bg-white rounded-2xl border border-dashed border-slate-300 shadow-2xs space-y-2.5">
+              <p className="text-sm font-extrabold text-[#0F172A]">
+                Không tìm thấy địa điểm phù hợp
+              </p>
+              <p className="text-xs text-[#64748B]">
+                Thử thay đổi từ khóa, danh mục hoặc đặt lại bộ lọc tỉnh thành.
+              </p>
+              {(selectedProvince || rawSearchQuery || activeCategory !== 'all') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedProvince('');
+                    setRawSearchQuery('');
+                    setDebouncedSearchQuery('');
+                    setActiveCategory('all');
+                    setCurrentPage(1);
+                  }}
+                  className="mt-2 inline-flex items-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-[#0F766E] hover:bg-teal-50 transition-colors cursor-pointer"
+                >
+                  Đặt lại bộ lọc
+                </button>
+              )}
+            </div>
             )}
           </div>
         )}
 
         {/* 3. Thanh phân trang */}
-        <div className="pt-6">
+        <div className="pt-4 sm:pt-6">
           <ExplorePagination
             currentPage={currentPage}
             totalPages={totalPages}

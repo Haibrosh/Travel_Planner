@@ -35,6 +35,7 @@ import {
   type SplitMode,
 } from '@/components/modals/AddExpenseModal';
 import type { ExpenseBalanceDto } from '@/services/budget.service';
+import DeleteConfirmModal from '@/components/modals/DeleteConfirmModal';
 
 export interface ExtendedExpenseItem extends ExpenseItem {
   splitMethod?: SplitMode;
@@ -247,6 +248,8 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] =
     useState<ExtendedExpenseItem | null>(null);
+  const [pendingDeleteExpense, setPendingDeleteExpense] =
+  useState<ExtendedExpenseItem | null>(null);
   const [collapsedDays, setCollapsedDays] = useState<Record<string, boolean>>(
     {}
   );
@@ -642,10 +645,10 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
     Math.max(0, Math.round(Number(budgetDraft) || 0)) !== budgetAmount;
 
   return (
-    <div className="w-full flex flex-col gap-5 animate-in fade-in duration-200 pb-8">
+    <div className="w-full flex flex-col gap-3.5 sm:gap-5 animate-in fade-in duration-200 pb-8 min-w-0">
       {errorMessage && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
+          <div className="flex items-center gap-2 min-w-0">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMessage}</span>
           </div>
@@ -653,7 +656,7 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
             <button
               type="button"
               onClick={onDismissError}
-              className="rounded-lg p-1 text-rose-500 hover:bg-rose-100 cursor-pointer"
+              className="rounded-lg p-1 text-rose-500 hover:bg-rose-100 cursor-pointer shrink-0"
               aria-label="Đóng thông báo lỗi"
             >
               <X className="w-3.5 h-3.5" />
@@ -662,18 +665,18 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
         </div>
       )}
 
-      {/* 1. Header & 4 thẻ tóm tắt kiểu Trek + Cá nhân hóa */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-              <Wallet className="w-5 h-5" />
+      {/* 1. Header & 4 thẻ tóm tắt (lưới 2x2 gọn trên mobile, 4 cột trên desktop) */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-5 shadow-2xs space-y-3 sm:space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+              <Wallet className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <div>
-              <h2 className="text-base font-extrabold text-[#0F172A] tracking-tight">
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-extrabold text-[#0F172A] tracking-tight truncate">
                 CHI PHÍ & CHIA TIỀN NHÓM
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-[11px] sm:text-xs text-slate-500 line-clamp-1 sm:line-clamp-none">
                 Tổng quan công nợ cá nhân, phân bổ theo ngày và cân bằng thanh toán
               </p>
             </div>
@@ -682,76 +685,76 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
           <button
             type="button"
             onClick={handleOpenCreateModal}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 px-3.5 py-2 text-xs font-bold text-white transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-bold text-white transition-colors cursor-pointer shrink-0"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             <span>Thêm khoản chi</span>
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-xl border border-rose-200/80 bg-rose-50/40 p-3.5">
-            <span className="text-[11px] font-bold text-rose-700">
-              Bạn nợ 
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
+          <div className="rounded-xl border border-rose-200/80 bg-rose-50/40 p-2.5 sm:p-3.5 min-w-0">
+            <span className="text-[10px] sm:text-[11px] font-bold text-rose-700 block truncate">
+              Bạn nợ
             </span>
-            <p className="mt-1 text-lg font-extrabold text-rose-600 tabular-nums">
+            <p className="mt-0.5 sm:mt-1 text-sm sm:text-lg font-extrabold text-rose-600 tabular-nums truncate">
               {formatVND(memberLedger.youOwe)}
             </p>
-            <span className="mt-1 inline-block text-[11px] text-slate-500">
+            <span className="mt-0.5 sm:mt-1 inline-block text-[10px] sm:text-[11px] text-slate-500 line-clamp-1 sm:line-clamp-none">
               {memberLedger.youOwe > 0
                 ? 'Cần chuyển khoản cho thành viên'
                 : 'Bạn đã thanh toán hết phần nợ'}
             </span>
           </div>
 
-          <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3.5">
-            <span className="text-[11px] font-bold text-emerald-700">
-              Bạn được nhận 
+          <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-2.5 sm:p-3.5 min-w-0">
+            <span className="text-[10px] sm:text-[11px] font-bold text-emerald-700 block truncate">
+              Bạn được nhận
             </span>
-            <p className="mt-1 text-lg font-extrabold text-emerald-700 tabular-nums">
+            <p className="mt-0.5 sm:mt-1 text-sm sm:text-lg font-extrabold text-emerald-700 tabular-nums truncate">
               {formatVND(memberLedger.youAreOwed)}
             </p>
-            <span className="mt-1 inline-block text-[11px] text-slate-500">
+            <span className="mt-0.5 sm:mt-1 inline-block text-[10px] sm:text-[11px] text-slate-500 line-clamp-1 sm:line-clamp-none">
               {memberLedger.youAreOwed > 0
                 ? 'Thành viên đang nợ lại bạn'
                 : 'Chưa có khoản nào cần thu lại'}
             </span>
           </div>
 
-          <div className="rounded-xl border border-amber-200/80 bg-amber-50/40 p-3.5">
-            <span className="text-[11px] font-bold text-amber-800">
+          <div className="rounded-xl border border-amber-200/80 bg-amber-50/40 p-2.5 sm:p-3.5 min-w-0">
+            <span className="text-[10px] sm:text-[11px] font-bold text-amber-800 block truncate">
               Chưa rõ người trả
             </span>
-            <p className="mt-1 text-lg font-extrabold text-amber-700 tabular-nums">
+            <p className="mt-0.5 sm:mt-1 text-sm sm:text-lg font-extrabold text-amber-700 tabular-nums truncate">
               {formatVND(outstandingAmount)}
             </p>
-            <span className="mt-1 inline-block text-[11px] text-slate-500">
+            <span className="mt-0.5 sm:mt-1 inline-block text-[10px] sm:text-[11px] text-slate-500 line-clamp-1 sm:line-clamp-none">
               Khoản chi chưa gán người thanh toán
             </span>
           </div>
 
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
-            <span className="text-[11px] font-bold text-slate-600">
+          <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 sm:p-3.5 min-w-0">
+            <span className="text-[10px] sm:text-[11px] font-bold text-slate-600 block truncate">
               Tổng chi chuyến đi
             </span>
-            <p className="mt-1 text-lg font-extrabold text-slate-900 tabular-nums">
+            <p className="mt-0.5 sm:mt-1 text-sm sm:text-lg font-extrabold text-slate-900 tabular-nums truncate">
               {formatVND(totalSpent)}
             </p>
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-              <span className="rounded-md bg-white px-2 py-0.5 text-slate-700 border border-slate-200 tabular-nums">
-                Phần của bạn: {formatVND(memberLedger.myShare)}
+            <div className="mt-1 sm:mt-1.5 flex flex-wrap items-center gap-1 text-[9px] sm:text-[10px] font-bold">
+              <span className="rounded-md bg-white px-1.5 sm:px-2 py-0.5 text-slate-700 border border-slate-200 tabular-nums truncate">
+                Phần bạn: {formatVND(memberLedger.myShare)}
               </span>
-              <span className="rounded-md bg-teal-50 px-2 py-0.5 text-teal-700 border border-teal-200 tabular-nums">
-                Bạn đã trả: {formatVND(memberLedger.myPaid)}
+              <span className="rounded-md bg-teal-50 px-1.5 sm:px-2 py-0.5 text-teal-700 border border-teal-200 tabular-nums truncate">
+                Đã trả: {formatVND(memberLedger.myPaid)}
               </span>
             </div>
           </div>
         </div>
 
         {/* Ngân sách dự kiến & thanh tiến độ chung */}
-        <div className="rounded-xl border border-slate-200/70 bg-slate-50/50 p-3.5 space-y-2.5">
+        <div className="rounded-xl border border-slate-200/70 bg-slate-50/50 p-2.5 sm:p-3.5 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
+            <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-bold text-slate-700">
               <span>Ngân sách dự kiến:</span>
               <span className="font-extrabold text-slate-900 tabular-nums">
                 {formatVND(budgetAmount)}
@@ -783,7 +786,7 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                 }}
                 aria-label="Ngân sách dự kiến"
                 placeholder="Nhập ngân sách dự kiến..."
-                className="w-40 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 tabular-nums focus:border-teal-500 focus:outline-none"
+                className="w-28 sm:w-40 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 tabular-nums focus:border-teal-500 focus:outline-none"
               />
               {hasUnsavedBudget && (
                 <button
@@ -802,7 +805,7 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
           </div>
 
           <div className="space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-bold">
+            <div className="flex items-center justify-between text-[10px] sm:text-[11px] font-bold">
               <span
                 className={
                   remaining < 0 ? 'text-rose-600' : 'text-slate-500'
@@ -829,16 +832,16 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
       </div>
 
       {/* 2. Khung chính 2 cột */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
-        <div className="lg:col-span-2 space-y-5">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 sm:gap-5 items-start">
+        <div className="lg:col-span-2 space-y-3.5 sm:space-y-5 min-w-0">
           {/* Danh sách chi tiêu nhóm theo ngày */}
           <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-2xs">
-            <div className="border-b border-slate-100 px-5 py-3.5 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-extrabold text-slate-900">
+            <div className="border-b border-slate-100 px-3.5 sm:px-5 py-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <h3 className="text-xs sm:text-sm font-extrabold text-slate-900">
                   Chi tiêu theo ngày ({filteredExpenses.length} khoản)
                 </h3>
-                <span className="text-[11px] font-semibold text-slate-400">
+                <span className="text-[10px] sm:text-[11px] font-semibold text-slate-400">
                   Bấm từng ngày để thu gọn / mở rộng
                 </span>
               </div>
@@ -851,7 +854,7 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                       key={tabCat}
                       type="button"
                       onClick={() => setSelectedCategory(tabCat)}
-                      className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                      className={`rounded-lg px-2 py-1 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer ${
                         isActive
                           ? 'bg-teal-600 text-white'
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -865,11 +868,11 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
             </div>
 
             {isLoading ? (
-              <div className="p-8 text-center text-xs font-semibold text-slate-400 animate-pulse">
+              <div className="p-6 sm:p-8 text-center text-xs font-semibold text-slate-400 animate-pulse">
                 Đang tải dữ liệu chi phí từ máy chủ...
               </div>
             ) : groupedByDate.length === 0 ? (
-              <div className="p-8 text-center space-y-2">
+              <div className="p-6 sm:p-8 text-center space-y-2">
                 <p className="text-xs font-semibold text-slate-500">
                   Chưa có khoản chi nào trong danh mục này.
                 </p>
@@ -892,22 +895,22 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                         type="button"
                         onClick={() => toggleDayCollapse(group.dateKey)}
                         aria-expanded={!isCollapsed}
-                        className="flex w-full items-center justify-between gap-2 bg-slate-50/80 hover:bg-slate-100/70 px-5 py-2.5 text-left transition-colors cursor-pointer"
+                        className="flex w-full items-center justify-between gap-2 bg-slate-50/80 hover:bg-slate-100/70 px-3.5 sm:px-5 py-2.5 text-left transition-colors cursor-pointer"
                       >
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
                           {isCollapsed ? (
-                            <ChevronRight className="w-4 h-4 text-slate-500" />
+                            <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
                           ) : (
-                            <ChevronDown className="w-4 h-4 text-teal-700" />
+                            <ChevronDown className="w-4 h-4 text-teal-700 shrink-0" />
                           )}
-                          <span className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+                          <span className="text-[11px] sm:text-xs font-extrabold text-slate-800 uppercase tracking-wide truncate">
                             {group.label}
                           </span>
-                          <span className="rounded-md bg-white border border-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-500 tabular-nums">
+                          <span className="rounded-md bg-white border border-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-500 tabular-nums shrink-0">
                             {group.items.length} khoản
                           </span>
                         </div>
-                        <span className="text-xs font-extrabold text-teal-700 tabular-nums">
+                        <span className="text-xs font-extrabold text-teal-700 tabular-nums shrink-0">
                           {formatVND(group.dayTotal)}
                         </span>
                       </button>
@@ -919,7 +922,7 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                             return (
                               <div
                                 key={item.id}
-                                className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-slate-50/60"
+                                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 px-3.5 sm:px-5 py-3 hover:bg-slate-50/60"
                               >
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-2">
@@ -927,16 +930,16 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                                       {item.title}
                                     </p>
                                     {item.receiptUrl && (
-                                      <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
+                                      <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 shrink-0">
                                         <Receipt className="w-3 h-3 text-teal-700" />
                                         <span>Hóa đơn</span>
                                       </span>
                                     )}
                                   </div>
 
-                                  <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                                  <div className="mt-1 flex flex-wrap items-center gap-1.5 sm:gap-2 text-[10px] sm:text-[11px] text-slate-500">
                                     <span
-                                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-bold ${CATEGORY_META[cat].badge}`}
+                                      className={`inline-flex items-center gap-1 rounded-md border px-1.5 sm:px-2 py-0.5 font-bold ${CATEGORY_META[cat].badge}`}
                                     >
                                       {CATEGORY_META[cat].icon}
                                       <span>{cat}</span>
@@ -964,28 +967,28 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                                   )}
                                 </div>
 
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  <span className="mr-1.5 text-xs font-extrabold text-slate-900 tabular-nums">
+                                <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                                  <span className="sm:mr-1.5 text-xs font-extrabold text-slate-900 tabular-nums">
                                     {formatVND(Number(item.amount) || 0)}
                                   </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleOpenEditModal(item)}
-                                    title="Chỉnh sửa khoản chi"
-                                    className="rounded-lg p-1.5 text-slate-400 hover:bg-teal-50 hover:text-teal-700 transition-colors cursor-pointer"
-                                  >
-                                    <Pencil className="w-3.5 h-3.5" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      void handleRemoveExpense(item.id);
-                                    }}
-                                    title="Xóa khoản chi"
-                                    className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenEditModal(item)}
+                                      title="Chỉnh sửa khoản chi"
+                                      className="rounded-lg p-1.5 text-slate-400 hover:bg-teal-50 hover:text-teal-700 transition-colors cursor-pointer"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setPendingDeleteExpense(item)}
+                                      title="Xóa khoản chi"
+                                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
                                 </div>
                               </div>
                             );
@@ -1000,12 +1003,12 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
           </div>
 
           {/* Biểu đồ chi tiêu theo 6 danh mục */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-3.5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-5 shadow-2xs space-y-3">
             <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
               Chi tiêu theo danh mục
             </h3>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2 sm:gap-3">
               {CATEGORIES.map((cat) => {
                 const catTotal = categoryTotals[cat];
                 const ratio =
@@ -1013,24 +1016,24 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                 return (
                   <div
                     key={cat}
-                    className="rounded-xl border border-slate-200/70 p-3 space-y-2"
+                    className="rounded-xl border border-slate-200/70 p-2.5 sm:p-3 space-y-1.5 min-w-0"
                   >
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="inline-flex items-center gap-1.5 font-bold text-slate-800">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-bold text-slate-800 truncate">
                         {CATEGORY_META[cat].icon}
-                        {cat}
+                        <span className="truncate">{cat}</span>
                       </span>
-                      <span className="font-extrabold text-slate-900 tabular-nums">
+                      <span className="font-extrabold text-slate-900 tabular-nums text-[11px] sm:text-xs">
                         {formatVND(catTotal)}
                       </span>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-1.5 sm:h-2 w-full overflow-hidden rounded-full bg-slate-100">
                       <div
                         className={`h-full ${CATEGORY_META[cat].bar} transition-all duration-300`}
                         style={{ width: `${ratio}%` }}
                       />
                     </div>
-                    <p className="text-[11px] text-slate-400 tabular-nums">
+                    <p className="text-[10px] sm:text-[11px] text-slate-400 tabular-nums">
                       {ratio}% tổng chi
                     </p>
                   </div>
@@ -1041,22 +1044,22 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
         </div>
 
         {/* Cột phải (1 phần): Cân bằng chi tiêu & Lịch sử thanh toán */}
-        <div className="space-y-5">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3.5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Coins className="w-4 h-4 text-teal-700" />
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+        <div className="space-y-3.5 sm:space-y-5 min-w-0">
+          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-2xs space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Coins className="w-4 h-4 text-teal-700 shrink-0" />
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 truncate">
                   Cân bằng chi tiêu (Ai nợ ai)
                 </h3>
               </div>
-              <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-700 tabular-nums">
-                {memberLedger.remainingTransfers.length} khoản cần chuyển
+              <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-700 tabular-nums shrink-0">
+                {memberLedger.remainingTransfers.length} khoản
               </span>
             </div>
 
             {memberLedger.remainingTransfers.length === 0 ? (
-              <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/40 p-3.5 text-center space-y-1">
+              <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/40 p-3 text-center space-y-1">
                 <CheckCircle2 className="w-5 h-5 text-emerald-600 mx-auto" />
                 <p className="text-xs font-bold text-emerald-800">
                   Tất cả công nợ đã cân bằng!
@@ -1066,11 +1069,11 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                 </p>
               </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 {memberLedger.remainingTransfers.map((t, idx) => (
                   <div
                     key={`${t.from}-${t.to}-${idx}`}
-                    className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 space-y-2"
+                    className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 sm:p-3 space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-1.5 font-bold text-slate-800 min-w-0">
@@ -1101,7 +1104,7 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
               </div>
             )}
 
-            <div className="pt-2 border-t border-slate-100 space-y-2">
+            <div className="pt-2 border-t border-slate-100 space-y-1.5">
               <p className="text-[11px] font-bold text-slate-500">
                 Số dư từng thành viên
               </p>
@@ -1138,7 +1141,7 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
+          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-2xs space-y-2.5">
             <div className="flex items-center gap-2">
               <History className="w-4 h-4 text-slate-600" />
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
@@ -1189,6 +1192,21 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
           </div>
         </div>
       </div>
+
+    <DeleteConfirmModal
+      isOpen={Boolean(pendingDeleteExpense)}
+      onClose={() => setPendingDeleteExpense(null)}
+      onConfirm={async () => {
+        if (!pendingDeleteExpense) return;
+        const targetId = pendingDeleteExpense.id;
+        setPendingDeleteExpense(null);
+        await handleRemoveExpense(targetId);
+      }}
+      title="XÁC NHẬN XÓA KHOẢN CHI"
+      description={`Bạn có chắc muốn xóa khoản chi "${pendingDeleteExpense?.title}"?`}
+      warningText="Số dư chi tiêu và bảng cân bằng công nợ của nhóm sẽ được cập nhật lại."
+      confirmLabel="Xóa khoản chi"
+    />
 
       {/* Modal thêm / chỉnh sửa khoản chi */}
       <AddExpenseModal

@@ -121,38 +121,38 @@ export default function Home() {
   return (
     <div
       style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-      className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]"
+      className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A] overflow-x-hidden"
     >
       <Navbar />
 
-      <main className="flex-1 w-full max-w-[1280px] mx-auto px-6 sm:px-10 py-12 sm:py-16 space-y-16">
+      <main className="flex-1 w-full max-w-[1280px] min-w-0 mx-auto px-4 sm:px-10 py-8 sm:py-16 space-y-10 sm:space-y-16">
         {/* 1. Hero Section */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          <div className="lg:col-span-7 space-y-6 text-left">
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 items-center">
+          <div className="lg:col-span-7 min-w-0 space-y-5 sm:space-y-6 text-left">
             {loggedIn && user?.username ? (
               <p className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-3.5 py-1.5 text-xs font-bold text-[#0F766E]">
-                <Compass className="w-3.5 h-3.5" />
+                <Compass className="w-3.5 h-3.5 shrink-0" />
                 <span>Xin chào, {user.username} — Sẵn sàng cho hành trình tiếp theo</span>
               </p>
             ) : (
               <p className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-600">
-                <Compass className="w-3.5 h-3.5 text-[#14B8A6]" />
+                <Compass className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
                 <span>Nền tảng lập kế hoạch du lịch đồng bộ cho người Việt</span>
               </p>
             )}
 
-            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#0F172A] leading-[1.15]">
+            <h1 className="text-[28px] sm:text-5xl font-extrabold tracking-tight text-[#0F172A] leading-[1.18]">
               Lên kế hoạch chuyến đi, khám phá trọn vẹn từng điểm đến
             </h1>
 
-            <p className="text-base sm:text-lg leading-relaxed text-[#64748B] max-w-2xl">
+            <p className="text-sm sm:text-lg leading-relaxed text-[#64748B] max-w-2xl">
               Tìm kiếm địa điểm thực tế khắp 34 tỉnh thành, sắp xếp lịch trình kéo thả trực tiếp trên bản đồ, tối ưu quãng đường di chuyển và quản lý ngân sách trong một không gian thống nhất.
             </p>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
               <Link
                 href="/explore"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#14B8A6] hover:bg-[#0D9488] px-6 text-sm font-bold text-white shadow-sm transition-colors"
+                className="inline-flex h-11 sm:h-12 items-center justify-center gap-2 rounded-xl bg-[#14B8A6] hover:bg-[#0D9488] px-6 text-sm font-bold text-white shadow-sm transition-colors"
               >
                 <Compass className="w-4 h-4" />
                 <span>Khám phá điểm đến</span>
@@ -162,7 +162,7 @@ export default function Home() {
               {loggedIn ? (
                 <Link
                   href="/my-trips"
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-6 text-sm font-bold text-[#0F172A] transition-colors"
+                  className="inline-flex h-11 sm:h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-6 text-sm font-bold text-[#0F172A] transition-colors"
                 >
                   <CalendarRange className="w-4 h-4 text-[#0F766E]" />
                   <span>Chuyến đi của tôi</span>
@@ -170,7 +170,7 @@ export default function Home() {
               ) : (
                 <Link
                   href="/login"
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-6 text-sm font-bold text-[#0F172A] transition-colors"
+                  className="inline-flex h-11 sm:h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-6 text-sm font-bold text-[#0F172A] transition-colors"
                 >
                   <LogIn className="w-4 h-4 text-[#0F766E]" />
                   <span>Đăng nhập tài khoản</span>
@@ -180,11 +180,11 @@ export default function Home() {
           </div>
 
           {/* Hình ảnh trực quan bên phải */}
-          <div className="lg:col-span-5">
-            <div className="grid grid-cols-2 gap-3.5">
+          <div className="lg:col-span-5 min-w-0">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <Link
                 href="/explore?destinationId=37&province=Ninh%20B%C3%ACnh"
-                className="relative h-64 rounded-[22px] overflow-hidden border border-[#E2E8F0] bg-white group"
+                className="relative h-48 sm:h-64 rounded-[22px] overflow-hidden border border-[#E2E8F0] bg-white group min-w-0"
               >
                 <img
                   src="https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=800&q=80"
@@ -203,10 +203,10 @@ export default function Home() {
                 </div>
               </Link>
 
-              <div className="flex flex-col gap-3.5">
+              <div className="grid grid-cols-2 sm:grid-cols-1 gap-3.5 min-w-0">
                 <Link
                   href="/explore?destinationId=68&province=L%C3%A2m%20%C4%90%E1%BB%93ng"
-                  className="relative h-[121px] rounded-[20px] overflow-hidden border border-[#E2E8F0] bg-white group"
+                  className="relative h-32 sm:h-[121px] rounded-[20px] overflow-hidden border border-[#E2E8F0] bg-white group min-w-0"
                 >
                   <img
                     src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80"
@@ -214,14 +214,14 @@ export default function Home() {
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-900/75 via-slate-900/10 to-transparent" />
-                  <p className="absolute bottom-2.5 left-3 text-xs font-extrabold text-white">
+                  <p className="absolute bottom-2.5 left-3 right-2 text-xs font-extrabold text-white truncate">
                     Lâm Đồng • Đà Lạt
                   </p>
                 </Link>
 
                 <Link
                   href="/explore?destinationId=48&province=%C4%90%C3%A0%20N%E1%BA%B5ng"
-                  className="relative h-[121px] rounded-[20px] overflow-hidden border border-[#E2E8F0] bg-white group"
+                  className="relative h-32 sm:h-[121px] rounded-[20px] overflow-hidden border border-[#E2E8F0] bg-white group min-w-0"
                 >
                   <img
                     src="https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=800&q=80"
@@ -229,7 +229,7 @@ export default function Home() {
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-900/75 via-slate-900/10 to-transparent" />
-                  <p className="absolute bottom-2.5 left-3 text-xs font-extrabold text-white">
+                  <p className="absolute bottom-2.5 left-3 right-2 text-xs font-extrabold text-white truncate">
                     Đà Nẵng • Biển & Cầu Vàng
                   </p>
                 </Link>
@@ -239,10 +239,10 @@ export default function Home() {
         </section>
 
         {/* 2. Dải số liệu thực của nền tảng */}
-        <section className="rounded-[22px] border border-[#E2E8F0] bg-white px-6 py-6 grid grid-cols-2 lg:grid-cols-4 gap-6">
+        <section className="rounded-[22px] border border-[#E2E8F0] bg-white px-4 sm:px-6 py-5 sm:py-6 grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
           {PLATFORM_METRICS.map((metric) => (
-            <div key={metric.label} className="space-y-1">
-              <p className="text-2xl sm:text-3xl font-extrabold text-[#0F766E] tabular-nums tracking-tight">
+            <div key={metric.label} className="space-y-1 min-w-0">
+              <p className="text-xl sm:text-3xl font-extrabold text-[#0F766E] tabular-nums tracking-tight">
                 {metric.value}
               </p>
               <p className="text-xs font-semibold text-[#64748B]">{metric.label}</p>
@@ -251,31 +251,31 @@ export default function Home() {
         </section>
 
         {/* 3. Điểm đến nổi bật */}
-        <section className="space-y-6">
+        <section className="space-y-5 sm:space-y-6">
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 className="text-2xl font-extrabold text-[#0F172A] tracking-tight">
+            <div className="min-w-0">
+              <h2 className="text-xl sm:text-2xl font-extrabold text-[#0F172A] tracking-tight">
                 Điểm đến nổi bật
               </h2>
-              <p className="text-sm text-[#64748B] mt-1">
+              <p className="text-xs sm:text-sm text-[#64748B] mt-1">
                 Chọn nhanh một tỉnh thành để duyệt hàng nghìn địa điểm đã xếp hạng sẵn sàng đưa vào lịch trình.
               </p>
             </div>
             <Link
               href="/explore"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F766E] hover:text-[#14B8A6] transition-colors"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F766E] hover:text-[#14B8A6] transition-colors shrink-0"
             >
               <span>Xem tất cả 34 tỉnh thành</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
             {FEATURED_DESTINATIONS.map((dest) => (
               <Link
                 key={dest.provinceCode}
                 href={`/explore?destinationId=${dest.provinceCode}&province=${encodeURIComponent(dest.name)}`}
-                className="group relative h-[200px] rounded-[22px] overflow-hidden border border-[#E2E8F0] bg-white"
+                className="group relative h-[185px] sm:h-[200px] rounded-[22px] overflow-hidden border border-[#E2E8F0] bg-white min-w-0"
               >
                 <img
                   src={dest.imageUrl}
@@ -294,7 +294,7 @@ export default function Home() {
                   {dest.poiLabel}
                 </div>
                 <div className="absolute bottom-4 left-4 right-4 text-white">
-                  <h3 className="text-lg font-extrabold tracking-tight">{dest.name}</h3>
+                  <h3 className="text-base sm:text-lg font-extrabold tracking-tight">{dest.name}</h3>
                   <p className="text-xs text-slate-200 mt-0.5 truncate">{dest.subtitle}</p>
                 </div>
               </Link>
@@ -303,31 +303,31 @@ export default function Home() {
         </section>
 
         {/* 4. Tính năng đồng bộ theo 4 tab Workspace */}
-        <section className="space-y-6">
+        <section className="space-y-4 sm:space-y-6">
           <div>
-            <h2 className="text-2xl font-extrabold text-[#0F172A] tracking-tight">
+            <h2 className="text-lg sm:text-2xl font-extrabold text-[#0F172A] tracking-tight">
               Đầy đủ công cụ trong một không gian làm việc
             </h2>
-            <p className="text-sm text-[#64748B] mt-1">
+            <p className="text-xs sm:text-sm text-[#64748B] mt-1">
               Mọi thông tin chuyến đi của bạn luôn được sắp xếp khoa học và đồng bộ theo từng tab.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
             {WORKSPACE_MODULES.map((mod) => {
               const IconComponent = mod.icon;
               return (
                 <div
                   key={mod.title}
-                  className="rounded-[22px] border border-[#E2E8F0] bg-white p-6 flex flex-col gap-3.5"
+                  className="rounded-[18px] sm:rounded-[22px] border border-[#E2E8F0] bg-white p-3.5 sm:p-6 flex flex-col gap-2 sm:gap-3.5 min-w-0"
                 >
-                  <div className="w-11 h-11 rounded-xl bg-teal-50 text-[#0F766E] flex items-center justify-center">
-                    <IconComponent className="w-5 h-5 stroke-[2.2]" />
+                  <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl bg-teal-50 text-[#0F766E] flex items-center justify-center shrink-0">
+                    <IconComponent className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.2]" />
                   </div>
-                  <h3 className="text-base font-extrabold text-[#0F172A]">
+                  <h3 className="text-xs sm:text-base font-extrabold text-[#0F172A] leading-snug">
                     {mod.title}
                   </h3>
-                  <p className="text-xs text-[#64748B] leading-relaxed">
+                  <p className="text-[11px] sm:text-xs text-[#64748B] leading-relaxed line-clamp-2 sm:line-clamp-none">
                     {mod.description}
                   </p>
                 </div>
@@ -335,6 +335,7 @@ export default function Home() {
             })}
           </div>
         </section>
+
       </main>
     </div>
   );
