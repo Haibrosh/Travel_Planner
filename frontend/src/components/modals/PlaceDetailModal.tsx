@@ -117,6 +117,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
         <img
           src={displayImage}
           alt={displayTitle}
+          referrerPolicy="no-referrer"
           onError={(e) => {
             setFailedImageSrc(displayImage);
             if (e.currentTarget.src !== fallbackImage) {

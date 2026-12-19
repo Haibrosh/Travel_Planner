@@ -50,6 +50,7 @@ export const ExploreCard: React.FC<ExploreCardProps> = ({
           src={imageUrl || fallbackImg}
           alt={title}
           loading="lazy"
+          referrerPolicy="no-referrer"
           onError={(e) => {
             if (e.currentTarget.src !== fallbackImg) {
               e.currentTarget.src = fallbackImg;

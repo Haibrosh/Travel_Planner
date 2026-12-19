@@ -312,6 +312,7 @@ function SortableItineraryCard({
           src={resolvedImgSrc}
           alt={place.name}
           loading="lazy"
+          referrerPolicy="no-referrer"
           draggable={false}
           onError={(e) => {
             onPhotoError?.(place.photoUrl);
@@ -1128,6 +1129,7 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
                               : place.photoUrl
                           }
                           alt={place.name}
+                          referrerPolicy="no-referrer"
                           draggable={false}
                           onError={(e) => {
                             handlePhotoError(place.photoUrl);
@@ -1260,6 +1262,7 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
                           }
                           alt={place.name}
                           loading="lazy"
+                          referrerPolicy="no-referrer"
                           draggable={false}
                           onError={(e) => {
                             handlePhotoError(place.photoUrl);
@@ -1343,6 +1346,7 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
                       <img
                         src={dragImgSrc}
                         alt={dragPlace.name}
+                        referrerPolicy="no-referrer"
                         draggable={false}
                         onError={(e) => {
                           handlePhotoError(dragPlace.photoUrl);
