@@ -10,7 +10,9 @@ export const authService = {
     const response = await axiosClient.post<AuthResponse>('/auth/login', data);
     const authData = response as unknown as AuthResponse;
 
+    const resolvedId = authData.userId ?? authData.id;
     const user: UserInfo = {
+      ...(resolvedId !== undefined && resolvedId !== null ? { id: resolvedId } : {}),
       email: authData.email,
       username: authData.username,
       role: authData.role,

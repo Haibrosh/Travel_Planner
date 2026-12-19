@@ -75,6 +75,10 @@ export interface OptimizationResult {
   distanceBeforeKm: number;
   distanceAfterKm: number;
   distanceSavedKm: number;
+  realDistanceKm?: number;
+  durationMinutes?: number;
+  fallbackUsed?: boolean;
+  routingSource?: string;
 }
 
 interface ItemMetaOverride {
@@ -750,6 +754,18 @@ export const itineraryService = {
       distanceBeforeKm: Number(raw.distanceBeforeKm ?? 0),
       distanceAfterKm: Number(raw.distanceAfterKm ?? raw.totalDistanceKm ?? 0),
       distanceSavedKm: Number(raw.distanceSavedKm ?? 0),
+      realDistanceKm:
+        raw.realDistanceKm !== undefined && raw.realDistanceKm !== null
+          ? Number(raw.realDistanceKm)
+          : undefined,
+      durationMinutes:
+        raw.durationMinutes !== undefined && raw.durationMinutes !== null
+          ? Number(raw.durationMinutes)
+          : undefined,
+      fallbackUsed:
+        typeof raw.fallbackUsed === 'boolean' ? raw.fallbackUsed : undefined,
+      routingSource:
+        typeof raw.routingSource === 'string' ? raw.routingSource : undefined,
     };
   },
 
