@@ -1,10 +1,13 @@
 package com.travel.planner.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.travel.planner.security.CorsOriginValidator;
 import com.travel.planner.security.WebSocketAuthInterceptor;
 import com.travel.planner.service.TripPresence;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.messaging.converter.DefaultContentTypeResolver;
 import org.springframework.messaging.converter.MappingJackson2MessageConverter;
 import org.springframework.messaging.converter.MessageConverter;
@@ -34,6 +37,10 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private final WebSocketAuthInterceptor webSocketAuthInterceptor;
     private final TripPresence tripPresence;
     private final ObjectMapper objectMapper;
+    private final Environment environment;
+
+    @Value("${app.cors.allowed-origins:http://localhost:3000}")
+    private String allowedOrigins;
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
@@ -46,8 +53,11 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         registry.setPreserveReceiveOrder(true);
+        List<String> origins = CorsOriginValidator.resolveAllowedOrigins(
+                allowedOrigins,
+                CorsOriginValidator.isProductionProfile(environment));
         registry.addEndpoint("/ws")
-                .setAllowedOriginPatterns("*")
+                .setAllowedOrigins(origins.toArray(String[]::new))
                 .withSockJS();
     }
 

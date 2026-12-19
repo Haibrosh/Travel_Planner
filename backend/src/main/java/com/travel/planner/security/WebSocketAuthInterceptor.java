@@ -1,5 +1,6 @@
 package com.travel.planner.security;
 
+import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.Message;
@@ -11,6 +12,7 @@ import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Component;
 
 /**
@@ -38,6 +40,7 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
     private static final String APP_TRIPS_PREFIX = "/app/trips/";
     private static final String TOPIC_USERS_PREFIX = "/topic/users/";
     private static final String USER_DESTINATION_PREFIX = "/user/";
+    private static final String QUEUE_PREFIX = "/queue/";
     private static final String NOTIFICATIONS_SUFFIX = "/notifications";
 
     private final JwtService jwtService;
@@ -85,35 +88,51 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
 
         String token = authHeader.substring(7);
 
+        String username;
         try {
-            String username = jwtService.extractUsername(token);
-            UserDetails userDetails = userDetailsService.loadUserByUsername(username);
-
-            if (!jwtService.isTokenValid(token, userDetails)) {
-                log.warn("WebSocket CONNECT bị từ chối: JWT không hợp lệ cho user '{}'", username);
-                throw new IllegalArgumentException("JWT token không hợp lệ hoặc đã hết hạn.");
-            }
-
-            if (!userDetails.isAccountNonLocked() || !userDetails.isEnabled()) {
-                log.warn("WebSocket CONNECT bị từ chối: tài khoản '{}' đã bị khóa", username);
-                throw new IllegalArgumentException("Tài khoản đã bị khóa hoặc vô hiệu hóa.");
-            }
-
-            // Gắn Authentication vào accessor → tất cả các frame trong session này
-            // đều có thể truy xuất Principal thông qua accessor.getUser()
-            UsernamePasswordAuthenticationToken authToken =
-                    new UsernamePasswordAuthenticationToken(
-                            userDetails,
-                            null,
-                            userDetails.getAuthorities()
-                    );
-            accessor.setUser(authToken);
-
-            log.info("WebSocket CONNECT thành công cho user '{}'", username);
-        } catch (Exception e) {
-            log.error("WebSocket CONNECT lỗi xác thực JWT: {}", e.getMessage());
-            throw new IllegalArgumentException("Xác thực JWT thất bại: " + e.getMessage());
+            username = jwtService.extractUsername(token);
+        } catch (JwtException | IllegalArgumentException e) {
+            log.warn("WebSocket CONNECT bị từ chối: JWT không hợp lệ hoặc đã hết hạn");
+            throw new IllegalArgumentException("JWT token không hợp lệ hoặc đã hết hạn.");
         }
+
+        if (username == null || username.isBlank() || JwtService.INVITE_TOKEN_SUBJECT.equals(username)) {
+            log.warn("WebSocket CONNECT bị từ chối: JWT thiếu subject hoặc là invite token");
+            throw new IllegalArgumentException("JWT token không hợp lệ hoặc đã hết hạn.");
+        }
+
+        UserDetails userDetails;
+        try {
+            userDetails = userDetailsService.loadUserByUsername(username);
+        } catch (UsernameNotFoundException e) {
+            log.warn("WebSocket CONNECT bị từ chối: không tìm thấy tài khoản cho token");
+            throw new IllegalArgumentException("JWT token không hợp lệ hoặc đã hết hạn.");
+        } catch (RuntimeException e) {
+            log.error("WebSocket CONNECT lỗi hệ thống khi xác thực JWT", e);
+            throw new IllegalArgumentException("Không thể xác thực kết nối lúc này. Vui lòng thử lại sau.");
+        }
+
+        if (!jwtService.isTokenValid(token, userDetails)) {
+            log.warn("WebSocket CONNECT bị từ chối: JWT không hợp lệ cho user '{}'", username);
+            throw new IllegalArgumentException("JWT token không hợp lệ hoặc đã hết hạn.");
+        }
+
+        if (!userDetails.isAccountNonLocked() || !userDetails.isEnabled()) {
+            log.warn("WebSocket CONNECT bị từ chối: tài khoản '{}' đã bị khóa", username);
+            throw new IllegalArgumentException("Tài khoản đã bị khóa hoặc vô hiệu hóa.");
+        }
+
+        // Gắn Authentication vào accessor → tất cả các frame trong session này
+        // đều có thể truy xuất Principal thông qua accessor.getUser()
+        UsernamePasswordAuthenticationToken authToken =
+                new UsernamePasswordAuthenticationToken(
+                        userDetails,
+                        null,
+                        userDetails.getAuthorities()
+                );
+        accessor.setUser(authToken);
+
+        log.info("WebSocket CONNECT thành công cho user '{}'", username);
     }
 
     // ===================== SUBSCRIBE: Kiểm tra quyền truy cập Trip =====================
@@ -146,6 +165,9 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
             throw new IllegalArgumentException("Kênh sự kiện chuyến đi chỉ nhận dữ liệu từ máy chủ.");
         }
         if (destination != null && destination.startsWith(TOPIC_USERS_PREFIX)) {
+            throw new IllegalArgumentException("Kênh thông báo cá nhân chỉ nhận dữ liệu từ máy chủ.");
+        }
+        if (destination != null && (destination.startsWith(USER_DESTINATION_PREFIX) || destination.startsWith(QUEUE_PREFIX))) {
             throw new IllegalArgumentException("Kênh thông báo cá nhân chỉ nhận dữ liệu từ máy chủ.");
         }
         authorizeTripDestination(

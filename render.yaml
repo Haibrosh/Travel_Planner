@@ -19,6 +19,7 @@ services:
       paths:
         - backend/**
     envVars:
+      # Dùng 'staging' khi thử nghiệm (bật Swagger), đổi sang 'prod' khi lên Production (tắt Swagger, khóa chặt CORS HTTPS & JWT_SECRET)
       - key: SPRING_PROFILES_ACTIVE
         value: staging
       # --- Kết nối Aiven PostgreSQL (lấy trong Aiven Console > Service > Overview) ---
@@ -32,8 +33,17 @@ services:
         sync: false
       - key: DB_PASS
         sync: false
-      # --- Bảo mật & CORS ---
+      # --- Bảo mật & CORS (Production: đặt đúng domain Vercel HTTPS, VD: https://<ten-du-an>.vercel.app) ---
       - key: JWT_SECRET
         generateValue: true
       - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      # --- Cloudinary (Upload ảnh trong chat nhóm) ---
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
         sync: false

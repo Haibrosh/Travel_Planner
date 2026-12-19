@@ -54,3 +54,13 @@ Trong log Render, Flyway sẽ in `Successfully applied 1 migration ... v8` (lầ
 - **DB Aiven dùng chung cả team**: profile `staging` giới hạn pool còn 5 connection (`DB_POOL_SIZE`) để không chiếm hết connection của Aiven free.
 - Flyway chạy khi app khởi động, nên migration mới merge vào branch deploy sẽ được áp dụng lên DB Aiven dùng chung. Hãy test migration ở local trước khi merge.
 - RAM 512MB: JVM đã được tinh chỉnh qua `JAVA_OPTS` trong Dockerfile; muốn ghi đè thì thêm biến `JAVA_OPTS` trên Render.
+
+## 6. Chuyển sang Production (`SPRING_PROFILES_ACTIVE=prod`)
+
+Khi chốt domain Frontend chính thức trên Vercel, chuyển service Render sang chế độ Production bằng cách cập nhật các biến môi trường:
+
+1. `SPRING_PROFILES_ACTIVE=prod`
+2. `CORS_ALLOWED_ORIGINS=https://<domain-vercel-chinh-thuc>.vercel.app` (chỉ chấp nhận URL `https://` chính xác, không dùng `*`, không giữ `http://localhost:3000` — app sẽ từ chối khởi động nếu sai).
+3. `FRONTEND_URL=https://<domain-vercel-chinh-thuc>.vercel.app` (dùng để sinh link mời cộng tác `/trips/join?token=...`).
+4. `JWT_SECRET`: bắt buộc tạo chuỗi bí mật riêng tối thiểu 32 bytes (256-bit), không dùng giá trị mặc định của môi trường dev.
+5. Swagger UI và OpenAPI docs tự động tắt trên `prod` (`SWAGGER_ENABLED=false`), `GlobalExceptionHandler` và `/error` ẩn toàn bộ stack trace.

@@ -19,6 +19,13 @@ spring:
 server:
   # Render đứng sau proxy HTTPS -> tôn trọng header X-Forwarded-* (Swagger sinh URL https đúng)
   forward-headers-strategy: framework
+  error:
+    include-stacktrace: never
+    include-exception: false
+    include-message: never
+    include-binding-errors: never
+    whitelabel:
+      enabled: false
 
 logging:
   level:
