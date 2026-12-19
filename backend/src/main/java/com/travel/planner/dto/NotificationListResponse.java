@@ -17,6 +17,7 @@ import java.util.Map;
 @AllArgsConstructor
 public class NotificationListResponse {
 
+    private Long recipientId;
     private List<NotificationResponse> items;
     private long totalUnread;
     private Map<Long, Long> unreadByTripId;

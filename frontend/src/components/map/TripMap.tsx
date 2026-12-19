@@ -65,27 +65,29 @@ function RouteAttribution() {
   return null;
 }
 
-function FitBoundsController({ places, tripCoordinates, dayKey, ready, reset }: {
+function FitBoundsController({ places, tripCoordinates, dayKey, ready, reset, visible }: {
   places: Place[];
   tripCoordinates?: L.LatLngTuple[];
   dayKey: string;
   ready: boolean;
   reset: number;
+  visible?: boolean;
 }) {
   const map = useMap();
-  const lastFit = useRef<{ dayKey: string; reset: number; hasPoints: boolean } | null>(null);
+  const lastFit = useRef<{ dayKey: string; reset: number; count: number } | null>(null);
+  const wasZeroSizeRef = useRef(false);
+  const pointsRef = useRef<L.LatLngTuple[]>([]);
+
+  const currentPoints = useMemo<L.LatLngTuple[]>(
+    () => places.map<L.LatLngTuple>((place) => [place.lat, place.lng]),
+    [places]
+  );
 
   useEffect(() => {
-    if (!ready) return;
-    const previous = lastFit.current;
-    if (previous?.dayKey === dayKey && previous.reset === reset
-      && (previous.hasPoints || places.length === 0)) return;
+    pointsRef.current = currentPoints;
+  }, [currentPoints]);
 
-    const manualReset = previous !== null && previous.reset !== reset;
-    const points = manualReset && tripCoordinates?.length
-      ? tripCoordinates
-      : places.map<L.LatLngTuple>((place) => [place.lat, place.lng]);
-    lastFit.current = { dayKey, reset, hasPoints: points.length > 0 };
+  const applyView = useCallback((points: L.LatLngTuple[]) => {
     if (points.length === 0) {
       map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
     } else if (points.length === 1) {
@@ -93,7 +95,87 @@ function FitBoundsController({ places, tripCoordinates, dayKey, ready, reset }: 
     } else {
       map.fitBounds(L.latLngBounds(points), { padding: [48, 48], maxZoom: 16 });
     }
-  }, [places, tripCoordinates, dayKey, ready, reset, map]);
+  }, [map]);
+
+  // Theo dõi khi khung bản đồ chuyển từ ẩn (hidden trên mobile: 0x0) sang hiển thị
+  useEffect(() => {
+    const container = map.getContainer();
+    if (!container || typeof ResizeObserver === 'undefined') return;
+
+    const initialRect = container.getBoundingClientRect();
+    wasZeroSizeRef.current = initialRect.width === 0 || initialRect.height === 0;
+
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      const { width, height } = entry.contentRect;
+      if (width === 0 || height === 0) {
+        wasZeroSizeRef.current = true;
+        return;
+      }
+      map.invalidateSize({ animate: false });
+      if (wasZeroSizeRef.current) {
+        wasZeroSizeRef.current = false;
+        if (pointsRef.current.length > 0) {
+          applyView(pointsRef.current);
+        }
+      }
+    });
+
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [map, applyView]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const frameId = requestAnimationFrame(() => {
+      map.invalidateSize({ animate: false });
+      if (pointsRef.current.length > 0) {
+        applyView(pointsRef.current);
+      }
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [visible, map, applyView]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const container = map.getContainer();
+    if (container) {
+      const rect = container.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) {
+        wasZeroSizeRef.current = true;
+        return;
+      }
+    }
+
+    const previous = lastFit.current;
+    const manualReset = previous !== null && previous.reset !== reset;
+    const dayChanged = previous === null || previous.dayKey !== dayKey;
+    const countChanged = previous !== null && previous.count !== currentPoints.length;
+
+    // Không giật khung nhìn khi chỉ kéo thả đổi thứ tự (cùng số điểm & cùng ngày)
+    if (!manualReset && !dayChanged) {
+      if (!countChanged || currentPoints.length === 0) {
+        return;
+      }
+      // Nếu đã có điểm trước đó và tất cả điểm hiện tại đã nằm gọn trong khung nhìn -> giữ nguyên zoom
+      if (previous.count > 0) {
+        const bounds = map.getBounds();
+        const allInView = currentPoints.every((pt) => bounds.contains(pt));
+        if (allInView) {
+          lastFit.current = { dayKey, reset, count: currentPoints.length };
+          return;
+        }
+      }
+    }
+
+    const points = manualReset && tripCoordinates?.length
+      ? tripCoordinates
+      : currentPoints;
+    lastFit.current = { dayKey, reset, count: currentPoints.length };
+    map.invalidateSize({ animate: false });
+    applyView(points);
+  }, [currentPoints, tripCoordinates, dayKey, ready, reset, map, applyView]);
 
   return null;
 }
@@ -185,13 +267,14 @@ export interface TripMapProps {
   tripCoordinates?: L.LatLngTuple[];
   routeGroups?: MapRouteGroup[];
   ready?: boolean;
+  visible?: boolean;
   members?: OnlineMember[];
   places?: Place[];
   dayKey?: string; // truyền từ tab lịch trình; không truyền thì lấy từ useItineraryStore (prototype)
   dayColor?: string; // màu marker + Polyline của ngày đang chọn
 }
 
-export default function TripMap({ places, tripCoordinates, routeGroups, dayKey: dayKeyProp, dayColor, ready = true, members = [] }: TripMapProps) {
+export default function TripMap({ places, tripCoordinates, routeGroups, dayKey: dayKeyProp, dayColor, ready = true, visible, members = [] }: TripMapProps) {
   const [showRoute, setShowRoute] = useState(true);
   const [reset, setReset] = useState(0);
   const [hidden, setHidden] = useState<string[]>([]);
@@ -252,7 +335,7 @@ export default function TripMap({ places, tripCoordinates, routeGroups, dayKey: 
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
 
-        <FitBoundsController places={visiblePlaces} tripCoordinates={tripCoordinates} dayKey={fitKey} ready={ready} reset={reset} />
+        <FitBoundsController places={visiblePlaces} tripCoordinates={tripCoordinates} dayKey={fitKey} ready={ready} reset={reset} visible={visible} />
         <SelectedMarkerSync places={visiblePlaces} selectedId={activeSelectedId} markerRefs={markerRefs} />
 
         {showRoute && groups.some((group) => group.places.length > 1) && <RouteAttribution />}
@@ -284,7 +367,7 @@ export default function TripMap({ places, tripCoordinates, routeGroups, dayKey: 
           </span>
         ))}
       </div>
-      <div className="absolute bottom-7 left-3 z-[500] flex flex-wrap items-end gap-1 rounded-lg bg-white p-1.5 text-xs font-semibold text-slate-800 shadow">
+      <div className="absolute bottom-7 left-3 z-[500] flex max-w-[calc(100%-24px)] flex-wrap items-end gap-1 rounded-lg bg-white/95 p-1.5 text-xs font-semibold text-slate-800 shadow backdrop-blur-xs">
         <button type="button" className="rounded px-2 py-1 hover:bg-slate-100" aria-pressed={showRoute}
           onClick={() => setShowRoute(v => !v)}>{showRoute ? 'Ẩn lộ trình' : 'Hiện lộ trình'}</button>
         <button type="button" className="rounded px-2 py-1 hover:bg-slate-100"

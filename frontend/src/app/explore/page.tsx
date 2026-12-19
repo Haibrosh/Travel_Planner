@@ -14,7 +14,9 @@ import { PROVINCES_LIST } from '@/mocks/exploreData';
 import { useDestinations, usePlaces } from '@/hooks/usePlaces';
 import { useMyTrips } from '@/hooks/useTrips';
 import { useAddItineraryItemMutation } from '@/hooks/useItinerary';
+import { authService } from '@/services/auth.service';
 import { getPlaceFallbackImage } from '@/services/explore.service';
+import { useAuthStore } from '@/store/useAuthStore';
 import type { Place } from '@/types/explore';
 
 function ExplorePageContent() {
@@ -112,8 +114,9 @@ function ExplorePageContent() {
     size: itemsPerPage,
   });
 
-  // 3. Lấy danh sách chuyến đi thật của user & mutation thêm vào lịch trình
-  const { data: myTrips } = useMyTrips();
+  // 3. Lấy danh sách chuyến đi thật của user (chỉ khi đã đăng nhập) & mutation thêm vào lịch trình
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const { data: myTrips } = useMyTrips({ enabled: isAuthenticated });
   const addItineraryItemMutation = useAddItineraryItemMutation();
 
   const currentPlaces = placesPage?.content ?? [];
@@ -122,6 +125,10 @@ function ExplorePageContent() {
 
   // Mở modal Thêm vào chuyến đi với đầy đủ thông tin Place từ places_v2
   const handleOpenAddToTrip = (place: Place) => {
+    if (!isAuthenticated && !authService.isAuthenticated()) {
+      router.push('/login');
+      return;
+    }
     setActivePlace(place);
     setIsAddToTripOpen(true);
   };

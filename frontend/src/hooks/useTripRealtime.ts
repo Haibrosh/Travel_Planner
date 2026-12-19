@@ -695,16 +695,27 @@ export function useTripRealtime(
     let cacheUpdates = Promise.resolve();
     const sockJsUrl = resolveSockJsUrl();
     const destination = `/topic/trips/${tripId}`;
-    const refreshItinerary = () => queryClient.invalidateQueries({
-      queryKey: ['itinerary', String(tripId)],
-    });
+    const refreshAllTripData = async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['itinerary', String(tripId)] }),
+        queryClient.invalidateQueries({ queryKey: TRIP_KEYS.detail(tripId) }),
+        queryClient.invalidateQueries({ queryKey: BUDGET_KEYS.summary(tripId) }),
+        queryClient.invalidateQueries({ queryKey: BUDGET_KEYS.expenses(tripId) }),
+        queryClient.invalidateQueries({ queryKey: BUDGET_KEYS.balances(tripId) }),
+        queryClient.invalidateQueries({ queryKey: BUDGET_KEYS.settlements(tripId) }),
+        queryClient.invalidateQueries({ queryKey: CHECKLIST_KEYS.list(tripId) }),
+        queryClient.invalidateQueries({ queryKey: COLLAB_KEYS.list(tripId) }),
+        queryClient.invalidateQueries({ queryKey: CHAT_POLL_KEYS.messages(tripId) }),
+        queryClient.invalidateQueries({ queryKey: CHAT_POLL_KEYS.polls(tripId) }),
+      ]);
+    };
 
     // Keep asynchronous place lookups and reconnect refreshes in STOMP order.
     const enqueueCacheUpdate = (update: () => Promise<void>) => {
       cacheUpdates = cacheUpdates.then(async () => {
         if (!isDisposed) await update();
       }).catch(() => {
-        if (!isDisposed) void refreshItinerary();
+        if (!isDisposed) void refreshAllTripData();
       });
     };
 
@@ -730,7 +741,7 @@ export function useTripRealtime(
       onConnect: () => {
         if (isDisposed) return;
         setStatus('connected');
-        if (connectedOnce) enqueueCacheUpdate(refreshItinerary);
+        if (connectedOnce) enqueueCacheUpdate(refreshAllTripData);
         connectedOnce = true;
 
         subscription?.unsubscribe();
@@ -840,8 +851,52 @@ export function useTripRealtime(
 
     client.activate();
 
+    let isForcingReconnect = false;
+    const triggerImmediateReconnect = () => {
+      if (isDisposed || isForcingReconnect) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      if (client.connected) return;
+      const latestToken = authService.getToken();
+      if (!latestToken) return;
+
+      isForcingReconnect = true;
+      setStatus('reconnecting');
+      void client
+        .deactivate()
+        .catch(() => {})
+        .finally(() => {
+          isForcingReconnect = false;
+          if (!isDisposed) {
+            client.activate();
+          }
+        });
+    };
+
+    const handleOffline = () => {
+      if (isDisposed) return;
+      setPresence(null);
+      setStatus('reconnecting');
+    };
+
+    const handleOnline = () => {
+      triggerImmediateReconnect();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        triggerImmediateReconnect();
+      }
+    };
+
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     return () => {
       isDisposed = true;
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       if (dismissTimerRef.current) {
         clearTimeout(dismissTimerRef.current);
         dismissTimerRef.current = null;
