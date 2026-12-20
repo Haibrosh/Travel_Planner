@@ -29,7 +29,7 @@ export const ExploreCategoryFilter: React.FC<ExploreCategoryFilterProps> = ({
   onSelectCategory,
 }) => {
   return (
-    <div className="flex items-center justify-start sm:justify-center gap-2 sm:gap-3 overflow-x-auto py-2 px-1 sm:px-4 no-scrollbar">
+    <div className="flex items-center justify-start sm:justify-center gap-2 sm:gap-3 overflow-x-auto py-2 px-1 sm:px-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
       {categories.map((cat) => {
         const isActive = activeCategory === cat.id;
         return (

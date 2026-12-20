@@ -14,6 +14,8 @@ export interface RegisterRequest {
 // ===== Response Types (khớp AuthResponse.java của Hồng) =====
 
 export interface AuthResponse {
+  userId?: number;
+  id?: number;
   token: string;
   email: string;
   username: string;

@@ -36,7 +36,18 @@ export function useNotificationsQuery(options: UseNotificationsOptions = {}) {
 
   return useQuery<NotificationListDto, Error>({
     queryKey: NOTIFICATION_KEYS.list(limit),
-    queryFn: () => notificationService.getNotifications({ limit }),
+    queryFn: async () => {
+      const data = await notificationService.getNotifications({ limit });
+      // Tự động bổ sung user.id cho các phiên đăng nhập cũ (khi AuthResponse chưa trả userId)
+      // để kênh STOMP /topic/users/{userId}/notifications hoạt động tức thì < 1s
+      if (data.recipientId !== null) {
+        const current = useAuthStore.getState().user;
+        if (current && (current.id === undefined || current.id === null)) {
+          useAuthStore.getState().patchUser({ id: data.recipientId });
+        }
+      }
+      return data;
+    },
     enabled,
     staleTime: 10 * 1000,
     refetchInterval: enabled ? (options.refetchIntervalMs ?? 15_000) : false,
@@ -62,8 +73,20 @@ export function useNotificationRealtime(enabled = true): void {
     if (!token) return;
 
     let isDisposed = false;
-    const subscriptions: StompSubscription[] = [];
+    let connectedOnce = false;
+    let subscriptions: StompSubscription[] = [];
     const sockJsUrl = resolveSockJsUrl();
+
+    const clearSubscriptions = () => {
+      for (const sub of subscriptions) {
+        try {
+          sub.unsubscribe();
+        } catch {
+          // Bỏ qua nếu kết nối đã đóng
+        }
+      }
+      subscriptions = [];
+    };
 
     const client = new Client({
       webSocketFactory: () => new SockJS(sockJsUrl),
@@ -81,6 +104,14 @@ export function useNotificationRealtime(enabled = true): void {
       },
       onConnect: () => {
         if (isDisposed) return;
+        clearSubscriptions();
+        if (connectedOnce) {
+          void queryClient.invalidateQueries({
+            queryKey: NOTIFICATION_KEYS.all,
+          });
+        }
+        connectedOnce = true;
+
         const handleIncoming = () => {
           if (isDisposed) return;
           void queryClient.invalidateQueries({
@@ -104,19 +135,51 @@ export function useNotificationRealtime(enabled = true): void {
           // Bỏ qua nếu server chưa mở kênh cá nhân (đã có polling 15s dự phòng)
         }
       },
+      onWebSocketClose: () => {
+        if (isDisposed) return;
+        subscriptions = [];
+      },
     });
 
     client.activate();
 
+    let isForcingReconnect = false;
+    const triggerImmediateReconnect = () => {
+      if (isDisposed || isForcingReconnect) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      if (client.connected) return;
+      if (!authService.getToken()) return;
+
+      isForcingReconnect = true;
+      void client
+        .deactivate()
+        .catch(() => {})
+        .finally(() => {
+          isForcingReconnect = false;
+          if (!isDisposed) {
+            client.activate();
+          }
+        });
+    };
+
+    const handleOnline = () => {
+      triggerImmediateReconnect();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        triggerImmediateReconnect();
+      }
+    };
+
+    window.addEventListener('online', handleOnline);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     return () => {
       isDisposed = true;
-      for (const sub of subscriptions) {
-        try {
-          sub.unsubscribe();
-        } catch {
-          // Bỏ qua nếu kết nối đã đóng
-        }
-      }
+      window.removeEventListener('online', handleOnline);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      clearSubscriptions();
       void client.deactivate();
     };
   }, [enabled, isAuthenticated, userId, queryClient]);
@@ -174,6 +237,7 @@ export function useMarkNotificationReadMutation() {
 
           const breakdowns = recomputeUnreadBreakdowns(nextItems, nextBaseMap);
           return {
+            ...prev,
             items: nextItems,
             totalUnread: Math.max(0, prev.totalUnread - 1),
             unreadByTripId: breakdowns.unreadByTripId,
@@ -233,6 +297,7 @@ export function useMarkTripNotificationsReadMutation() {
 
           const breakdowns = recomputeUnreadBreakdowns(nextItems, nextBaseMap);
           return {
+            ...prev,
             items: nextItems,
             totalUnread: Math.max(0, prev.totalUnread - removedCount),
             unreadByTripId: breakdowns.unreadByTripId,
@@ -280,6 +345,7 @@ export function useMarkAllNotificationsReadMutation() {
         (prev) => {
           if (!prev) return prev;
           return {
+            ...prev,
             items: prev.items.map((item) => ({ ...item, isRead: true })),
             totalUnread: 0,
             unreadByTripId: {},

@@ -170,6 +170,7 @@ public class NotificationService {
         }
 
         return NotificationListResponse.builder()
+                .recipientId(recipientId)
                 .items(items)
                 .totalUnread(totalUnread)
                 .unreadByTripId(unreadByTripId)

@@ -22,6 +22,7 @@ export interface NotificationItemDto {
 }
 
 export interface NotificationListDto {
+  recipientId: number | null;
   items: NotificationItemDto[];
   totalUnread: number;
   unreadByTripId: Record<string, number>;
@@ -75,6 +76,12 @@ export function resolveNotificationTitle(
 
   if (upper === 'CHAT_MESSAGE') {
     return `Tin nhắn mới${suffix}`;
+  }
+  if (upper.includes('POLL')) {
+    return `Bình chọn nhóm${suffix}`;
+  }
+  if (upper.includes('SETTLEMENT')) {
+    return `Thanh toán công nợ${suffix}`;
   }
   if (upper.includes('EXPENSE') || upper.includes('BUDGET')) {
     return `Cập nhật chi phí${suffix}`;
@@ -254,7 +261,17 @@ export function normalizeNotificationListDto(
       ? Number(raw.totalUnread)
       : breakdowns.totalUnread;
 
+  const explicitRecipientId =
+    raw.recipientId !== undefined && raw.recipientId !== null
+      ? Number(raw.recipientId)
+      : null;
+  const inferredRecipientId =
+    explicitRecipientId !== null && !Number.isNaN(explicitRecipientId)
+      ? explicitRecipientId
+      : (items.find((item) => item.recipientId !== null)?.recipientId ?? null);
+
   return {
+    recipientId: inferredRecipientId,
     items,
     totalUnread: Math.max(0, explicitTotal),
     unreadByTripId: breakdowns.unreadByTripId,
