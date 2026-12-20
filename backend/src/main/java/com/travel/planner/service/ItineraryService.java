@@ -12,9 +12,10 @@ import com.travel.planner.model.Trip;
 import com.travel.planner.model.User;
 import com.travel.planner.repository.ItineraryItemRepository;
 import com.travel.planner.repository.PlaceRepository;
+import com.travel.planner.repository.TripRepository;
 import com.travel.planner.security.TripSecurityService;
 import jakarta.persistence.EntityNotFoundException;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,10 +34,10 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Chức năng: Xử lý các nghiệp vụ quản lý lịch trình chi tiết của chuyến đi (Xem danh sách, Thêm, Cập nhật, Xóa, Kéo thả đổi vị trí).
+ * Chức năng: Xử lý các nghiệp vụ quản lý lịch trình chi tiết của chuyến đi (Xem
+ * danh sách, Thêm, Cập nhật, Xóa, Kéo thả đổi vị trí).
  */
 @Service
-@RequiredArgsConstructor
 public class ItineraryService {
 
     // Ngưỡng tối thiểu giữa 2 vị trí trước khi không thể chia đôi được nữa
@@ -50,6 +51,42 @@ public class ItineraryService {
     private final TripSecurityService tripSecurityService;
     private final TripEventPublisher tripEventPublisher;
     private final NotificationService notificationService;
+    private final TripRepository tripRepository;
+    private final TripSyncVersionService tripSyncVersionService;
+
+    @Autowired
+    public ItineraryService(
+            ItineraryItemRepository itineraryItemRepository,
+            PlaceRepository placeRepository,
+            TripSecurityService tripSecurityService,
+            TripEventPublisher tripEventPublisher,
+            NotificationService notificationService,
+            @Autowired(required = false) TripRepository tripRepository,
+            @Autowired(required = false) TripSyncVersionService tripSyncVersionService) {
+        this.itineraryItemRepository = itineraryItemRepository;
+        this.placeRepository = placeRepository;
+        this.tripSecurityService = tripSecurityService;
+        this.tripEventPublisher = tripEventPublisher;
+        this.notificationService = notificationService;
+        this.tripRepository = tripRepository;
+        this.tripSyncVersionService = tripSyncVersionService;
+    }
+
+    ItineraryService(
+            ItineraryItemRepository itineraryItemRepository,
+            PlaceRepository placeRepository,
+            TripSecurityService tripSecurityService,
+            TripEventPublisher tripEventPublisher,
+            NotificationService notificationService) {
+        this(
+                itineraryItemRepository,
+                placeRepository,
+                tripSecurityService,
+                tripEventPublisher,
+                notificationService,
+                null,
+                null);
+    }
 
     // Lấy danh sách tất cả địa điểm trong lịch trình theo thứ tự ngày và vị trí
     @Transactional(readOnly = true)
@@ -62,13 +99,16 @@ public class ItineraryService {
                 .toList();
     }
 
-    // Thêm địa điểm vào ngày trong lịch trình, tự động gán orderIndex ở cuối danh sách ngày đó
+    // Thêm địa điểm vào ngày trong lịch trình, tự động gán orderIndex ở cuối danh
+    // sách ngày đó
     @Transactional
     public ItineraryItemResponse addItineraryItem(Long tripId, CreateItineraryItemRequest request, User currentUser) {
         Trip trip = tripSecurityService.getTripIfMember(tripId, currentUser);
+        lockTripForItineraryWrite(tripId);
 
         Place place = placeRepository.findById(request.getPlaceId())
-                .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy địa điểm với ID: " + request.getPlaceId()));
+                .orElseThrow(
+                        () -> new EntityNotFoundException("Không tìm thấy địa điểm với ID: " + request.getPlaceId()));
 
         long totalDays = ChronoUnit.DAYS.between(trip.getStartDate(), trip.getEndDate()) + 1;
         if (request.getDayNumber() > totalDays) {
@@ -96,7 +136,7 @@ public class ItineraryService {
 
         ItineraryItem saved = itineraryItemRepository.save(item);
         ItineraryItemResponse response = ItineraryItemResponse.fromEntity(saved);
-        tripEventPublisher.publish(tripId, TripEvent.PLACE_ADDED, response,
+        publishItineraryEvent(tripId, TripEvent.PLACE_ADDED, response,
                 TripEventPublisher.resolveActor(currentUser));
         String placeName = place.getName() != null && !place.getName().isBlank() ? place.getName() : "địa điểm mới";
         notificationService.notifyTripMembers(
@@ -104,22 +144,25 @@ public class ItineraryService {
                 currentUser,
                 NotificationService.TYPE_ITINERARY_ADDED,
                 NotificationService.resolveActorName(currentUser)
-                        + " đã thêm \"" + placeName + "\" vào ngày " + request.getDayNumber() + " của lịch trình."
-        );
+                        + " đã thêm \"" + placeName + "\" vào ngày " + request.getDayNumber() + " của lịch trình.");
         return response;
     }
 
-    // Cập nhật thông tin thời gian tham quan, ghi chú (và tùy chọn đổi vị trí nếu có thông tin thứ tự)
+    // Cập nhật thông tin thời gian tham quan, ghi chú (và tùy chọn đổi vị trí nếu
+    // có thông tin thứ tự)
     @Transactional
-    public ItineraryItemResponse updateItineraryItem(Long tripId, Long itemId, UpdateItineraryItemRequest request, User currentUser) {
+    public ItineraryItemResponse updateItineraryItem(Long tripId, Long itemId, UpdateItineraryItemRequest request,
+            User currentUser) {
         Trip trip = tripSecurityService.getTripIfMember(tripId, currentUser);
+        lockTripForItineraryWrite(tripId);
 
         ItineraryItem item = itineraryItemRepository.findByItemIdAndTripIdWithPlace(itemId, tripId)
                 .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy mục lịch trình với ID: " + itemId));
 
         validateTimes(request.getStartTime(), request.getEndTime());
 
-        boolean isReorderOnly = (request.getPrevItemId() != null || request.getNextItemId() != null || request.getOrderIndex() != null)
+        boolean isReorderOnly = (request.getPrevItemId() != null || request.getNextItemId() != null
+                || request.getOrderIndex() != null)
                 && request.getStartTime() == null && request.getEndTime() == null && request.getNote() == null;
 
         if (!isReorderOnly) {
@@ -131,7 +174,8 @@ public class ItineraryService {
             itineraryItemRepository.save(item);
         }
 
-        // Nếu request có kèm theo thông tin kéo thả đổi thứ tự (sự kiện ITEM_MOVED sẽ được phát trong reorderItineraryItem)
+        // Nếu request có kèm theo thông tin kéo thả đổi thứ tự (sự kiện ITEM_MOVED sẽ
+        // được phát trong reorderItineraryItem)
         if (request.getPrevItemId() != null || request.getNextItemId() != null || request.getOrderIndex() != null) {
             ReorderItineraryItemRequest reorderRequest = ReorderItineraryItemRequest.builder()
                     .prevItemId(request.getPrevItemId())
@@ -142,7 +186,7 @@ public class ItineraryService {
         }
 
         ItineraryItemResponse response = ItineraryItemResponse.fromEntity(item);
-        tripEventPublisher.publish(tripId, TripEvent.ITEM_UPDATED, response,
+        publishItineraryEvent(tripId, TripEvent.ITEM_UPDATED, response,
                 TripEventPublisher.resolveActor(currentUser));
         String placeName = item.getPlace() != null && item.getPlace().getName() != null
                 ? item.getPlace().getName()
@@ -152,8 +196,7 @@ public class ItineraryService {
                 currentUser,
                 NotificationService.TYPE_ITINERARY_UPDATED,
                 NotificationService.resolveActorName(currentUser)
-                        + " đã cập nhật lịch trình tại \"" + placeName + "\"."
-        );
+                        + " đã cập nhật lịch trình tại \"" + placeName + "\".");
         return response;
     }
 
@@ -161,6 +204,7 @@ public class ItineraryService {
     @Transactional
     public void deleteItineraryItem(Long tripId, Long itemId, User currentUser) {
         Trip trip = tripSecurityService.getTripIfMember(tripId, currentUser);
+        lockTripForItineraryWrite(tripId);
 
         ItineraryItem item = itineraryItemRepository.findByItemIdAndTrip_TripId(itemId, tripId)
                 .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy mục lịch trình với ID: " + itemId));
@@ -169,24 +213,26 @@ public class ItineraryService {
                 ? item.getPlace().getName()
                 : "một địa điểm";
         itineraryItemRepository.delete(item);
-        tripEventPublisher.publish(tripId, TripEvent.ITEM_DELETED, itemId,
+        publishItineraryEvent(tripId, TripEvent.ITEM_DELETED, itemId,
                 TripEventPublisher.resolveActor(currentUser));
         notificationService.notifyTripMembers(
                 trip,
                 currentUser,
                 NotificationService.TYPE_ITINERARY_DELETED,
                 NotificationService.resolveActorName(currentUser)
-                        + " đã xóa \"" + placeName + "\" khỏi lịch trình."
-        );
+                        + " đã xóa \"" + placeName + "\" khỏi lịch trình.");
     }
 
-    // Thay đổi thứ tự địa điểm khi kéo thả (chia đôi orderIndex, tự rebalance khi đạt giới hạn)
+    // Thay đổi thứ tự địa điểm khi kéo thả (chia đôi orderIndex, tự rebalance khi
+    // đạt giới hạn)
     @Transactional
-    public ItineraryItemResponse reorderItineraryItem(Long tripId, Long itemId, ReorderItineraryItemRequest request, User currentUser) {
+    public ItineraryItemResponse reorderItineraryItem(Long tripId, Long itemId, ReorderItineraryItemRequest request,
+            User currentUser) {
         Trip trip = tripSecurityService.getTripIfMember(tripId, currentUser);
         if (request == null) {
             throw new IllegalArgumentException("Dữ liệu sắp xếp vị trí không được để trống.");
         }
+        lockTripForItineraryWrite(tripId);
 
         ItineraryItem item = itineraryItemRepository.findByItemIdAndTripIdWithPlace(itemId, tripId)
                 .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy mục lịch trình với ID: " + itemId));
@@ -225,24 +271,27 @@ public class ItineraryService {
                 itineraryItemRepository.save(item);
             }
         } else {
-            // Trường hợp 2: Kéo thả dựa trên vị trí liền trước (prevItemId) và liền sau (nextItemId)
+            // Trường hợp 2: Kéo thả dựa trên vị trí liền trước (prevItemId) và liền sau
+            // (nextItemId)
             ItineraryItem prevItem = null;
             if (request.getPrevItemId() != null) {
                 prevItem = itineraryItemRepository.findByItemIdAndTrip_TripId(request.getPrevItemId(), tripId)
-                        .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy địa điểm liền trước với ID: " + request.getPrevItemId()));
+                        .orElseThrow(() -> new EntityNotFoundException(
+                                "Không tìm thấy địa điểm liền trước với ID: " + request.getPrevItemId()));
             }
 
             ItineraryItem nextItem = null;
             if (request.getNextItemId() != null) {
                 nextItem = itineraryItemRepository.findByItemIdAndTrip_TripId(request.getNextItemId(), tripId)
-                        .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy địa điểm liền sau với ID: " + request.getNextItemId()));
+                        .orElseThrow(() -> new EntityNotFoundException(
+                                "Không tìm thấy địa điểm liền sau với ID: " + request.getNextItemId()));
             }
 
             applyMidpointOrRebalance(otherItems, item, prevItem, nextItem);
         }
 
         ItineraryItemResponse response = ItineraryItemResponse.fromEntity(item);
-        tripEventPublisher.publish(tripId, TripEvent.ITEM_MOVED, response,
+        publishItineraryEvent(tripId, TripEvent.ITEM_MOVED, response,
                 TripEventPublisher.resolveActor(currentUser));
         String placeName = item.getPlace() != null && item.getPlace().getName() != null
                 ? item.getPlace().getName()
@@ -252,15 +301,16 @@ public class ItineraryService {
                 currentUser,
                 NotificationService.TYPE_ITINERARY_REORDERED,
                 NotificationService.resolveActorName(currentUser)
-                        + " đã thay đổi vị trí \"" + placeName + "\" trong lịch trình."
-        );
+                        + " đã thay đổi vị trí \"" + placeName + "\" trong lịch trình.");
         return response;
     }
 
     /**
      * Cập nhật đồng bộ thứ tự hàng loạt địa điểm trong 1 giao dịch DB duy nhất.
-     * Hỗ trợ cả trường hợp đổi thứ tự trong cùng 1 ngày lẫn chuyển địa điểm sang ngày khác,
-     * đồng thời chuẩn hóa lại position_index (1.0, 2.0, 3.0...) trên các ngày bị ảnh hưởng
+     * Hỗ trợ cả trường hợp đổi thứ tự trong cùng 1 ngày lẫn chuyển địa điểm sang
+     * ngày khác,
+     * đồng thời chuẩn hóa lại position_index (1.0, 2.0, 3.0...) trên các ngày bị
+     * ảnh hưởng
      * để đảm bảo không bị trùng hoặc lệch order_index.
      */
     @Transactional
@@ -269,6 +319,7 @@ public class ItineraryService {
             List<ReorderItemRequest> requests,
             User currentUser) {
         Trip trip = tripSecurityService.getTripIfMember(tripId, currentUser);
+        lockTripForItineraryWrite(tripId);
 
         if (requests == null || requests.isEmpty()) {
             throw new IllegalArgumentException("Danh sách địa điểm cần sắp xếp không được để trống.");
@@ -283,7 +334,8 @@ public class ItineraryService {
             if (req.getItemId() == null) {
                 throw new IllegalArgumentException("ID mục lịch trình (itemId) không được để trống.");
             }
-            if (req.getOrderIndex() == null || Double.isNaN(req.getOrderIndex()) || Double.isInfinite(req.getOrderIndex())) {
+            if (req.getOrderIndex() == null || Double.isNaN(req.getOrderIndex())
+                    || Double.isInfinite(req.getOrderIndex())) {
                 throw new IllegalArgumentException("Thứ tự vị trí (orderIndex) không được để trống hoặc không hợp lệ.");
             }
             if (!requestedItemIds.add(req.getItemId())) {
@@ -306,7 +358,8 @@ public class ItineraryService {
             }
         }
 
-        // Lưu lại các ngày bị ảnh hưởng (bao gồm cả ngày nguồn cũ và ngày đích mới) để chuẩn hóa index đồng bộ
+        // Lưu lại các ngày bị ảnh hưởng (bao gồm cả ngày nguồn cũ và ngày đích mới) để
+        // chuẩn hóa index đồng bộ
         Set<Integer> affectedDays = new LinkedHashSet<>();
         Map<Long, Integer> requestOrderMap = new HashMap<>();
 
@@ -322,7 +375,8 @@ public class ItineraryService {
             item.setPositionIndex(req.getOrderIndex());
         }
 
-        // Chuẩn hóa positionIndex = 1.0, 2.0, 3.0... cho từng ngày bị ảnh hưởng để không bao giờ trùng hoặc lệch
+        // Chuẩn hóa positionIndex = 1.0, 2.0, 3.0... cho từng ngày bị ảnh hưởng để
+        // không bao giờ trùng hoặc lệch
         for (Integer day : affectedDays) {
             List<ItineraryItem> dayItems = allItems.stream()
                     .filter(item -> Objects.equals(item.getDayNumber(), day))
@@ -335,6 +389,9 @@ public class ItineraryService {
         }
 
         itineraryItemRepository.saveAll(allItems);
+        if (tripRepository != null) {
+            itineraryItemRepository.flush();
+        }
 
         allItems.sort(Comparator
                 .comparing(ItineraryItem::getDayNumber, Comparator.nullsLast(Integer::compareTo))
@@ -344,26 +401,28 @@ public class ItineraryService {
         List<ItineraryItemResponse> result = allItems.stream()
                 .map(ItineraryItemResponse::fromEntity)
                 .toList();
-        tripEventPublisher.publish(tripId, TripEvent.ITINERARY_REORDERED, result,
+        publishItineraryEvent(tripId, TripEvent.ITINERARY_REORDERED, result,
                 TripEventPublisher.resolveActor(currentUser));
         notificationService.notifyTripMembers(
                 trip,
                 currentUser,
                 NotificationService.TYPE_ITINERARY_REORDERED,
-                NotificationService.resolveActorName(currentUser) + " đã sắp xếp lại lịch trình chuyến đi."
-        );
+                NotificationService.resolveActorName(currentUser) + " đã sắp xếp lại lịch trình chuyến đi.");
         return result;
     }
 
-    // So sánh thứ tự item trong cùng một ngày đảm bảo tính bắc cầu (strict weak ordering) khi chuẩn hóa
+    // So sánh thứ tự item trong cùng một ngày đảm bảo tính bắc cầu (strict weak
+    // ordering) khi chuẩn hóa
     private int compareItemsForRebalance(
             ItineraryItem a,
             ItineraryItem b,
             Map<Long, Integer> requestOrderMap) {
         double posA = a.getPositionIndex() != null ? a.getPositionIndex() : Double.MAX_VALUE;
         double posB = b.getPositionIndex() != null ? b.getPositionIndex() : Double.MAX_VALUE;
-        if (posA == 0.0) posA = 0.0;
-        if (posB == 0.0) posB = 0.0;
+        if (posA == 0.0)
+            posA = 0.0;
+        if (posB == 0.0)
+            posB = 0.0;
 
         int posCmp = Double.compare(posA, posB);
         if (posCmp != 0) {
@@ -385,23 +444,36 @@ public class ItineraryService {
         return Comparator.nullsLast(Long::compareTo).compare(a.getItemId(), b.getItemId());
     }
 
-    // Áp dụng thuật toán chia đôi hoặc phân bố lại khi đạt giới hạn chia
+    // Áp dụng thuật toán chia đôi hoặc phân bố lại khi đạt giới hạn chia / xung đột
+    // kéo thả đồng thời
     private void applyMidpointOrRebalance(
             List<ItineraryItem> otherItems,
             ItineraryItem item,
             ItineraryItem prevItem,
-            ItineraryItem nextItem
-    ) {
+            ItineraryItem nextItem) {
+        Integer targetDay = item.getDayNumber();
+        // Nếu người khác vừa chuyển prevItem hoặc nextItem sang ngày khác, bỏ qua mốc
+        // lỗi thời đó
+        ItineraryItem effectivePrev = (prevItem != null
+                && (prevItem.getDayNumber() == null || Objects.equals(prevItem.getDayNumber(), targetDay)))
+                        ? prevItem
+                        : null;
+        ItineraryItem effectiveNext = (nextItem != null
+                && (nextItem.getDayNumber() == null || Objects.equals(nextItem.getDayNumber(), targetDay)))
+                        ? nextItem
+                        : null;
+
         // Trường hợp 2.1: Kéo vào giữa 2 item
-        if (prevItem != null && nextItem != null) {
-            double prevIndex = prevItem.getPositionIndex();
-            double nextIndex = nextItem.getPositionIndex();
+        if (effectivePrev != null && effectiveNext != null) {
+            double prevIndex = effectivePrev.getPositionIndex();
+            double nextIndex = effectiveNext.getPositionIndex();
             double diff = nextIndex - prevIndex;
 
-            if (diff < MIN_INTERVAL) {
-                // Đã chia đến nhỏ nhất không chia được nữa -> Rebalance toàn bộ index trong ngày
-                int insertPos = findItemIndex(otherItems, prevItem.getItemId()) + 1;
-                otherItems.add(insertPos, item);
+            if (nextIndex <= prevIndex || diff < MIN_INTERVAL) {
+                // Đã chia quá nhỏ hoặc hai mốc bị đảo thứ tự do kéo thả đồng thời -> Rebalance
+                // toàn bộ ngày
+                int insertPos = findItemIndex(otherItems, effectivePrev.getItemId()) + 1;
+                otherItems.add(Math.min(insertPos, otherItems.size()), item);
                 reassignAllIndices(otherItems);
             } else {
                 // Chia đôi vị trí giữa 2 item
@@ -411,9 +483,10 @@ public class ItineraryService {
             return;
         }
 
-        // Trường hợp 2.2: Kéo lên đầu danh sách ngày (prevItem == null && nextItem != null)
-        if (prevItem == null && nextItem != null) {
-            double nextIndex = nextItem.getPositionIndex();
+        // Trường hợp 2.2: Kéo lên đầu danh sách ngày (effectivePrev == null &&
+        // effectiveNext != null)
+        if (effectivePrev == null && effectiveNext != null) {
+            double nextIndex = effectiveNext.getPositionIndex();
 
             if (nextIndex <= MIN_INTERVAL) {
                 // Đã chia đến nhỏ nhất không chia được nữa -> Rebalance
@@ -427,15 +500,17 @@ public class ItineraryService {
             return;
         }
 
-        // Trường hợp 2.3: Kéo xuống cuối danh sách ngày (prevItem != null && nextItem == null)
-        if (prevItem != null && nextItem == null) {
-            double prevIndex = prevItem.getPositionIndex();
+        // Trường hợp 2.3: Kéo xuống cuối danh sách ngày (effectivePrev != null &&
+        // effectiveNext == null)
+        if (effectivePrev != null && effectiveNext == null) {
+            double prevIndex = effectivePrev.getPositionIndex();
             item.setPositionIndex(prevIndex + DEFAULT_STEP);
             itineraryItemRepository.save(item);
             return;
         }
 
-        // Trường hợp 2.4: Ngày chưa có điểm nào khác hoặc cả prevItem và nextItem đều null
+        // Trường hợp 2.4: Ngày chưa có điểm nào khác hoặc cả prevItem và nextItem đều
+        // null / lỗi thời
         if (otherItems.isEmpty()) {
             item.setPositionIndex(DEFAULT_STEP);
             itineraryItemRepository.save(item);
@@ -445,7 +520,27 @@ public class ItineraryService {
         }
     }
 
-    // Đánh số lại toàn bộ index cách đều nhau (1.0, 2.0, 3.0, ...) khi đạt giới hạn chia đôi
+    private void lockTripForItineraryWrite(Long tripId) {
+        if (tripRepository != null && tripId != null) {
+            tripRepository.findByIdForUpdate(tripId);
+        }
+    }
+
+    private Long claimItineraryVersion(Long tripId) {
+        return tripSyncVersionService != null ? tripSyncVersionService.nextItineraryVersion(tripId) : null;
+    }
+
+    private void publishItineraryEvent(Long tripId, String eventType, Object payload, String actor) {
+        Long version = claimItineraryVersion(tripId);
+        if (version != null) {
+            tripEventPublisher.publish(tripId, eventType, payload, actor, version);
+        } else {
+            tripEventPublisher.publish(tripId, eventType, payload, actor);
+        }
+    }
+
+    // Đánh số lại toàn bộ index cách đều nhau (1.0, 2.0, 3.0, ...) khi đạt giới hạn
+    // chia đôi
     private void reassignAllIndices(List<ItineraryItem> items) {
         for (int i = 0; i < items.size(); i++) {
             ItineraryItem current = items.get(i);
@@ -474,10 +569,12 @@ public class ItineraryService {
         return items.size() - 1;
     }
 
-    // Kiểm tra tính hợp lệ của thời gian (endTime >= startTime nếu cả 2 được cung cấp)
+    // Kiểm tra tính hợp lệ của thời gian (endTime >= startTime nếu cả 2 được cung
+    // cấp)
     private void validateTimes(LocalTime startTime, LocalTime endTime) {
         if (startTime != null && endTime != null && endTime.isBefore(startTime)) {
-            throw new IllegalArgumentException("Thời gian kết thúc (endTime) phải lớn hơn hoặc bằng thời gian bắt đầu (startTime).");
+            throw new IllegalArgumentException(
+                    "Thời gian kết thúc (endTime) phải lớn hơn hoặc bằng thời gian bắt đầu (startTime).");
         }
     }
 }

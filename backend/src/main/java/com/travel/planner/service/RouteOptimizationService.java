@@ -12,8 +12,10 @@ import com.travel.planner.model.Place;
 import com.travel.planner.model.Trip;
 import com.travel.planner.model.User;
 import com.travel.planner.repository.ItineraryItemRepository;
+import com.travel.planner.repository.TripRepository;
 import com.travel.planner.security.TripSecurityService;
 import com.travel.planner.util.RouteOptimizer;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -30,6 +32,7 @@ import java.util.function.Supplier;
  * (Haversine + Nearest Neighbor + 2-opt), gọi OSRM lấy hình học đường đi thật + km + thời gian di chuyển,
  * và cung cấp dữ liệu chỉ đường theo từng chặng.
  */
+@Slf4j
 @Service
 public class RouteOptimizationService {
 
@@ -39,6 +42,8 @@ public class RouteOptimizationService {
     private final NotificationService notificationService;
     private final OsrmRoutingService osrmRoutingService;
     private final PlatformTransactionManager transactionManager;
+    private final TripRepository tripRepository;
+    private final TripSyncVersionService tripSyncVersionService;
 
     @Autowired
     public RouteOptimizationService(
@@ -47,7 +52,9 @@ public class RouteOptimizationService {
             TripEventPublisher tripEventPublisher,
             NotificationService notificationService,
             OsrmRoutingService osrmRoutingService,
-            @Autowired(required = false) PlatformTransactionManager transactionManager
+            @Autowired(required = false) PlatformTransactionManager transactionManager,
+            @Autowired(required = false) TripRepository tripRepository,
+            @Autowired(required = false) TripSyncVersionService tripSyncVersionService
     ) {
         this.itineraryItemRepository = itineraryItemRepository;
         this.tripSecurityService = tripSecurityService;
@@ -55,6 +62,8 @@ public class RouteOptimizationService {
         this.notificationService = notificationService;
         this.osrmRoutingService = osrmRoutingService;
         this.transactionManager = transactionManager;
+        this.tripRepository = tripRepository;
+        this.tripSyncVersionService = tripSyncVersionService;
     }
 
     RouteOptimizationService(
@@ -70,6 +79,8 @@ public class RouteOptimizationService {
                 tripEventPublisher,
                 notificationService,
                 osrmRoutingService,
+                null,
+                null,
                 null
         );
     }
@@ -110,7 +121,8 @@ public class RouteOptimizationService {
             Trip trip,
             double distanceBeforeKm,
             double distanceAfterKm,
-            List<StopSnapshot> orderedStops
+            List<StopSnapshot> orderedStops,
+            Long syncVersion
     ) {
     }
 
@@ -154,7 +166,7 @@ public class RouteOptimizationService {
                 .routingSource(routeResult.routingSource())
                 .build();
 
-        publishOptimizationUpdates(snapshot.trip(), tripId, dayNumber, response, currentUser);
+        publishOptimizationUpdates(snapshot.trip(), tripId, dayNumber, response, currentUser, snapshot.syncVersion());
         return response;
     }
 
@@ -200,7 +212,7 @@ public class RouteOptimizationService {
                 .routingSource(routeResult.routingSource())
                 .build();
 
-        publishOptimizationUpdates(snapshot.trip(), tripId, dayNumber, response, currentUser);
+        publishOptimizationUpdates(snapshot.trip(), tripId, dayNumber, response, currentUser, snapshot.syncVersion());
         return response;
     }
 
@@ -247,6 +259,9 @@ public class RouteOptimizationService {
     private OptimizationSnapshot optimizeAndPersistInTx(Long tripId, Integer dayNumber, User currentUser) {
         Trip trip = tripSecurityService.getTripIfMember(tripId, currentUser);
         validateDayNumber(trip, dayNumber);
+        if (tripRepository != null && tripId != null) {
+            tripRepository.findByIdForUpdate(tripId);
+        }
 
         List<ItineraryItem> dayItems = itineraryItemRepository
                 .findByTripTripIdAndDayNumberOrderByPositionIndexAsc(tripId, dayNumber);
@@ -265,6 +280,10 @@ public class RouteOptimizationService {
         }
         itineraryItemRepository.saveAll(reordered);
 
+        Long syncVersion = tripSyncVersionService != null
+                ? tripSyncVersionService.nextItineraryVersion(tripId)
+                : null;
+
         List<RouteOptimizer.Coordinate> afterPoints = reordered.stream()
                 .map(RouteOptimizationService::toCoordinate)
                 .toList();
@@ -274,7 +293,7 @@ public class RouteOptimizationService {
                 .map(RouteOptimizationService::toSnapshot)
                 .toList();
 
-        return new OptimizationSnapshot(trip, beforeKm, afterKm, orderedStops);
+        return new OptimizationSnapshot(trip, beforeKm, afterKm, orderedStops, syncVersion);
     }
 
     private void publishOptimizationUpdates(
@@ -282,10 +301,22 @@ public class RouteOptimizationService {
             Long tripId,
             Integer dayNumber,
             Object payload,
-            User currentUser
+            User currentUser,
+            Long syncVersion
     ) {
-        tripEventPublisher.publish(tripId, TripEvent.ITINERARY_OPTIMIZED, payload,
-                TripEventPublisher.resolveActor(currentUser));
+        if (tripSyncVersionService != null
+                && syncVersion != null
+                && !tripSyncVersionService.isCurrentItineraryVersion(tripId, syncVersion)) {
+            log.warn("Bỏ qua broadcast ITINERARY_OPTIMIZED cũ (version={}) cho tripId={} vì đã có thao tác kéo thả mới hơn.",
+                    syncVersion, tripId);
+            return;
+        }
+        String actor = TripEventPublisher.resolveActor(currentUser);
+        if (syncVersion != null) {
+            tripEventPublisher.publish(tripId, TripEvent.ITINERARY_OPTIMIZED, payload, actor, syncVersion);
+        } else {
+            tripEventPublisher.publish(tripId, TripEvent.ITINERARY_OPTIMIZED, payload, actor);
+        }
         notificationService.notifyTripMembers(
                 trip,
                 currentUser,

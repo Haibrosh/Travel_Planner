@@ -106,6 +106,7 @@ public class SecurityConfig {
         config.setAllowedOrigins(origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "Origin", "X-Requested-With"));
+        config.setExposedHeaders(List.of("X-Trip-Sync-Version"));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L); // Cache preflight 1 giờ
 

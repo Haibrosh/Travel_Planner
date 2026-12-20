@@ -108,5 +108,10 @@ public class TripEvent {
      */
     @Builder.Default
     private Instant timestamp = Instant.now();
+
+    /**
+     * Version đồng bộ tăng đơn điệu (monotonic) theo từng chuyến đi phục vụ Last-Write-Wins (LWW).
+     */
+    private Long version;
 }
 

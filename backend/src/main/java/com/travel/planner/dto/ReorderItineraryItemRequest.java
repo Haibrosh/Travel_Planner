@@ -28,4 +28,7 @@ public class ReorderItineraryItemRequest {
 
     @Schema(description = "Giá trị orderIndex mới nếu frontend trực tiếp tính toán (optional)", example = "1.5")
     private Double orderIndex;
+
+    @Schema(description = "Client epoch timestamp (ms) phục vụ ghi nhận Last-Write-Wins", example = "1797777000000")
+    private Long clientTimestamp;
 }

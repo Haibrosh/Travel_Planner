@@ -1,7 +1,9 @@
 package com.travel.planner.repository;
 
 import com.travel.planner.model.Trip;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -69,4 +71,9 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
 
     // Kiểm tra user có phải owner của trip không (dùng cho quyền xóa trip / đổi quyền)
     boolean existsByTripIdAndOwner_UserId(Long tripId, Long ownerId);
+
+    // Khóa bản ghi chuyến đi để tuần tự hóa các thao tác kéo thả / tối ưu lịch trình đồng thời
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Trip t WHERE t.tripId = :tripId")
+    Optional<Trip> findByIdForUpdate(@Param("tripId") Long tripId);
 }
