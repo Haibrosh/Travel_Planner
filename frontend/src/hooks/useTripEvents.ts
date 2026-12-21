@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Client } from '@stomp/stompjs';
-import { useQueryClient } from '@tanstack/react-query';
+import { replaceEqualDeep, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/store/useAuthStore';
 import type { OnlineMember } from '@/types/trip';
 
@@ -8,6 +8,7 @@ const itineraryEvents = new Set([
   'PLACE_ADDED', 'ITEM_UPDATED', 'ITEM_DELETED', 'ITEM_MOVED',
   'ITINERARY_REORDERED', 'ITINERARY_OPTIMIZED',
 ]);
+const EMPTY_MEMBERS: OnlineMember[] = [];
 
 export function useTripEvents(tripId: string) {
   const queries = useQueryClient();
@@ -31,7 +32,9 @@ export function useTripEvents(tripId: string) {
         const response = await fetch(endpoint, { method: 'POST', headers });
         if (!response.ok) throw new Error('Presence unavailable');
         const members: OnlineMember[] = await response.json();
-        if (active && connected && generation === run) setPresence({tripId, members});
+        if (active && connected && generation === run) {
+          setPresence(previous => replaceEqualDeep(previous, { tripId, members }));
+        }
       } catch {
         if (active && generation === run) setPresence(null);
       } finally {
@@ -82,5 +85,5 @@ export function useTripEvents(tripId: string) {
       void client.deactivate();
     };
   }, [tripId, token, queries]);
-  return presence?.tripId === tripId ? presence.members : [];
+  return presence?.tripId === tripId ? presence.members : EMPTY_MEMBERS;
 }

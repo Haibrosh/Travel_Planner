@@ -29,7 +29,9 @@ interface PageProps {
 export default function TripWorkspacePage({ params }: PageProps) {
   const { id } = use(params);
   const { data: trip, isLoading, isError, error } = useTrip(id);
-  const { activeTab, setActiveTab, setSelectedTripId } = useTripUiStore();
+  const activeTab = useTripUiStore((s) => s.activeTab);
+  const setActiveTab = useTripUiStore((s) => s.setActiveTab);
+  const setSelectedTripId = useTripUiStore((s) => s.setSelectedTripId);
   const openInviteModal = useCollabUiStore((s) => s.openInviteModal);
 
   useEffect(() => {
@@ -93,7 +95,7 @@ export default function TripWorkspacePage({ params }: PageProps) {
   return (
     <div
       style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-      className="flex h-screen flex-col bg-[#F8FAFC] overflow-hidden"
+      className="flex h-dvh flex-col overflow-hidden bg-[#F8FAFC]"
     >
       {/* Top Navigation & Workspace Header */}
       <header className="sticky top-0 z-30 shrink-0 border-b border-slate-200/80 bg-white">
@@ -194,8 +196,10 @@ export default function TripWorkspacePage({ params }: PageProps) {
       </header>
 
       {/* Main Workspace Body */}
-      <main className="flex-1 overflow-y-auto">
-        {activeTab === 'itinerary' && <ItineraryTab trip={trip} members={members} />}
+      <main className="min-h-0 flex-1 overflow-y-auto">
+        <div className={activeTab === 'itinerary' ? 'h-full' : 'hidden'}>
+          <ItineraryTab trip={trip} members={members} active={activeTab === 'itinerary'} />
+        </div>
         {activeTab === 'budget' && <BudgetTab trip={trip} />}
         {activeTab === 'checklist' && <ChecklistTab trip={trip} />}
         {activeTab === 'collab' && <CollabTab trip={trip} />}

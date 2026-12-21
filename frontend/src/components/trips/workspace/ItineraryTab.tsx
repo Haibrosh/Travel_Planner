@@ -8,7 +8,8 @@ import {
   type DragEndEvent,
   type DragStartEvent,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCenter,
   pointerWithin,
   useDroppable,
@@ -71,7 +72,10 @@ import {
 interface ItineraryTabProps {
   trip: TripResponse;
   members: OnlineMember[];
+  active: boolean;
 }
+
+const EMPTY_ITINERARY: ItineraryItemResponse[] = [];
 
 const POOL_CATEGORIES = [
   { id: 'all', label: 'Tất cả' },
@@ -282,7 +286,7 @@ function SortableItineraryCard({
         onClick={(e) => e.stopPropagation()}
         aria-label="Kéo thả để đổi vị trí địa điểm"
         title="Kéo thả để đổi thứ tự hoặc thả vào chip Ngày phía trên"
-        className="mt-1.5 shrink-0 cursor-grab touch-none rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 active:cursor-grabbing dark:hover:bg-zinc-800"
+        className="mt-1.5 shrink-0 cursor-grab touch-none select-none [-webkit-touch-callout:none] rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 active:cursor-grabbing dark:hover:bg-zinc-800"
       >
         <GripVertical className="h-4 w-4" />
       </button>
@@ -561,8 +565,11 @@ function SortableItineraryCard({
   );
 }
 
-export default function ItineraryTab({ trip, members }: ItineraryTabProps) {
-  const { selectedDayNumber, setSelectedDayNumber } = useTripUiStore();
+export default function ItineraryTab({ trip, members, active }: ItineraryTabProps) {
+  const selectedDayNumber = useTripUiStore((s) => s.selectedDayNumber);
+  const setSelectedDayNumber = useTripUiStore((s) => s.setSelectedDayNumber);
+  const itineraryView = useTripUiStore((s) => s.itineraryView);
+  const setItineraryView = useTripUiStore((s) => s.setItineraryView);
   const selectedPlaceId = useMapStore((s) => s.selectedPlaceId);
   const setSelectedPlaceId = useMapStore((s) => s.setSelectedPlaceId);
   const setHoveredPlaceId = useMapHoverStore((s) => s.setHoveredPlaceId);
@@ -594,7 +601,8 @@ export default function ItineraryTab({ trip, members }: ItineraryTabProps) {
 
   // Cảm biến kéo thả dnd-kit (yêu cầu dịch chuyển 5px mới kích hoạt để không cản click)
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
@@ -642,14 +650,13 @@ export default function ItineraryTab({ trip, members }: ItineraryTabProps) {
 
   // Click marker trên bản đồ -> cuộn tới thẻ tương ứng trong danh sách
   useEffect(() => {
-    if (selectedPlaceId == null) return;
-    document
-      .getElementById(`workspace-itinerary-card-${selectedPlaceId}`)
-      ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [selectedPlaceId]);
+    if (selectedPlaceId == null || !active) return;
+    const card = document.getElementById(`workspace-itinerary-card-${selectedPlaceId}`);
+    if (card?.getClientRects().length) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [active, itineraryView, selectedPlaceId]);
 
   // 1. Gọi React Query lấy danh sách lịch trình của chuyến đi & các mutation Optimistic Update
-  const { data: itineraryItems = [], isLoading: isItineraryLoading } = useItineraryQuery(
+  const { data: itineraryItems = EMPTY_ITINERARY, isLoading: isItineraryLoading } = useItineraryQuery(
     trip.tripId
   );
   const addItemMutation = useAddItineraryItemMutation(trip.tripId);
@@ -953,7 +960,20 @@ export default function ItineraryTab({ trip, members }: ItineraryTabProps) {
   };
 
   return (
-    <div className="flex h-[calc(100vh-125px)] w-full overflow-hidden">
+    <div className="grid h-full w-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden md:grid-cols-[480px_minmax(0,1fr)] md:grid-rows-1 lg:grid-cols-[540px_minmax(0,1fr)]">
+      <div className="row-start-1 flex gap-1 border-b border-zinc-200 bg-white px-3 py-2 md:hidden">
+        {(['list', 'map'] as const).map((view) => (
+          <button
+            key={view}
+            type="button"
+            aria-pressed={itineraryView === view}
+            className={`flex-1 rounded-lg px-3 py-2 text-xs font-bold ${itineraryView === view ? 'bg-teal-700 text-white' : 'text-slate-600'}`}
+            onClick={() => setItineraryView(view)}
+          >
+            {view === 'list' ? 'Danh sách' : 'Bản đồ'}
+          </button>
+        ))}
+      </div>
       {/* Cột trái: Timeline lịch trình các ngày & Pool địa điểm */}
       <DndContext
         id="workspace-itinerary-dnd"
@@ -963,7 +983,7 @@ export default function ItineraryTab({ trip, members }: ItineraryTabProps) {
         onDragEnd={handleDragEnd}
         onDragCancel={() => setActiveDragItemId(null)}
       >
-        <div className="w-full md:w-[480px] lg:w-[540px] shrink-0 border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 flex flex-col overflow-y-auto">
+        <div className={`${itineraryView === 'list' ? 'flex' : 'hidden md:flex'} col-start-1 row-start-2 flex-col overflow-y-auto border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 md:row-start-1`}>
           {/* Day Selector Chips (Lưu trạng thái vào useTripUiStore.selectedDayNumber + nhận kéo thả đổi ngày) */}
           <div className="sticky top-0 z-10 border-b border-zinc-200 bg-white/95 px-4 py-3 backdrop-blur-xs dark:border-zinc-800 dark:bg-zinc-900/95">
             <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -1300,7 +1320,7 @@ export default function ItineraryTab({ trip, members }: ItineraryTabProps) {
       </DndContext>
 
       {/* Cột phải: Bản đồ tương tác (tự động vẽ marker & đường nối theo dayItems của ngày đang chọn) */}
-      <div className="hidden md:block flex-1 h-full relative bg-zinc-100 dark:bg-zinc-950">
+      <div className={`${itineraryView === 'map' ? 'block' : 'hidden md:block'} relative col-start-1 row-start-2 bg-zinc-100 dark:bg-zinc-950 md:col-start-2 md:row-start-1`}>
         <TripMapLoader
           places={mapPlaces}
           tripCoordinates={tripCoordinates}
@@ -1308,6 +1328,7 @@ export default function ItineraryTab({ trip, members }: ItineraryTabProps) {
           dayColor={activeDayColor}
           ready={!isItineraryLoading}
           members={members}
+          layout={active ? itineraryView : 'hidden'}
         />
       </div>
 

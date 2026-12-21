@@ -87,7 +87,7 @@ export default function SortableTimelineItem({
         {...attributes}
         {...listeners}
         aria-label="Kéo để đổi thứ tự"
-        className="mt-4 shrink-0 cursor-grab touch-none rounded p-0.5 text-slate-400 hover:text-slate-700 active:cursor-grabbing"
+        className="mt-4 shrink-0 cursor-grab touch-none select-none [-webkit-touch-callout:none] rounded p-0.5 text-slate-400 hover:text-slate-700 active:cursor-grabbing"
       >
         <GripVertical className="h-4 w-4" />
       </button>

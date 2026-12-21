@@ -249,7 +249,7 @@ export default function TripWorkspacePage() {
           {activeTab === 'members' && (
             <TripMembersPanel
               members={members}
-              inviteUrl="http://TravelSync.com/invite/dalat-trip-2026"
+              inviteUrl="https://TravelSync.com/invite/dalat-trip-2026"
               onUpdateMember={handleUpdateMember}
               onDeleteMember={handleDeleteMember}
             />
