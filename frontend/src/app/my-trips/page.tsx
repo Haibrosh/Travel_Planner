@@ -9,6 +9,7 @@ import CreateTripModal from '@/components/trips/CreateTripModal';
 import EditTripModal from '@/components/trips/EditTripModal';
 import DeleteConfirmModal from '@/components/modals/DeleteConfirmModal';
 import { useDeleteTrip, useMyTrips } from '@/hooks/useTrips';
+import { useNotificationsQuery } from '@/hooks/useNotifications';
 import type { TripResponse } from '@/types/trip';
 
 type StatusFilter = 'ALL' | 'PLANNING' | 'COMPLETED';
@@ -21,6 +22,7 @@ export default function MyTripsPage() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const { data: trips, isLoading, isError, error, refetch } = useMyTrips();
+  const { data: notifData } = useNotificationsQuery();
   const deleteTripMutation = useDeleteTrip();
 
   const filteredTrips = useMemo(() => {
@@ -219,14 +221,23 @@ export default function MyTripsPage() {
           {/* Trips Grid */}
           {!isLoading && !isError && filteredTrips.length > 0 && (
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredTrips.map((trip) => (
-                <TripCard
-                  key={trip.tripId}
-                  trip={trip}
-                  onEdit={(target) => setEditingTrip(target)}
-                  onDelete={(target) => setDeletingTrip(target)}
-                />
-              ))}
+              {filteredTrips.map((trip) => {
+                const tripKey = String(trip.tripId);
+                return (
+                  <TripCard
+                    key={trip.tripId}
+                    trip={trip}
+                    unreadMessagesCount={
+                      notifData?.unreadMessagesByTripId[tripKey] ?? 0
+                    }
+                    unreadUpdatesCount={
+                      notifData?.unreadUpdatesByTripId[tripKey] ?? 0
+                    }
+                    onEdit={(target) => setEditingTrip(target)}
+                    onDelete={(target) => setDeletingTrip(target)}
+                  />
+                );
+              })}
               <CreateTripDashedCard onClick={() => setIsCreateModalOpen(true)} />
             </div>
           )}

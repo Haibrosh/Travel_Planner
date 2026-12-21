@@ -44,6 +44,13 @@ public class TripEventPublisher {
     private static final String TRIP_TOPIC_PREFIX = "/topic/trips/";
 
     /**
+     * Destination cho kênh thông báo cá nhân của từng người dùng:
+     * /topic/users/{userId}/notifications
+     */
+    private static final String USER_NOTIFICATIONS_TOPIC_PREFIX = "/topic/users/";
+    private static final String USER_NOTIFICATIONS_TOPIC_SUFFIX = "/notifications";
+
+    /**
      * Trích xuất định danh người thực hiện sự kiện từ {@link User}.
      * Ưu tiên email; nếu email null/trống thì fallback sang username.
      *
@@ -74,7 +81,7 @@ public class TripEventPublisher {
             return;
         }
         TripEvent event = buildEvent(tripId, eventType, payload, triggeredBy);
-        dispatch(TRIP_TOPIC_PREFIX + tripId, event);
+        dispatch(TRIP_TOPIC_PREFIX + tripId, event, "sự kiện [" + eventType + "]");
     }
 
     /**
@@ -94,7 +101,23 @@ public class TripEventPublisher {
             return;
         }
         TripEvent event = buildEvent(tripId, eventType, payload, triggeredBy);
-        dispatch(TRIP_TOPIC_PREFIX + tripId + "/" + subChannel, event);
+        dispatch(TRIP_TOPIC_PREFIX + tripId + "/" + subChannel, event, "sự kiện [" + eventType + "]");
+    }
+
+    /**
+     * Đẩy thông báo cá nhân hoặc trạng thái đã đọc tới kênh
+     * {@code /topic/users/{userId}/notifications}.
+     *
+     * @param userId  ID người nhận
+     * @param payload DTO {@code NotificationResponse} hoặc thông điệp đồng bộ trạng thái đọc
+     */
+    public void publishUserNotification(Long userId, Object payload) {
+        if (userId == null || payload == null) {
+            log.warn("Bỏ qua đẩy thông báo cá nhân vì userId hoặc payload bị null");
+            return;
+        }
+        String destination = USER_NOTIFICATIONS_TOPIC_PREFIX + userId + USER_NOTIFICATIONS_TOPIC_SUFFIX;
+        dispatch(destination, payload, "thông báo cá nhân");
     }
 
     private TripEvent buildEvent(Long tripId, String eventType, Object payload, String triggeredBy) {
@@ -107,26 +130,26 @@ public class TripEventPublisher {
                 .build();
     }
 
-    private void dispatch(String destination, TripEvent event) {
+    private void dispatch(String destination, Object payload, String label) {
         if (TransactionSynchronizationManager.isSynchronizationActive()
                 && TransactionSynchronizationManager.isActualTransactionActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    sendNow(destination, event);
+                    sendNow(destination, payload, label);
                 }
             });
             return;
         }
-        sendNow(destination, event);
+        sendNow(destination, payload, label);
     }
 
-    private void sendNow(String destination, TripEvent event) {
+    private void sendNow(String destination, Object payload, String label) {
         try {
-            messagingTemplate.convertAndSend(destination, event);
-            log.info("Đã phát sự kiện [{}] tới {} bởi '{}'", event.getEventType(), destination, event.getTriggeredBy());
+            messagingTemplate.convertAndSend(destination, payload);
+            log.info("Đã phát {} tới {}", label, destination);
         } catch (Exception ex) {
-            log.error("Không thể phát sự kiện [{}] tới {}: {}", event.getEventType(), destination, ex.getMessage(), ex);
+            log.error("Không thể phát {} tới {}: {}", label, destination, ex.getMessage(), ex);
         }
     }
 }

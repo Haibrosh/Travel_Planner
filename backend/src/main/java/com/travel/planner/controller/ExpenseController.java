@@ -2,8 +2,11 @@ package com.travel.planner.controller;
 
 import com.travel.planner.dto.BudgetSummaryResponse;
 import com.travel.planner.dto.BudgetUpdateRequest;
+import com.travel.planner.dto.ExpenseBalanceResponse;
 import com.travel.planner.dto.ExpenseRequest;
 import com.travel.planner.dto.ExpenseResponse;
+import com.travel.planner.dto.SettlementRequest;
+import com.travel.planner.dto.SettlementResponse;
 import com.travel.planner.security.CustomUserDetails;
 import com.travel.planner.service.ExpenseService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -90,5 +93,45 @@ public class ExpenseController {
     ) {
         expenseService.deleteExpense(tripId, expenseId, currentUser.getUser());
         return ResponseEntity.ok(Map.of("message", "Xóa khoản chi thành công."));
+    }
+
+    @GetMapping("/expenses/balances")
+    @Operation(summary = "Tính số dư ròng từng thành viên và danh sách gợi ý thanh toán tối giản nợ")
+    public ResponseEntity<ExpenseBalanceResponse> getBalances(
+            @PathVariable("tripId") Long tripId,
+            @AuthenticationPrincipal CustomUserDetails currentUser
+    ) {
+        return ResponseEntity.ok(expenseService.getBalances(tripId, currentUser.getUser()));
+    }
+
+    @GetMapping("/settlements")
+    @Operation(summary = "Lấy lịch sử các giao dịch thanh toán công nợ của chuyến đi")
+    public ResponseEntity<List<SettlementResponse>> getSettlements(
+            @PathVariable("tripId") Long tripId,
+            @AuthenticationPrincipal CustomUserDetails currentUser
+    ) {
+        return ResponseEntity.ok(expenseService.getSettlements(tripId, currentUser.getUser()));
+    }
+
+    @PostMapping("/settlements")
+    @Operation(summary = "Ghi nhận một giao dịch thanh toán công nợ giữa 2 thành viên")
+    public ResponseEntity<SettlementResponse> createSettlement(
+            @PathVariable("tripId") Long tripId,
+            @Valid @RequestBody SettlementRequest request,
+            @AuthenticationPrincipal CustomUserDetails currentUser
+    ) {
+        SettlementResponse created = expenseService.createSettlement(tripId, request, currentUser.getUser());
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @DeleteMapping("/settlements/{settlementId}")
+    @Operation(summary = "Xóa một giao dịch thanh toán công nợ của chuyến đi")
+    public ResponseEntity<Map<String, String>> deleteSettlement(
+            @PathVariable("tripId") Long tripId,
+            @PathVariable("settlementId") Long settlementId,
+            @AuthenticationPrincipal CustomUserDetails currentUser
+    ) {
+        expenseService.deleteSettlement(tripId, settlementId, currentUser.getUser());
+        return ResponseEntity.ok(Map.of("message", "Xóa giao dịch thanh toán thành công."));
     }
 }

@@ -91,7 +91,7 @@ public class AdminController {
     public ResponseEntity<AdminUserResponse> updateUserStatus(
             @Parameter(description = "ID của tài khoản người dùng", example = "2")
             @PathVariable("id") Long id,
-            @RequestBody AdminUserStatusRequest request,
+            @Valid @RequestBody AdminUserStatusRequest request,
             @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails currentAdmin
     ) {
         return ResponseEntity.ok(adminService.updateUserStatus(

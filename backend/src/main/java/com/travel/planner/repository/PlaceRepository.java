@@ -35,7 +35,9 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
                 d.slug AS "provinceSlug",
                 p.rating,
                 p.review_count AS "reviewCount",
-                p.photo_url AS "photoUrl",
+                CASE WHEN (:safePhotoOnly = false OR p.photo_source = 'wikimedia_commons') THEN p.photo_url ELSE NULL END AS "photoUrl",
+                CASE WHEN (:safePhotoOnly = false OR p.photo_source = 'wikimedia_commons') THEN p.photo_source ELSE NULL END AS "photoSource",
+                CASE WHEN (:safePhotoOnly = false OR p.photo_source = 'wikimedia_commons') THEN p.photo_attribution ELSE NULL END AS "photoAttribution",
                 r.ranking_score AS "rankingScore",
                 (c.place_id IS NOT NULL) AS "hasContent",
                 c.language AS "contentLanguage"
@@ -54,13 +56,14 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
                 CASE WHEN CAST(:sort AS text) = 'name_desc' THEN p.name END DESC,
                 CASE WHEN CAST(:sort AS text) = 'rating_asc' THEN p.rating END ASC NULLS LAST,
                 CASE WHEN CAST(:sort AS text) = 'rating_desc' THEN p.rating END DESC NULLS LAST,
+                CASE WHEN CAST(:sort AS text) = 'rating_desc' THEN p.review_count END DESC NULLS LAST,
                 CASE
                     WHEN CAST(:keyword AS text) IS NOT NULL AND p.name ILIKE CONCAT(CAST(:keyword AS text), '%') THEN 0
                     WHEN CAST(:keyword AS text) IS NOT NULL AND p.name ILIKE CONCAT('%', CAST(:keyword AS text), '%') THEN 1
                     ELSE 2
                 END ASC,
-                r.ranking_score DESC NULLS LAST,
-                r.review_part DESC NULLS LAST,
+                COALESCE(r.ranking_score, 0) DESC,
+                COALESCE(p.review_count, 0) DESC,
                 p.place_id ASC
             """,
             countQuery = """
@@ -80,6 +83,7 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
             @Param("destinationId") String destinationId,
             @Param("category") String category,
             @Param("sort") String sort,
+            @Param("safePhotoOnly") boolean safePhotoOnly,
             Pageable pageable
     );
 
@@ -102,7 +106,9 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
                 d.slug AS "provinceSlug",
                 p.rating,
                 p.review_count AS "reviewCount",
-                p.photo_url AS "photoUrl",
+                CASE WHEN (:safePhotoOnly = false OR p.photo_source = 'wikimedia_commons') THEN p.photo_url ELSE NULL END AS "photoUrl",
+                CASE WHEN (:safePhotoOnly = false OR p.photo_source = 'wikimedia_commons') THEN p.photo_source ELSE NULL END AS "photoSource",
+                CASE WHEN (:safePhotoOnly = false OR p.photo_source = 'wikimedia_commons') THEN p.photo_attribution ELSE NULL END AS "photoAttribution",
                 r.ranking_score AS "rankingScore",
                 r.subcat_part AS "subcatPart",
                 r.wiki_part AS "wikiPart",
@@ -127,7 +133,10 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
             LEFT JOIN analytics.place_contents c ON c.place_id = p.place_id
             WHERE p.place_id = :placeId
             """, nativeQuery = true)
-    Optional<PlaceProjection> findPlaceDetailById(@Param("placeId") Long placeId);
+    Optional<PlaceProjection> findPlaceDetailById(
+            @Param("placeId") Long placeId,
+            @Param("safePhotoOnly") boolean safePhotoOnly
+    );
 
     @Query(value = """
             SELECT
@@ -148,7 +157,9 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
                 d.slug AS "provinceSlug",
                 p.rating,
                 p.review_count AS "reviewCount",
-                p.photo_url AS "photoUrl",
+                CASE WHEN (:safePhotoOnly = false OR p.photo_source = 'wikimedia_commons') THEN p.photo_url ELSE NULL END AS "photoUrl",
+                CASE WHEN (:safePhotoOnly = false OR p.photo_source = 'wikimedia_commons') THEN p.photo_source ELSE NULL END AS "photoSource",
+                CASE WHEN (:safePhotoOnly = false OR p.photo_source = 'wikimedia_commons') THEN p.photo_attribution ELSE NULL END AS "photoAttribution",
                 r.ranking_score AS "rankingScore",
                 (c.place_id IS NOT NULL) AS "hasContent",
                 c.language AS "contentLanguage"
@@ -168,7 +179,8 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
             @Param("provinceSlugOrCode") String provinceSlugOrCode,
             @Param("category") String category,
             @Param("limit") int limit,
-            @Param("offset") int offset
+            @Param("offset") int offset,
+            @Param("safePhotoOnly") boolean safePhotoOnly
     );
 
     @Query(value = """
@@ -190,7 +202,9 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
                 p.longitude,
                 p.rating,
                 p.review_count AS "reviewCount",
-                p.photo_url AS "photoUrl",
+                CASE WHEN (:safePhotoOnly = false OR p.photo_source = 'wikimedia_commons') THEN p.photo_url ELSE NULL END AS "photoUrl",
+                CASE WHEN (:safePhotoOnly = false OR p.photo_source = 'wikimedia_commons') THEN p.photo_source ELSE NULL END AS "photoSource",
+                CASE WHEN (:safePhotoOnly = false OR p.photo_source = 'wikimedia_commons') THEN p.photo_attribution ELSE NULL END AS "photoAttribution",
                 r.ranking_score AS "rankingScore",
                 ROUND(similarity(p.name, :q)::numeric, 4) AS "textSimilarity",
                 ROUND((0.55 * similarity(p.name, :q) + 0.45 * r.ranking_score)::numeric, 4) AS "combinedSearchScore",
@@ -217,7 +231,8 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
             @Param("q") String q,
             @Param("provinceCode") String provinceCode,
             @Param("category") String category,
-            @Param("limit") int limit
+            @Param("limit") int limit,
+            @Param("safePhotoOnly") boolean safePhotoOnly
     );
 
     @Query(value = """
@@ -239,7 +254,9 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
                 d.slug AS "provinceSlug",
                 p.rating,
                 p.review_count AS "reviewCount",
-                p.photo_url AS "photoUrl",
+                CASE WHEN (:safePhotoOnly = false OR p.photo_source = 'wikimedia_commons') THEN p.photo_url ELSE NULL END AS "photoUrl",
+                CASE WHEN (:safePhotoOnly = false OR p.photo_source = 'wikimedia_commons') THEN p.photo_source ELSE NULL END AS "photoSource",
+                CASE WHEN (:safePhotoOnly = false OR p.photo_source = 'wikimedia_commons') THEN p.photo_attribution ELSE NULL END AS "photoAttribution",
                 r.ranking_score AS "rankingScore",
                 ROUND(
                     ST_Distance(
@@ -274,7 +291,8 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
             @Param("radiusMeters") int radiusMeters,
             @Param("category") String category,
             @Param("excludePlaceId") Long excludePlaceId,
-            @Param("limit") int limit
+            @Param("limit") int limit,
+            @Param("safePhotoOnly") boolean safePhotoOnly
     );
 
     @Query(value = """

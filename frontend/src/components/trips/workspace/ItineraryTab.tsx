@@ -49,7 +49,10 @@ import {
   type ItineraryItemResponse,
 } from '@/services/itinerary.service';
 import TripMapLoader from '@/components/map/TripMapLoader';
+import type { MapRouteGroup } from '@/components/map/TripRoute';
+import { isRoutePoint } from '@/utils/osrmRoute';
 import { ItineraryDayHeader } from '@/components/trip-workspace/ItineraryDayHeader';
+import DeleteConfirmModal from '@/components/modals/DeleteConfirmModal';
 import { useTripUiStore } from '@/store/useTripUiStore';
 import { useMapStore } from '@/store/useMapStore';
 import { useMapHoverStore } from '@/store/useMapHoverStore';
@@ -159,9 +162,11 @@ interface SortableItineraryCardProps {
   daysList: { dayNum: number; dateLabel: string; rawDate: string }[];
   isSelected: boolean;
   isSavingUpdate: boolean;
+  isPhotoFailed?: boolean;
+  onPhotoError?: (url?: string | null) => void;
   onSelectPlace: (placeId: string) => void;
   onHoverPlace: (placeId: string | null) => void;
-  onDelete: (itemId: number, placeId: number) => void;
+  onDelete: (itemId: number, placeId: number, placeName?: string) => void;
   onSaveMeta: (
     itemId: number,
     payload: { startTime: string | null; endTime: string | null; note: string }
@@ -177,6 +182,8 @@ function SortableItineraryCard({
   daysList,
   isSelected,
   isSavingUpdate,
+  isPhotoFailed = false,
+  onPhotoError,
   onSelectPlace,
   onHoverPlace,
   onDelete,
@@ -185,6 +192,8 @@ function SortableItineraryCard({
 }: SortableItineraryCardProps) {
   const { place } = item;
   const fallbackImg = getPlaceFallbackImage(place.category, place.placeId);
+  const resolvedImgSrc =
+    !place.photoUrl || isPhotoFailed ? fallbackImg : place.photoUrl;
   const hasRating =
     place.rating !== null &&
     place.rating !== undefined &&
@@ -300,25 +309,28 @@ function SortableItineraryCard({
       </div>
 
       {/* Ảnh địa điểm */}
-      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-zinc-100">
+      <div className="h-12 w-12 sm:h-16 sm:w-16 shrink-0 overflow-hidden rounded-xl bg-zinc-100 select-none">
         <img
-          src={place.photoUrl || fallbackImg}
+          src={resolvedImgSrc}
           alt={place.name}
           loading="lazy"
+          referrerPolicy="no-referrer"
+          draggable={false}
           onError={(e) => {
+            onPhotoError?.(place.photoUrl);
             if (e.currentTarget.src !== fallbackImg) {
               e.currentTarget.src = fallbackImg;
             }
           }}
-          className="h-full w-full object-cover"
+          className="h-full w-full object-cover select-none"
         />
       </div>
 
       {/* Thông tin địa điểm + Giờ tham quan + Ghi chú */}
       <div className="flex-1 min-w-0">
-        <div className="flex items-start justify-between gap-1.5">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <h4 className="text-xs font-extrabold text-zinc-900 dark:text-zinc-100 truncate">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1.5">
+          <div className="flex items-start sm:items-center gap-1.5 min-w-0">
+            <h4 className="text-xs font-extrabold text-zinc-900 dark:text-zinc-100 line-clamp-2 sm:line-clamp-none sm:truncate leading-snug">
               {place.name}
             </h4>
             {justSaved && (
@@ -330,7 +342,7 @@ function SortableItineraryCard({
           </div>
 
           <div
-            className="flex items-center gap-1 shrink-0"
+            className="flex items-center justify-end sm:justify-start gap-1 shrink-0"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Đổi ngày nhanh */}
@@ -376,7 +388,7 @@ function SortableItineraryCard({
             <button
               type="button"
               title="Xóa địa điểm khỏi ngày này"
-              onClick={() => onDelete(item.itemId, place.placeId)}
+              onClick={() => onDelete(item.itemId, place.placeId, place.name)}
               className="rounded-lg p-1.5 text-zinc-400 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -579,7 +591,19 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
   const [debouncedPoolSearch, setDebouncedPoolSearch] = useState('');
   const [poolCategory, setPoolCategory] = useState<string>('all');
   const [activeDragItemId, setActiveDragItemId] = useState<number | null>(null);
+  const [failedPhotoUrls, setFailedPhotoUrls] = useState<Record<string, boolean>>({});
   const [isFilteredByMap, setIsFilteredByMap] = useState<boolean>(true);
+  const [pendingDeletePlace, setPendingDeletePlace] = useState<{
+    itemId: number;
+    placeId: number;
+    placeName: string;
+  } | null>(null);
+
+  const handlePhotoError = (url?: string | null) => {
+    const trimmed = url?.trim();
+    if (!trimmed) return;
+    setFailedPhotoUrls((prev) => (prev[trimmed] ? prev : { ...prev, [trimmed]: true }));
+  };
   const [optimizeToast, setOptimizeToast] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -599,7 +623,7 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
     return () => clearTimeout(timer);
   }, [poolSearch]);
 
-  // Cảm biến kéo thả dnd-kit (yêu cầu dịch chuyển 5px mới kích hoạt để không cản click)
+  // Cảm biến kéo thả dnd-kit: MouseSensor cho Desktop + TouchSensor (nhấn giữ 200ms) cho Mobile không cản cuộn trang
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } }),
@@ -709,56 +733,49 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
     return counts;
   }, [itineraryItems]);
 
-  // Chuyển đổi danh sách địa điểm sang định dạng MapPlace cho TripMapLoader
-  // - Khi isFilteredByMap = true: chỉ hiển thị các địa điểm của ngày đang chọn
-  // - Khi isFilteredByMap = false: hiển thị toàn bộ địa điểm đã xếp ngày của chuyến đi (khử trùng lặp placeId)
-  const mapPlaces = useMemo<MapPlace[]>(() => {
+  const { mapPlaces, mapRoutes } = useMemo(() => {
     const sourceItems = isFilteredByMap
       ? dayItems
-      : sortItineraryItems(
-          itineraryItems.filter(
-            (item) => item.dayNumber !== null && item.dayNumber > 0
-          )
-        );
-
+      : sortItineraryItems(itineraryItems.filter((item) => (item.dayNumber ?? 0) > 0));
     const seenPlaceIds = new Set<string>();
-    const result: MapPlace[] = [];
+    const mapPlaces: MapPlace[] = [];
+    const routesByDay = new Map<number, MapRouteGroup>();
 
     for (const [index, item] of sourceItems.entries()) {
-      if (
-        item.place.latitude === null ||
-        item.place.latitude === undefined ||
-        item.place.longitude === null ||
-        item.place.longitude === undefined
-      ) {
-        continue;
-      }
-      const placeKey = String(item.place.placeId);
-      if (!isFilteredByMap && seenPlaceIds.has(placeKey)) continue;
-      seenPlaceIds.add(placeKey);
+      const { dayNumber, place } = item;
+      const coordinates = [place.latitude, place.longitude];
+      if (dayNumber === null || !isRoutePoint(coordinates)) continue;
 
-      result.push({
-        id: placeKey,
+      const stop: MapPlace = {
+        id: String(place.placeId),
         stopKey: String(item.itemId),
-        order: isFilteredByMap ? index + 1 : result.length + 1,
-        name: item.place.name,
-        lat: Number(item.place.latitude),
-        lng: Number(item.place.longitude),
-        category: item.place.category,
-      });
+        order: isFilteredByMap ? index + 1 : mapPlaces.length + 1,
+        name: place.name,
+        lat: coordinates[0],
+        lng: coordinates[1],
+        category: place.category,
+      };
+
+      let route = routesByDay.get(dayNumber);
+      if (!route) {
+        route = { id: String(dayNumber), color: getDayColor(dayNumber), places: [] };
+        routesByDay.set(dayNumber, route);
+      }
+      route.places.push(stop);
+
+      if (isFilteredByMap || !seenPlaceIds.has(stop.id)) {
+        mapPlaces.push(stop);
+        seenPlaceIds.add(stop.id);
+      }
     }
 
-    return result;
+    return { mapPlaces, mapRoutes: [...routesByDay.values()] };
   }, [dayItems, itineraryItems, isFilteredByMap]);
 
-  const tripCoordinates = useMemo<[number, number][]>(
-    () => itineraryItems.flatMap(({ dayNumber, place }) =>
-      dayNumber != null && typeof place.latitude === 'number' && typeof place.longitude === 'number'
-        ? [[place.latitude, place.longitude] as [number, number]]
-        : []
-    ),
-    [itineraryItems]
-  );
+  const tripCoordinates = useMemo(() => itineraryItems.flatMap(({ dayNumber, place }) => {
+    const coordinates = [place.latitude, place.longitude];
+    return (dayNumber ?? 0) > 0 && isRoutePoint(coordinates) ? [coordinates] : [];
+  }), [itineraryItems]);
 
   // Xử lý chuyển một địa điểm sang ngày khác (bằng kéo thả lên chip Ngày hoặc chọn từ dropdown)
   const handleMoveItemToDay = (movedItem: ItineraryItemResponse, targetDayNum: number) => {
@@ -914,8 +931,22 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
     });
   };
 
-  // Xử lý xóa địa điểm khỏi lịch trình
-  const handleDeleteItineraryItem = (itemId: number, placeId: number) => {
+  // Mở hộp thoại xác nhận trước khi xóa địa điểm khỏi lịch trình
+  const handleRequestDeletePlace = (
+    itemId: number,
+    placeId: number,
+    placeName?: string
+  ) => {
+    setPendingDeletePlace({
+      itemId,
+      placeId,
+      placeName: placeName || 'địa điểm này',
+    });
+  };
+
+  const handleConfirmDeletePlace = () => {
+    if (!pendingDeletePlace) return;
+    const { itemId, placeId } = pendingDeletePlace;
     if (String(selectedPlaceId) === String(placeId)) {
       setSelectedPlaceId(null);
     }
@@ -923,6 +954,7 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
       tripId: trip.tripId,
       itemId,
     });
+    setPendingDeletePlace(null);
   };
 
   // Xử lý tối ưu lộ trình di chuyển trong ngày & hiển thị Toast thông báo kết quả
@@ -1068,9 +1100,13 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                         daysList={daysList}
                         isSelected={isSelected}
                         isSavingUpdate={updateItemMutation.isPending}
+                        isPhotoFailed={Boolean(
+                          item.place.photoUrl && failedPhotoUrls[item.place.photoUrl.trim()]
+                        )}
+                        onPhotoError={handlePhotoError}
                         onSelectPlace={setSelectedPlaceId}
                         onHoverPlace={setHoveredPlaceId}
-                        onDelete={handleDeleteItineraryItem}
+                        onDelete={handleRequestDeletePlace}
                         onSaveMeta={handleSaveCardMeta}
                         onMoveToDay={handleMoveItemToDay}
                       />
@@ -1098,14 +1134,21 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                         className="flex items-center gap-3 rounded-xl border border-amber-200/80 bg-amber-50/40 p-2.5"
                       >
                         <img
-                          src={place.photoUrl || fallbackImg}
+                          src={
+                            !place.photoUrl || failedPhotoUrls[place.photoUrl.trim()]
+                              ? fallbackImg
+                              : place.photoUrl
+                          }
                           alt={place.name}
+                          referrerPolicy="no-referrer"
+                          draggable={false}
                           onError={(e) => {
+                            handlePhotoError(place.photoUrl);
                             if (e.currentTarget.src !== fallbackImg) {
                               e.currentTarget.src = fallbackImg;
                             }
                           }}
-                          className="h-11 w-11 shrink-0 rounded-lg object-cover bg-zinc-100"
+                          className="h-11 w-11 shrink-0 rounded-lg object-cover bg-zinc-100 select-none"
                         />
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-bold text-zinc-900 truncate">
@@ -1130,7 +1173,7 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                         <button
                           type="button"
                           onClick={() =>
-                            handleDeleteItineraryItem(item.itemId, place.placeId)
+                            handleRequestDeletePlace(item.itemId, place.placeId, place.name)
                           }
                           title="Xóa khỏi Pool"
                           className="shrink-0 rounded-lg p-1.5 text-zinc-400 hover:text-rose-600 cursor-pointer"
@@ -1223,15 +1266,22 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                         className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white p-2.5 hover:border-teal-300 transition-all dark:border-zinc-800 dark:bg-zinc-800/60"
                       >
                         <img
-                          src={place.photoUrl || fallbackImg}
+                          src={
+                            !place.photoUrl || failedPhotoUrls[place.photoUrl.trim()]
+                              ? fallbackImg
+                              : place.photoUrl
+                          }
                           alt={place.name}
                           loading="lazy"
+                          referrerPolicy="no-referrer"
+                          draggable={false}
                           onError={(e) => {
+                            handlePhotoError(place.photoUrl);
                             if (e.currentTarget.src !== fallbackImg) {
                               e.currentTarget.src = fallbackImg;
                             }
                           }}
-                          className="h-12 w-12 shrink-0 rounded-lg object-cover bg-zinc-100"
+                          className="h-12 w-12 shrink-0 rounded-lg object-cover bg-zinc-100 select-none"
                         />
 
                         <div className="flex-1 min-w-0">
@@ -1283,39 +1333,55 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
         </div>
 
         <DragOverlay dropAnimation={{ duration: 180, easing: 'ease-out' }}>
-          {activeDragEntry ? (
-            <div className="flex items-start gap-2.5 rounded-2xl border border-teal-500 bg-white p-3.5 shadow-2xl ring-2 ring-teal-500/30 rotate-1 scale-[1.02] cursor-grabbing">
-              <div
-                style={{ backgroundColor: activeDayColor }}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white shadow-2xs mt-0.5 tabular-nums"
-              >
-                {activeDragEntry.idx + 1}
-              </div>
-              <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-zinc-100">
-                <img
-                  src={
-                    activeDragEntry.item.place.photoUrl ||
-                    getPlaceFallbackImage(
-                      activeDragEntry.item.place.category,
-                      activeDragEntry.item.place.placeId
-                    )
-                  }
-                  alt={activeDragEntry.item.place.name}
-                  className="h-full w-full object-cover"
-                />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-extrabold text-zinc-900 truncate">
-                  {activeDragEntry.item.place.name}
-                </p>
-                <span className="mt-1 inline-block rounded-md bg-teal-50 px-2 py-0.5 text-[11px] font-bold text-teal-700">
-                  {CATEGORY_LABEL_MAP[activeDragEntry.item.place.category] ||
-                    activeDragEntry.item.place.subcategory ||
-                    'Điểm tham quan'}
-                </span>
-              </div>
-            </div>
-          ) : null}
+          {activeDragEntry
+            ? (() => {
+                const dragPlace = activeDragEntry.item.place;
+                const dragFallbackImg = getPlaceFallbackImage(
+                  dragPlace.category,
+                  dragPlace.placeId
+                );
+                const dragImgSrc =
+                  !dragPlace.photoUrl || failedPhotoUrls[dragPlace.photoUrl.trim()]
+                    ? dragFallbackImg
+                    : dragPlace.photoUrl;
+
+                return (
+                  <div className="pointer-events-none select-none w-full flex items-start gap-2.5 rounded-2xl border border-teal-500 bg-white p-3.5 shadow-2xl ring-2 ring-teal-500/30 rotate-1 scale-[1.02] cursor-grabbing">
+                    <div
+                      style={{ backgroundColor: activeDayColor }}
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white shadow-2xs mt-0.5 tabular-nums"
+                    >
+                      {activeDragEntry.idx + 1}
+                    </div>
+                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-zinc-100">
+                      <img
+                        src={dragImgSrc}
+                        alt={dragPlace.name}
+                        referrerPolicy="no-referrer"
+                        draggable={false}
+                        onError={(e) => {
+                          handlePhotoError(dragPlace.photoUrl);
+                          if (e.currentTarget.src !== dragFallbackImg) {
+                            e.currentTarget.src = dragFallbackImg;
+                          }
+                        }}
+                        className="h-full w-full object-cover select-none"
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-extrabold text-zinc-900 truncate">
+                        {dragPlace.name}
+                      </p>
+                      <span className="mt-1 inline-block rounded-md bg-teal-50 px-2 py-0.5 text-[11px] font-bold text-teal-700">
+                        {CATEGORY_LABEL_MAP[dragPlace.category] ||
+                          dragPlace.subcategory ||
+                          'Điểm tham quan'}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()
+            : null}
         </DragOverlay>
       </DndContext>
 
@@ -1324,6 +1390,7 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
         <TripMapLoader
           places={mapPlaces}
           tripCoordinates={tripCoordinates}
+          routeGroups={mapRoutes}
           dayKey={String(trip.tripId) + (isFilteredByMap ? '-day-' + activeDayNum : '-all')}
           dayColor={activeDayColor}
           ready={!isItineraryLoading}
@@ -1332,12 +1399,12 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
         />
       </div>
 
-      {/* Toast thông báo kết quả tối ưu lộ trình */}
+      {/* Toast thông báo kết quả tối ưu lộ trình (đặt phía trên góc phải để không đè thanh bản quyền Leaflet) */}
       {optimizeToast && (
         <div
           role="status"
           aria-live="polite"
-          className={`fixed bottom-5 right-5 z-50 max-w-md rounded-2xl border bg-white p-4 shadow-xl flex items-start gap-3 animate-in slide-in-from-bottom-3 duration-200 dark:bg-zinc-900 ${
+          className={`fixed top-20 left-3 right-3 sm:left-auto sm:right-5 z-[650] sm:max-w-md rounded-2xl border bg-white p-4 shadow-xl flex items-start gap-3 animate-in slide-in-from-top-3 duration-200 dark:bg-zinc-900 ${
             optimizeToast.type === 'success'
               ? 'border-teal-200 dark:border-teal-800'
               : 'border-rose-200 dark:border-rose-800'
@@ -1368,6 +1435,18 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
           </button>
         </div>
       )}
+
+      {/* Hộp thoại xác nhận trước khi xóa địa điểm */}
+      <DeleteConfirmModal
+        isOpen={Boolean(pendingDeletePlace)}
+        onClose={() => setPendingDeletePlace(null)}
+        onConfirm={handleConfirmDeletePlace}
+        title="XÁC NHẬN XÓA ĐỊA ĐIỂM"
+        description={`Bạn có chắc muốn xóa "${pendingDeletePlace?.placeName}" khỏi lịch trình chuyến đi?`}
+        warningText="Địa điểm này sẽ được gỡ khỏi danh sách lịch trình hiện tại."
+        confirmLabel="Xóa địa điểm"
+        isLoading={deleteItemMutation.isPending}
+      />
     </div>
   );
 }

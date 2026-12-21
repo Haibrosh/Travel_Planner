@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { authService } from '@/services/auth.service';
 import { tripService } from '@/services/trip.service';
+import { useAuthStore } from '@/store/useAuthStore';
 import type { CreateTripRequest, TripResponse, UpdateTripRequest } from '@/types/trip';
 
 export const TRIP_KEYS = {
@@ -8,11 +10,15 @@ export const TRIP_KEYS = {
   detail: (id: number | string) => [...TRIP_KEYS.all, 'detail', String(id)] as const,
 };
 
-// Hook lấy danh sách chuyến đi của người dùng hiện tại
-export function useMyTrips() {
+// Hook lấy danh sách chuyến đi của người dùng hiện tại (chỉ gọi API khi đã đăng nhập)
+export function useMyTrips(options?: { enabled?: boolean }) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const hasToken = isAuthenticated || Boolean(authService.getToken());
+
   return useQuery<TripResponse[], Error>({
     queryKey: TRIP_KEYS.lists(),
     queryFn: tripService.getMyTrips,
+    enabled: (options?.enabled ?? true) && hasToken,
     staleTime: 30 * 1000, // 30s cache
   });
 }

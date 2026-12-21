@@ -2,6 +2,7 @@ package com.travel.planner.repository;
 
 import com.travel.planner.model.Settlement;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -27,4 +28,9 @@ public interface SettlementRepository extends JpaRepository<Settlement, Long> {
 
     // Tìm giao dịch thanh toán theo settlementId và tripId
     Optional<Settlement> findBySettlementIdAndTrip_TripId(Long settlementId, Long tripId);
+
+    // Xóa toàn bộ lịch sử thanh toán công nợ của chuyến đi trước khi xóa trip
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM Settlement s WHERE s.trip.tripId = :tripId")
+    void deleteAllByTripId(@Param("tripId") Long tripId);
 }

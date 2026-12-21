@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { X, MapPin, Plus, ExternalLink, Star, Check } from 'lucide-react';
+import { getPlaceFallbackImage } from '@/services/explore.service';
 
 export interface WikiContent {
   summary: string;
@@ -50,7 +51,17 @@ export const ExploreDetailModal: React.FC<ExploreDetailModalProps> = ({
       >
         {/* 1. Ảnh bìa */}
         <div className="relative w-full h-[260px] bg-slate-100 overflow-hidden shrink-0">
-          <img src={imageUrl} alt={title} className="w-full h-full object-cover" />
+          <img
+            src={imageUrl || getPlaceFallbackImage('attraction', title)}
+            alt={title}
+            onError={(e) => {
+              const fallback = getPlaceFallbackImage('attraction', title);
+              if (e.currentTarget.src !== fallback) {
+                e.currentTarget.src = fallback;
+              }
+            }}
+            className="w-full h-full object-cover"
+          />
           <button
             type="button"
             onClick={onClose}

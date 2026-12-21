@@ -71,7 +71,7 @@ class PlaceServiceTest {
     @DisplayName("1. Lấy chi tiết địa điểm có bài viết Wikipedia và phân rã ranking thành công")
     void getPlaceById_withContentAndRanking_success() {
         PlaceProjection proj = createMockProjection(101584L, "Bảo tàng Chứng tích Chiến tranh", 0.9336, true);
-        when(placeRepository.findPlaceDetailById(101584L)).thenReturn(Optional.of(proj));
+        when(placeRepository.findPlaceDetailById(101584L, false)).thenReturn(Optional.of(proj));
 
         PlaceDetailResponse response = placeService.getPlaceById(101584L);
 
@@ -90,7 +90,7 @@ class PlaceServiceTest {
     @DisplayName("2. Lấy chi tiết địa điểm không có bài viết Wikipedia -> content = null")
     void getPlaceById_withoutContent_returnsContentNull() {
         PlaceProjection proj = createMockProjection(97648L, "KDL Sinh Thái Cao Nguyên Hoa Đà Lạt", 0.8012, false);
-        when(placeRepository.findPlaceDetailById(97648L)).thenReturn(Optional.of(proj));
+        when(placeRepository.findPlaceDetailById(97648L, false)).thenReturn(Optional.of(proj));
 
         PlaceDetailResponse response = placeService.getPlaceById(97648L);
 
@@ -103,7 +103,7 @@ class PlaceServiceTest {
     @Test
     @DisplayName("3. Lấy chi tiết ID không tồn tại -> ném EntityNotFoundException")
     void getPlaceById_notFound_throwsEntityNotFoundException() {
-        when(placeRepository.findPlaceDetailById(999999L)).thenReturn(Optional.empty());
+        when(placeRepository.findPlaceDetailById(999999L, false)).thenReturn(Optional.empty());
         when(placeRepository.findById(999999L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> placeService.getPlaceById(999999L))
@@ -117,7 +117,7 @@ class PlaceServiceTest {
         PlaceProjection proj = createMockProjection(101584L, "Bảo tàng Chứng tích Chiến tranh", 0.9336, true);
         Page<PlaceProjection> mockPage = new PageImpl<>(List.of(proj), PageRequest.of(0, 20), 1);
 
-        when(placeRepository.searchPlaces(isNull(), isNull(), isNull(), eq("ranking_desc"), any()))
+        when(placeRepository.searchPlaces(isNull(), isNull(), isNull(), eq("ranking_desc"), eq(false), any()))
                 .thenReturn(mockPage);
 
         Page<PlaceDetailResponse> result = placeService.getPlaces(null, null, null, null, PageRequest.of(0, 20));
@@ -125,7 +125,7 @@ class PlaceServiceTest {
         assertThat(result).isNotNull();
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().get(0).getRankingScore()).isEqualTo(0.9336);
-        verify(placeRepository, times(1)).searchPlaces(isNull(), isNull(), isNull(), eq("ranking_desc"), any());
+        verify(placeRepository, times(1)).searchPlaces(isNull(), isNull(), isNull(), eq("ranking_desc"), eq(false), any());
     }
 
     @Test
@@ -135,7 +135,7 @@ class PlaceServiceTest {
         when(proj.getTextSimilarity()).thenReturn(0.3125);
         when(proj.getCombinedSearchScore()).thenReturn(0.5920);
 
-        when(placeRepository.searchPlacesHybrid("bảo tàng", "79", "attraction", 10))
+        when(placeRepository.searchPlacesHybrid("bảo tàng", "79", "attraction", 10, false))
                 .thenReturn(List.of(proj));
 
         PlaceSearchResponse response = placeService.searchPlacesHybrid("bảo tàng", "79", "attraction", 10);
@@ -160,7 +160,7 @@ class PlaceServiceTest {
         PlaceProjection proj = createMockProjection(101396L, "Dinh Độc Lập", 0.8321, true);
         when(proj.getDistanceMeters()).thenReturn(427.8);
 
-        when(placeRepository.findNearbyPlaces(10.779365, 106.692281, 1500, "attraction", 101584L, 10))
+        when(placeRepository.findNearbyPlaces(10.779365, 106.692281, 1500, "attraction", 101584L, 10, false))
                 .thenReturn(List.of(proj));
 
         PlaceNearbyResponse response = placeService.findNearbyPlaces(10.779365, 106.692281, 1500, "attraction", 101584L, 10);
@@ -185,7 +185,7 @@ class PlaceServiceTest {
     @DisplayName("9. Lấy danh sách địa điểm đề xuất Top Recommendations của tỉnh")
     void getRecommendations_success() {
         PlaceProjection proj = createMockProjection(106510L, "Bãi biển Mỹ Khê", 0.9160, true);
-        when(placeRepository.findRecommendations("da_nang", "attraction", 5, 0))
+        when(placeRepository.findRecommendations("da_nang", "attraction", 5, 0, false))
                 .thenReturn(List.of(proj));
 
         List<PlaceDetailResponse> items = placeService.getRecommendations("da_nang", "attraction", 5, 0);

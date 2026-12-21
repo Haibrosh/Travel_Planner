@@ -3,19 +3,20 @@
 import "leaflet/dist/leaflet.css";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import L from "leaflet";
-import { MapContainer, Marker, Polyline, Popup, TileLayer, Tooltip, useMap } from "react-leaflet";
+import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import type { OnlineMember } from "@/types/trip";
 import type { Place } from "@/types/place";
 import { useMapStore } from "@/store/useMapStore";
 import { useMapHoverStore } from "@/store/useMapHoverStore";
 import { useItineraryStore, useSelectedDayItems } from "@/store/useItineraryStore";
 import { getCategoryLabel } from "@/utils/placeCategory";
+import { isRoutePoint } from "@/utils/osrmRoute";
+import TripRoute, { type MapRouteGroup } from "./TripRoute";
 
 const DEFAULT_CENTER: L.LatLngTuple = [10.346, 107.084]; // Vũng Tàu
 const DEFAULT_ZOOM = 13;
 const DEFAULT_COLOR = "#14b8a6";
 const EMPTY_MEMBERS: OnlineMember[] = [];
-const FIT_OPTIONS: L.FitBoundsOptions = { padding: [48, 48], maxZoom: 16 };
 
 type MarkerState = "default" | "hover" | "selected";
 
@@ -55,51 +56,67 @@ function getMarkerState(isSelected: boolean, isHovered: boolean): MarkerState {
   return "default";
 }
 
-function MapViewport({ positions, tripCoordinates, dayKey, ready, reset, layout }: {
+function RouteAttribution() {
+  const map = useMap();
+  useEffect(() => {
+    const attribution = 'Lộ trình © <a href="https://project-osrm.org/">OSRM</a>';
+    map.attributionControl.addAttribution(attribution);
+    return () => { map.attributionControl.removeAttribution(attribution); };
+  }, [map]);
+  return null;
+}
+
+function MapViewport({ places, tripCoordinates, dayKey, ready, reset, layout }: {
+  places: Place[];
   tripCoordinates?: L.LatLngTuple[];
-  positions: L.LatLngTuple[];
   dayKey: string;
   ready: boolean;
   reset: number;
   layout?: TripMapProps['layout'];
 }) {
   const map = useMap();
-  const lastFit = useRef<{ dayKey: string; reset: number } | null>(null);
-  const dayBounds = useMemo(() => L.latLngBounds(positions), [positions]);
-  const tripBounds = useMemo(() => tripCoordinates && L.latLngBounds(tripCoordinates), [tripCoordinates]);
+  const lastFit = useRef<{ dayKey: string; reset: number; count: number } | null>(null);
+  const points = useMemo(() => places.map<L.LatLngTuple>(({ lat, lng }) => [lat, lng]), [places]);
 
   useEffect(() => {
     const container = map.getContainer();
-    let frame: number;
+    let frame = 0;
     const schedule = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        if (!container.clientWidth || !container.clientHeight) return;
+        if (layout === 'hidden' || !container.clientWidth || !container.clientHeight) return;
         map.invalidateSize({ debounceMoveend: true });
-        if (!ready || (lastFit.current?.dayKey === dayKey && lastFit.current.reset === reset)) return;
+        if (!ready) return;
 
-        const manualReset = lastFit.current != null && lastFit.current.reset !== reset;
-        const bounds = manualReset && tripBounds ? tripBounds : dayBounds;
-        const count = manualReset && tripCoordinates ? tripCoordinates.length : positions.length;
-        lastFit.current = { dayKey, reset };
-        if (count === 0) {
+        const previous = lastFit.current;
+        const manualReset = previous !== null && previous.reset !== reset;
+        lastFit.current = { dayKey, reset, count: points.length };
+
+        if (previous?.dayKey === dayKey && !manualReset) {
+          // Reorders preserve the viewport. Fit a changed set of stops only if needed.
+          if (previous.count === points.length || points.length === 0) return;
+          if (previous.count > 0 && points.every((point) => map.getBounds().contains(point))) return;
+        }
+
+        const boundsPoints = manualReset && tripCoordinates?.length ? tripCoordinates : points;
+        if (boundsPoints.length === 0) {
           map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
-        } else if (count === 1) {
-          map.setView(bounds.getCenter(), 15);
+        } else if (boundsPoints.length === 1) {
+          map.setView(boundsPoints[0], 15);
         } else {
-          map.fitBounds(bounds, FIT_OPTIONS);
+          map.fitBounds(L.latLngBounds(boundsPoints), { padding: [48, 48], maxZoom: 16 });
         }
       });
     };
 
-    const observer = new ResizeObserver(schedule);
-    observer.observe(container);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
+    observer?.observe(container);
     schedule();
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [positions.length, tripCoordinates, dayBounds, tripBounds, dayKey, ready, reset, map, layout]);
+  }, [points, tripCoordinates, dayKey, ready, reset, map, layout]);
 
   return null;
 }
@@ -124,17 +141,16 @@ function SelectedMarkerSync({
       return;
     }
 
-    if (lastPannedId.current === selectedId) return;
-    const marker = markerRefs.current.get(String(selectedId));
-    if (marker && !marker.isPopupOpen()) {
-      marker.openPopup();
-    }
+    const target = places.find((place) => place.id === selectedId);
+    const key = target?.stopKey ?? target?.id;
+    if (key === undefined || lastPannedId.current === key) return;
 
-    const target = places.find((p) => String(p.id) === String(selectedId));
-    if (!target) return;
-    lastPannedId.current = selectedId;
+    const marker = markerRefs.current.get(key);
+    if (!marker) return;
+    if (!marker.isPopupOpen()) marker.openPopup();
+    lastPannedId.current = key;
 
-    const latLng = L.latLng(target.lat, target.lng);
+    const latLng = marker.getLatLng();
     if (!map.getBounds().pad(-0.1).contains(latLng)) {
       map.panTo(latLng);
     }
@@ -143,18 +159,65 @@ function SelectedMarkerSync({
   return null;
 }
 
+const TripPlaceMarker = memo(function TripPlaceMarker({ place, order, color, isSelected, isHovered, markerRefs, onSelect }: {
+  place: Place;
+  order: number;
+  color: string;
+  isSelected: boolean;
+  isHovered: boolean;
+  markerRefs: RefObject<Map<string, L.Marker>>;
+  onSelect: (id: string | null) => void;
+}) {
+  const { id, stopKey, lat, lng } = place;
+  const position = useMemo<L.LatLngTuple>(() => [lat, lng], [lat, lng]);
+  const markerKey = stopKey ?? id;
+  const setRef = (marker: L.Marker | null) => {
+    if (marker) markerRefs.current.set(markerKey, marker);
+    else markerRefs.current.delete(markerKey);
+  };
+  const eventHandlers = useMemo(() => ({
+    click: () => onSelect(id),
+    popupclose: () => {
+      const current = useMapStore.getState().selectedPlaceId
+        ?? useItineraryStore.getState().selectedPlaceId;
+      if (String(current) === id) onSelect(null);
+    },
+  }), [id, onSelect]);
+
+  return (
+    <Marker
+      position={position}
+      icon={getMarkerIcon(order, getMarkerState(isSelected, isHovered), color)}
+      zIndexOffset={isSelected ? 1000 : isHovered ? 500 : 0}
+      ref={setRef}
+      eventHandlers={eventHandlers}
+    >
+      <Popup autoPan={false}>
+        <div className="text-xs">
+          <div className="font-semibold text-slate-900">{place.name}</div>
+          {place.category && (
+            <div className="text-slate-500">{getCategoryLabel(place.category)}</div>
+          )}
+        </div>
+      </Popup>
+    </Marker>
+  );
+});
+
 export interface TripMapProps {
   tripCoordinates?: L.LatLngTuple[];
+  routeGroups?: MapRouteGroup[];
   ready?: boolean;
-  members?: OnlineMember[];
   layout?: 'list' | 'map' | 'hidden';
+  members?: OnlineMember[];
   places?: Place[];
   dayKey?: string; // truyền từ tab lịch trình; không truyền thì lấy từ useItineraryStore (prototype)
   dayColor?: string; // màu marker + Polyline của ngày đang chọn
 }
 
 export default memo(function TripMap({
-  places, tripCoordinates, dayKey: dayKeyProp, dayColor, ready = true, members = EMPTY_MEMBERS, layout,
+  places, tripCoordinates, routeGroups, dayKey: dayKeyProp, dayColor,
+  ready = true, layout, members = EMPTY_MEMBERS,
 }: TripMapProps) {
   const [showRoute, setShowRoute] = useState(true);
   const [reset, setReset] = useState(0);
@@ -174,71 +237,34 @@ export default memo(function TripMap({
   const color = dayColor ?? DEFAULT_COLOR;
 
   const displayPlaces = useMemo<Place[]>(() => {
-    if (places !== undefined) return places;
-    return itineraryItems.map((i) => i.place);
+    const stops = places ?? itineraryItems.map((item) => item.place);
+    return stops.filter((place) => isRoutePoint([place.lat, place.lng]));
   }, [places, itineraryItems]);
 
   // Standalone maps have no trip/day key. Preserve their auto-fit when the set of places changes.
-  const fitKey = useMemo(() => dayKeyProp ?? JSON.stringify([
-    dayKey, displayPlaces.map(p => [p.id, p.lat, p.lng].join(':')).sort(),
-  ]), [dayKeyProp, dayKey, displayPlaces]);
+  const fitKey = dayKeyProp ?? JSON.stringify([
+    dayKey,
+    displayPlaces.map(p => [p.id, p.lat, p.lng].join(':')).sort(),
+  ]);
 
   const activeSelectedId =
     mapSelectedPlaceId != null ? String(mapSelectedPlaceId) : itinerarySelectedPlaceId;
 
   const markerRefs = useRef<Map<string, L.Marker>>(new Map());
 
-  // Đường nối tuần tự 1 -> 2 -> 3...; đổi thứ tự thì tự vẽ lại
-  const routePositions = useMemo<L.LatLngTuple[]>(
-    () => displayPlaces.map((p) => [p.lat, p.lng]),
-    [displayPlaces]
+  const groups = useMemo(
+    () => routeGroups ?? [{ id: 'route', places: displayPlaces, color }],
+    [routeGroups, displayPlaces, color]
   );
-
-  const categories = useMemo(() => [...new Set(displayPlaces.map(p => p.category))], [displayPlaces]);
-  const routeOptions = useMemo<L.PathOptions>(
-    () => ({ color, weight: 4, opacity: 0.85, dashArray: "6 8" }),
-    [color]
+  const categories = [...new Set(displayPlaces.map((place) => place.category))];
+  const visiblePlaces = useMemo(
+    () => displayPlaces.filter((place) => !hidden.includes(place.category)),
+    [displayPlaces, hidden]
   );
-  const segments = useMemo(() => routePositions.slice(1).map((end, i) => {
-    const start = routePositions[i];
-    const km = L.latLng(start).distanceTo(end) / 1000;
-    return {
-      key: displayPlaces[i].stopKey ?? i,
-      positions: [start, end],
-      km: km.toLocaleString('vi-VN', { maximumFractionDigits: 2 }),
-      minutes: km === 0 ? 0 : Math.max(1, Math.round(km * 60 / 30)),
-    };
-  }), [displayPlaces, routePositions]);
-
   const handleSelectPlace = useCallback((placeId: string | null) => {
     setMapSelectedPlaceId(placeId);
     setItinerarySelectedPlaceId(placeId);
-  }, [setItinerarySelectedPlaceId, setMapSelectedPlaceId]);
-  const toggleRoute = useCallback(() => setShowRoute(v => !v), []);
-  const resetView = useCallback(() => setReset(v => v + 1), []);
-  const toggleCategory = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
-    const category = event.currentTarget.value;
-    setHidden(prev => prev.includes(category) ? prev.filter(c => c !== category) : [...prev, category]);
-  }, []);
-  const markers = useMemo(() => displayPlaces.map((place, index) => ({
-    place,
-    position: routePositions[index],
-    ref: (marker: L.Marker | null) => {
-      if (marker) markerRefs.current.set(place.id, marker);
-      else markerRefs.current.delete(place.id);
-    },
-    eventHandlers: {
-      click: () => handleSelectPlace(place.id),
-      popupclose: () => {
-        if (
-          String(useMapStore.getState().selectedPlaceId) === place.id ||
-          String(useItineraryStore.getState().selectedPlaceId) === place.id
-        ) {
-          handleSelectPlace(null);
-        }
-      },
-    },
-  })), [displayPlaces, handleSelectPlace, routePositions]);
+  }, [setMapSelectedPlaceId, setItinerarySelectedPlaceId]);
 
   return (
     <div className="relative h-full w-full">
@@ -246,7 +272,7 @@ export default memo(function TripMap({
         center={center ?? DEFAULT_CENTER}
         zoom={zoom ?? DEFAULT_ZOOM}
         scrollWheelZoom
-        trackResize={false}
+        trackResize={typeof ResizeObserver === "undefined"}
         className="h-full w-full"
       >
         <TileLayer
@@ -254,50 +280,24 @@ export default memo(function TripMap({
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
 
-        <MapViewport tripCoordinates={tripCoordinates} positions={routePositions} dayKey={fitKey} ready={ready} reset={reset} layout={layout} />
-        <SelectedMarkerSync
-          places={displayPlaces}
-          selectedId={activeSelectedId}
-          markerRefs={markerRefs}
-        />
+        <MapViewport places={visiblePlaces} tripCoordinates={tripCoordinates} dayKey={fitKey} ready={ready} reset={reset} layout={layout} />
+        <SelectedMarkerSync places={visiblePlaces} selectedId={activeSelectedId} markerRefs={markerRefs} />
 
-        {showRoute && segments.map(({ key, positions, km, minutes }) => (
-            <Polyline key={key} positions={positions} pathOptions={routeOptions}>
-              <Tooltip sticky direction="top">
-                <span title="Khoảng cách đường chim bay · vận tốc ước tính 30 km/h">
-                  {km} km · ≈ {minutes} phút
-                </span>
-              </Tooltip>
-            </Polyline>
+        {showRoute && groups.some((group) => group.places.length > 1) && <RouteAttribution />}
+        {showRoute && groups.map((group) => <TripRoute key={group.id} group={group} />)}
+
+        {displayPlaces.map((place, index) => !hidden.includes(place.category) && (
+          <TripPlaceMarker
+            key={place.stopKey ?? place.id}
+            place={place}
+            order={place.order ?? index + 1}
+            color={color}
+            isSelected={activeSelectedId === place.id}
+            isHovered={hoveredPlaceId != null && String(hoveredPlaceId) === place.id}
+            markerRefs={markerRefs}
+            onSelect={handleSelectPlace}
+          />
         ))}
-
-        {markers.map(({ place, position, ref, eventHandlers }, index) => {
-          if (hidden.includes(place.category)) return null;
-          const isSelected = activeSelectedId != null && String(activeSelectedId) === String(place.id);
-          const isHovered = hoveredPlaceId != null && String(hoveredPlaceId) === String(place.id);
-          // Ưu tiên order từ lịch trình để số marker luôn khớp số trên thẻ
-          const order = place.order ?? index + 1;
-
-          return (
-            <Marker
-              key={place.stopKey ?? place.id}
-              position={position}
-              icon={getMarkerIcon(order, getMarkerState(isSelected, isHovered), color)}
-              zIndexOffset={isSelected ? 1000 : isHovered ? 500 : 0}
-              ref={ref}
-              eventHandlers={eventHandlers}
-            >
-              <Popup>
-                <div className="text-xs">
-                  <div className="font-semibold text-slate-900">{place.name}</div>
-                  {place.category && (
-                    <div className="text-slate-500">{getCategoryLabel(place.category)}</div>
-                  )}
-                </div>
-              </Popup>
-            </Marker>
-          );
-        })}
       </MapContainer>
       <div className="absolute top-3 right-3 z-[500] flex max-w-[75%] flex-wrap justify-end gap-1" aria-label="Thành viên đang online">
         {members.map(member => (
@@ -312,17 +312,19 @@ export default memo(function TripMap({
           </span>
         ))}
       </div>
-      <div className="absolute bottom-7 left-3 z-[500] flex flex-wrap items-end gap-1 rounded-lg bg-white p-1.5 text-xs font-semibold text-slate-800 shadow">
+      <div className="absolute bottom-7 left-3 z-[500] flex max-w-[calc(100%-24px)] flex-wrap items-end gap-1 rounded-lg bg-white/95 p-1.5 text-xs font-semibold text-slate-800 shadow backdrop-blur-xs">
         <button type="button" className="rounded px-2 py-1 hover:bg-slate-100" aria-pressed={showRoute}
-          onClick={toggleRoute}>{showRoute ? 'Ẩn đường nối' : 'Hiện đường nối'}</button>
+          onClick={() => setShowRoute(v => !v)}>{showRoute ? 'Ẩn lộ trình' : 'Hiện lộ trình'}</button>
         <button type="button" className="rounded px-2 py-1 hover:bg-slate-100"
-          onClick={resetView}>Căn lại bản đồ</button>
+          disabled={!ready} onClick={() => setReset(v => v + 1)}>Căn lại bản đồ</button>
         {categories.length > 0 && <details className="relative">
           <summary className="cursor-pointer px-2 py-1">Loại địa điểm</summary>
-          <div className="absolute bottom-full right-0 mb-2 grid w-max gap-2 rounded-lg bg-white p-3 shadow">
+          <div className="absolute bottom-full left-0 mb-2 grid w-max gap-2 rounded-lg bg-white p-3 shadow">
             {categories.map(category => (
               <label key={category} className="flex items-center gap-2">
-                <input type="checkbox" value={category} checked={!hidden.includes(category)} onChange={toggleCategory} />
+                <input type="checkbox" checked={!hidden.includes(category)}
+                  onChange={() => setHidden(prev => prev.includes(category)
+                    ? prev.filter(c => c !== category) : [...prev, category])} />
                 {getCategoryLabel(category) || 'Khác'}
               </label>
             ))}

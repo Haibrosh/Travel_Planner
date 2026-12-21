@@ -22,11 +22,11 @@ spring:
     baseline-on-migrate: true
     baseline-version: "0"
 
-  # Phân trang: FE gửi page=1 cho trang đầu -> bật đánh số từ 1 cho tham số Pageable (?page=1&size=8)
+  # Phân trang: thống nhất chuẩn Spring Boot 0-based (?page=0 là trang đầu)
   data:
     web:
       pageable:
-        one-indexed-parameters: true
+        one-indexed-parameters: false
 
   # Cấu hình Hibernate JPA
   jpa:
@@ -41,17 +41,32 @@ spring:
 
 server:
   port: ${PORT:8080} # Render/Railway cấp cổng qua biến PORT; local mặc định 8080
+  error:
+    include-stacktrace: never
+    include-exception: false
+    include-message: never
+    include-binding-errors: never
+    whitelabel:
+      enabled: false
 
 # Cấu hình JWT từ nhánh feature/auth-login (Token có hiệu lực trong 7 ngày)
 jwt:
   secret: ${JWT_SECRET:84518923c5837651a51187493a3848b61c15f91752b5757b32d20b601f2f8118}
-  expiration: 604800000
+  expiration: ${JWT_EXPIRATION:604800000}
 
 # Cấu hình CORS & URL Frontend dùng để tạo link mời cộng tác
 app:
   frontend-url: ${FRONTEND_URL:http://localhost:3000}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  places:
+    safe-photo-only: ${SAFE_PHOTO_ONLY:false}
+  osrm:
+    base-url: ${OSRM_BASE_URL:https://router.project-osrm.org}
+    profile: ${OSRM_PROFILE:driving}
+    timeout-ms: ${OSRM_TIMEOUT_MS:3000}
+    cache-ttl-minutes: ${OSRM_CACHE_TTL_MINUTES:30}
+    cache-max-size: ${OSRM_CACHE_MAX_SIZE:500}
 
 # Cấu hình Swagger UI
 springdoc:

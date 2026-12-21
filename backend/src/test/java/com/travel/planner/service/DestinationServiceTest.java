@@ -106,7 +106,7 @@ class DestinationServiceTest {
         when(placeProj.getPlaceId()).thenReturn(106510L);
         when(placeProj.getName()).thenReturn("Bãi biển Mỹ Khê");
         when(placeProj.getRankingScore()).thenReturn(0.9160);
-        when(placeRepository.findRecommendations("48", "attraction", 10, 0))
+        when(placeRepository.findRecommendations("48", "attraction", 10, 0, false))
                 .thenReturn(List.of(placeProj));
 
         DestinationRecommendationsResponse response = destinationService.getRecommendations("da_nang", "attraction", 10, 0);

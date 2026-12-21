@@ -144,14 +144,19 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("7. AuthenticationException -> 401 với { status, message, timestamp }")
+    @DisplayName("7. AuthenticationException -> 401 ẩn message nội bộ")
     void handleAuthenticationException_returnsUnifiedErrorResponse() throws Exception {
-        mockMvc.perform(get("/test/auth-error"))
+        String body = mockMvc.perform(get("/test/auth-error"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401))
-                .andExpect(jsonPath("$.message").value("Token không hợp lệ"))
+                .andExpect(jsonPath("$.message").value("Xác thực không thành công. Vui lòng đăng nhập lại."))
                 .andExpect(jsonPath("$.timestamp").isNotEmpty())
-                .andExpect(jsonPath("$.error").value("Unauthorized"));
+                .andExpect(jsonPath("$.error").value("Unauthorized"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThat(body).doesNotContain("Token không hợp lệ");
     }
 
     @Test
@@ -202,32 +207,55 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("12. Exception chưa xử lý (cả khi message null) -> 500 với fallback message đồng nhất")
+    @DisplayName("12. Exception chưa xử lý (cả khi có message nhạy cảm hoặc null) -> 500 ẩn hoàn toàn stack trace & tên class")
     void handleGeneralException_returnsUnifiedErrorResponseWithFallback() throws Exception {
-        mockMvc.perform(get("/test/runtime"))
-                .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.status").value(500))
-                .andExpect(jsonPath("$.message").value("Lỗi bất ngờ"))
-                .andExpect(jsonPath("$.timestamp").isNotEmpty())
-                .andExpect(jsonPath("$.error").value("IllegalStateException"));
-
-        mockMvc.perform(get("/test/runtime-null"))
+        String runtimeBody = mockMvc.perform(get("/test/runtime"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.status").value(500))
                 .andExpect(jsonPath("$.message").value("Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau."))
                 .andExpect(jsonPath("$.timestamp").isNotEmpty())
-                .andExpect(jsonPath("$.error").value("NullPointerException"));
+                .andExpect(jsonPath("$.error").value("Internal Server Error"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThat(runtimeBody)
+                .doesNotContain("IllegalStateException")
+                .doesNotContain("Lỗi bất ngờ")
+                .doesNotContain("SELECT * FROM app.users")
+                .doesNotContain("at com.travel")
+                .doesNotContain("stackTrace");
+
+        String nullBody = mockMvc.perform(get("/test/runtime-null"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.message").value("Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau."))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty())
+                .andExpect(jsonPath("$.error").value("Internal Server Error"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThat(nullBody)
+                .doesNotContain("NullPointerException")
+                .doesNotContain("at com.travel")
+                .doesNotContain("stackTrace");
     }
 
     @Test
-    @DisplayName("13. JwtException -> 400 với { status, message, timestamp }")
+    @DisplayName("13. JwtException -> 400 ẩn thông báo chi tiết nội bộ từ JJWT")
     void handleJwtException_returnsUnifiedErrorResponse() throws Exception {
-        mockMvc.perform(get("/test/jwt-error"))
+        String body = mockMvc.perform(get("/test/jwt-error"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.message").value("Token sai định dạng"))
+                .andExpect(jsonPath("$.message").value("Token không hợp lệ hoặc đã hết hạn."))
                 .andExpect(jsonPath("$.timestamp").isNotEmpty())
-                .andExpect(jsonPath("$.error").value("Bad Request"));
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThat(body).doesNotContain("Token sai định dạng");
     }
 
     @Test
@@ -304,7 +332,7 @@ class GlobalExceptionHandlerTest {
 
         @GetMapping("/test/runtime")
         void runtime() {
-            throw new IllegalStateException("Lỗi bất ngờ");
+            throw new IllegalStateException("Lỗi bất ngờ: SELECT * FROM app.users");
         }
 
         @GetMapping("/test/runtime-null")

@@ -295,4 +295,24 @@ class ItineraryControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Bad Request"));
     }
+
+    @Test
+    @DisplayName("10. PATCH /api/v1/trips/{tripId}/itinerary/items/{itemId}/reorder với targetDayNumber = 0 -> 400 Validation Error")
+    void reorderItem_invalidTargetDayNumber_returnsValidationError() throws Exception {
+        mockMvc.perform(patch("/api/v1/trips/10/itinerary/items/1/reorder")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetDayNumber\":0,\"orderIndex\":1.0}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Validation Error"));
+    }
+
+    @Test
+    @DisplayName("11. PUT /api/v1/trips/{tripId}/itinerary/reorder với dayNumber = 0 -> 400 Validation Error")
+    void reorderItinerary_invalidDayNumber_returnsValidationError() throws Exception {
+        mockMvc.perform(put("/api/v1/trips/10/itinerary/reorder")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("[{\"itemId\":1,\"dayNumber\":0,\"orderIndex\":1.0}]"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Validation Error"));
+    }
 }

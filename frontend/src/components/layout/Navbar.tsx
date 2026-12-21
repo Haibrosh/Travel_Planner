@@ -1,12 +1,40 @@
 'use client';
 
-import React, { useEffect, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, Compass, LogOut, Plus, Ticket } from 'lucide-react';
+import {
+  Bell,
+  CheckCheck,
+  Compass,
+  LogOut,
+  MessageSquare,
+  Plus,
+  Sparkles,
+  Ticket,
+  Wallet,
+} from 'lucide-react';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useTripUiStore, type TripTab } from '@/store/useTripUiStore';
+import {
+  useMarkAllNotificationsReadMutation,
+  useMarkNotificationReadMutation,
+  useNotificationRealtime,
+  useNotificationsQuery,
+} from '@/hooks/useNotifications';
 
 export type NavTabType = 'trips' | 'explore';
+
+export interface NavbarNotificationItem {
+  id: string | number;
+  title: string;
+  description: string;
+  timeLabel: string;
+  unread?: boolean;
+  href?: string;
+  type?: 'chat' | 'budget' | 'trip';
+  targetTab?: TripTab;
+}
 
 export interface NavbarProps {
   activeTab?: NavTabType;
@@ -15,7 +43,40 @@ export interface NavbarProps {
   onUserClick?: () => void;
   onLogoClick?: () => void;
   onOpenCreateTrip?: () => void;
+  notifications?: NavbarNotificationItem[];
+  unreadCount?: number;
+  forceAuthenticated?: boolean;
 }
+
+const DEFAULT_PREVIEW_NOTIFICATIONS: NavbarNotificationItem[] = [
+  {
+    id: 'n-1',
+    title: 'Tin nhắn mới trong nhóm Đà Lạt',
+    description: '@minhanh vừa gửi ảnh homestay & lịch trình ngày 2.',
+    timeLabel: '5 phút trước',
+    unread: true,
+    href: '/my-trips',
+    type: 'chat',
+  },
+  {
+    id: 'n-2',
+    title: 'Cập nhật chia tiền chuyến đi',
+    description: '@quocdat vừa thêm khoản chi "Ăn tối hải sản" 900.000đ.',
+    timeLabel: '32 phút trước',
+    unread: true,
+    href: '/my-trips',
+    type: 'budget',
+  },
+  {
+    id: 'n-3',
+    title: 'Bình chọn mới đã được mở',
+    description: 'Chốt giờ xuất phát sáng mai lúc 06:30 hay 07:00?',
+    timeLabel: '2 giờ trước',
+    unread: false,
+    href: '/my-trips',
+    type: 'trip',
+  },
+];
 
 const emptySubscribe = () => () => {};
 
@@ -26,10 +87,20 @@ export const Navbar: React.FC<NavbarProps> = ({
   onUserClick,
   onLogoClick,
   onOpenCreateTrip,
+  notifications,
+  unreadCount,
+  forceAuthenticated = false,
 }) => {
   const pathname = usePathname();
   const router = useRouter();
   const { user, isAuthenticated, logout, hydrateAuth } = useAuthStore();
+  const setActiveWorkspaceTab = useTripUiStore((s) => s.setActiveTab);
+
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [readPreviewIds, setReadPreviewIds] = useState<Record<string, boolean>>(
+    {}
+  );
+  const notifContainerRef = useRef<HTMLDivElement | null>(null);
 
   const isHydrated = useSyncExternalStore(
     emptySubscribe,
@@ -37,9 +108,86 @@ export const Navbar: React.FC<NavbarProps> = ({
     () => false
   );
 
+  const isRealNotifMode =
+    notifications === undefined && isHydrated && isAuthenticated;
+
+  const realNotifsQuery = useNotificationsQuery({
+    enabled: isRealNotifMode,
+  });
+  useNotificationRealtime(isRealNotifMode);
+  const markNotifReadMutation = useMarkNotificationReadMutation();
+  const markAllNotifsReadMutation = useMarkAllNotificationsReadMutation();
+
   useEffect(() => {
     hydrateAuth();
   }, [hydrateAuth]);
+
+  useEffect(() => {
+    if (!isNotifOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        notifContainerRef.current &&
+        !notifContainerRef.current.contains(e.target as Node)
+      ) {
+        setIsNotifOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsNotifOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [isNotifOpen]);
+
+  const mappedRealNotifs: NavbarNotificationItem[] = useMemo(() => {
+    if (!isRealNotifMode) return [];
+    const items = realNotifsQuery.data?.items ?? [];
+    return items.map((item) => ({
+      id: item.id,
+      title: item.title,
+      description: item.message,
+      timeLabel: item.timeLabel,
+      unread: !item.isRead,
+      href:
+        item.tripId !== null ? `/trips/${item.tripId}` : '/my-trips',
+      type: item.uiCategory,
+      targetTab: item.targetTab,
+    }));
+  }, [isRealNotifMode, realNotifsQuery.data?.items]);
+
+  const activeNotifs: NavbarNotificationItem[] = useMemo(() => {
+    if (notifications !== undefined) {
+      return notifications.map((n) =>
+        readPreviewIds[String(n.id)] ? { ...n, unread: false } : n
+      );
+    }
+    if (isRealNotifMode) {
+      return mappedRealNotifs;
+    }
+    if (forceAuthenticated) {
+      return DEFAULT_PREVIEW_NOTIFICATIONS.map((n) =>
+        readPreviewIds[String(n.id)] ? { ...n, unread: false } : n
+      );
+    }
+    return [];
+  }, [
+    notifications,
+    readPreviewIds,
+    isRealNotifMode,
+    mappedRealNotifs,
+    forceAuthenticated,
+  ]);
+
+  const computedUnread =
+    unreadCount !== undefined
+      ? unreadCount
+      : isRealNotifMode
+        ? (realNotifsQuery.data?.totalUnread ?? 0)
+        : activeNotifs.filter((item) => item.unread).length;
 
   const resolvedActiveTab: NavTabType | undefined =
     activeTab ??
@@ -49,7 +197,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         ? 'explore'
         : undefined);
 
-  const userName = user?.username || 'User';
+  const userName = user?.username || 'trivien';
   const userAvatarBg = '#0D9488';
   const userInitial = userName.charAt(0).toUpperCase();
 
@@ -77,6 +225,52 @@ export const Navbar: React.FC<NavbarProps> = ({
   const handleLogout = () => {
     logout();
     router.push('/login');
+  };
+
+  const handleToggleNotifDropdown = () => {
+    setIsNotifOpen((prev) => !prev);
+    onNotificationClick?.();
+  };
+
+  const handleMarkAllRead = () => {
+    if (isRealNotifMode) {
+      markAllNotifsReadMutation.mutate();
+      return;
+    }
+    const nextMap: Record<string, boolean> = { ...readPreviewIds };
+    activeNotifs.forEach((n) => {
+      nextMap[String(n.id)] = true;
+    });
+    setReadPreviewIds(nextMap);
+  };
+
+  const handleClickNotifItem = (item: NavbarNotificationItem) => {
+    if (isRealNotifMode) {
+      if (item.unread) {
+        markNotifReadMutation.mutate(item.id);
+      }
+    } else {
+      setReadPreviewIds((prev) => ({ ...prev, [String(item.id)]: true }));
+    }
+
+    if (item.targetTab) {
+      setActiveWorkspaceTab(item.targetTab);
+    }
+
+    setIsNotifOpen(false);
+    if (item.href) {
+      router.push(item.href);
+    }
+  };
+
+  const renderNotifIcon = (type?: NavbarNotificationItem['type']) => {
+    if (type === 'chat') {
+      return <MessageSquare className="w-3.5 h-3.5 text-[#0F766E]" />;
+    }
+    if (type === 'budget') {
+      return <Wallet className="w-3.5 h-3.5 text-amber-600" />;
+    }
+    return <Sparkles className="w-3.5 h-3.5 text-teal-600" />;
   };
 
   return (
@@ -114,10 +308,10 @@ export const Navbar: React.FC<NavbarProps> = ({
           </span>
         </button>
 
-        {/* Cụm 2: Navigation Switcher (Desktop) */}
+        {/* Cụm 2: Navigation Switcher (Desktop - dùng flex thay cho absolute để không bao giờ bị nút Tạo chuyến đi che khuất) */}
         <nav
           aria-label="Điều hướng chính"
-          className="hidden md:flex absolute left-1/2 -translate-x-1/2 items-center w-[310px] lg:w-[330px] h-[48px] p-1.5 bg-[#64748B]/[0.06] border border-slate-200 rounded-[14px]"
+          className="hidden md:flex shrink-0 items-center w-[250px] lg:w-[300px] h-[46px] p-1.5 bg-[#64748B]/[0.06] border border-slate-200 rounded-[14px]"
         >
           <button
             type="button"
@@ -169,19 +363,115 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           )}
 
-          {isHydrated && isAuthenticated ? (
+          {isHydrated && (isAuthenticated || forceAuthenticated) ? (
             <>
-              <button
-                type="button"
-                onClick={() =>
-                  onNotificationClick ? onNotificationClick() : router.push('/my-trips')
-                }
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-[#64748B] hover:text-[#0F172A] hover:bg-slate-100 transition-colors cursor-pointer"
-                title="Chuyến đi & thông báo"
-                aria-label="Thông báo"
-              >
-                <Bell className="w-[20px] h-[20px] stroke-[2.1]" />
-              </button>
+              {/* Chuông thông báo + Dropdown */}
+              <div ref={notifContainerRef} className="relative">
+                <button
+                  type="button"
+                  onClick={handleToggleNotifDropdown}
+                  className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                    isNotifOpen
+                      ? 'bg-teal-50 text-[#0F766E]'
+                      : 'text-[#64748B] hover:text-[#0F172A] hover:bg-slate-100'
+                  }`}
+                  title="Thông báo"
+                  aria-label="Thông báo"
+                  aria-expanded={isNotifOpen}
+                >
+                  <Bell className="w-[20px] h-[20px] stroke-[2.1]" />
+                  {computedUnread > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center tabular-nums ring-2 ring-white">
+                      {computedUnread > 99 ? '99+' : computedUnread}
+                    </span>
+                  )}
+                </button>
+
+                {isNotifOpen && (
+                  <div className="fixed left-3 right-3 top-[76px] w-auto sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96 rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 bg-slate-50/60">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-extrabold text-[#0F172A]">
+                          Thông báo
+                        </span>
+                        {computedUnread > 0 && (
+                          <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-600 tabular-nums">
+                            {computedUnread} chưa đọc
+                          </span>
+                        )}
+                      </div>
+
+                      {computedUnread > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleMarkAllRead}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0F766E] hover:text-[#115E59] cursor-pointer"
+                        >
+                          <CheckCheck className="w-3.5 h-3.5" />
+                          <span>Đọc tất cả</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                      {activeNotifs.length === 0 ? (
+                        <div className="py-8 px-4 text-center">
+                          <p className="text-xs font-bold text-slate-700">
+                            Chưa có thông báo mới
+                          </p>
+                          <p className="mt-1 text-[11px] text-slate-400">
+                            Hoạt động từ chat nhóm, chia tiền và lịch trình sẽ xuất hiện tại đây.
+                          </p>
+                        </div>
+                      ) : (
+                        activeNotifs.map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => handleClickNotifItem(item)}
+                            className={`w-full text-left px-4 py-3 flex items-start gap-3 transition-colors cursor-pointer ${
+                              item.unread
+                                ? 'bg-teal-50/40 hover:bg-teal-50/80'
+                                : 'bg-white hover:bg-slate-50'
+                            }`}
+                          >
+                            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100">
+                              {renderNotifIcon(item.type)}
+                            </div>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-start justify-between gap-2">
+                                <p className="text-xs font-extrabold text-[#0F172A] leading-snug">
+                                  {item.title}
+                                </p>
+                                {item.unread && (
+                                  <span className="mt-1 h-2 w-2 rounded-full bg-[#14B8A6] shrink-0" />
+                                )}
+                              </div>
+                              <p className="mt-0.5 text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
+                                {item.description}
+                              </p>
+                              <p className="mt-1 text-[10px] font-semibold text-slate-400">
+                                {item.timeLabel}
+                              </p>
+                            </div>
+                          </button>
+                        ))
+                      )}
+                    </div>
+
+                    <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 text-center">
+                      <Link
+                        href="/my-trips"
+                        onClick={() => setIsNotifOpen(false)}
+                        className="text-xs font-bold text-[#0F766E] hover:text-[#115E59]"
+                      >
+                        Xem tất cả chuyến đi →
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <button
                 type="button"

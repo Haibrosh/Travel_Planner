@@ -10,6 +10,7 @@ import com.travel.planner.repository.DestinationRepository;
 import com.travel.planner.repository.ExpenseRepository;
 import com.travel.planner.repository.ExpenseSplitRepository;
 import com.travel.planner.repository.ItineraryItemRepository;
+import com.travel.planner.repository.SettlementRepository;
 import com.travel.planner.repository.TripRepository;
 import com.travel.planner.security.TripSecurityService;
 import jakarta.persistence.EntityManager;
@@ -37,8 +38,10 @@ public class TripService {
     private final ItineraryItemRepository itineraryItemRepository;
     private final ExpenseRepository expenseRepository;
     private final ExpenseSplitRepository expenseSplitRepository;
+    private final SettlementRepository settlementRepository;
     private final TripSecurityService tripSecurityService;
     private final TripEventPublisher tripEventPublisher;
+    private final NotificationService notificationService;
     private final EntityManager entityManager;
 
     // Tạo chuyến đi mới cho user đang đăng nhập
@@ -112,6 +115,17 @@ public class TripService {
         TripResponse response = TripResponse.fromEntity(updated);
         tripEventPublisher.publish(tripId, TripEvent.TRIP_UPDATED, response,
                 TripEventPublisher.resolveActor(currentUser));
+        String actorName = NotificationService.resolveActorName(currentUser);
+        String tripName = updated.getName() != null ? updated.getName() : "#" + tripId;
+        String notifMessage = datesChanged
+                ? actorName + " đã cập nhật thông tin và thời gian chuyến đi \"" + tripName + "\"."
+                : actorName + " đã cập nhật thông tin chuyến đi \"" + tripName + "\".";
+        notificationService.notifyTripMembers(
+                updated,
+                currentUser,
+                NotificationService.TYPE_TRIP_UPDATED,
+                notifMessage
+        );
         return response;
     }
 
@@ -119,6 +133,7 @@ public class TripService {
     @Transactional
     public void deleteTrip(Long tripId, User currentUser) {
         Trip trip = tripSecurityService.getTripIfOwner(tripId, currentUser);
+        settlementRepository.deleteAllByTripId(tripId);
         expenseSplitRepository.deleteAllByTripId(tripId);
         expenseRepository.deleteAllByTripId(tripId);
         tripRepository.delete(trip);

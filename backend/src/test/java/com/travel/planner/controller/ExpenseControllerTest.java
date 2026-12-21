@@ -4,10 +4,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.travel.planner.dto.BudgetSummaryResponse;
 import com.travel.planner.dto.BudgetUpdateRequest;
+import com.travel.planner.dto.DebtSuggestionResponse;
+import com.travel.planner.dto.ExpenseBalanceResponse;
 import com.travel.planner.dto.ExpenseCategorySummaryResponse;
 import com.travel.planner.dto.ExpenseRequest;
 import com.travel.planner.dto.ExpenseResponse;
 import com.travel.planner.dto.ExpenseSplitResponse;
+import com.travel.planner.dto.MemberBalanceResponse;
+import com.travel.planner.dto.SettlementRequest;
+import com.travel.planner.dto.SettlementResponse;
 import com.travel.planner.model.ExpenseCategory;
 import com.travel.planner.model.User;
 import com.travel.planner.security.CustomUserDetails;
@@ -293,5 +298,100 @@ class ExpenseControllerTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Validation Error"));
+    }
+
+    @Test
+    @DisplayName("8. GET /api/v1/trips/{tripId}/expenses/balances -> 200 OK")
+    void getBalances_returnsBalancesAndSuggestions() throws Exception {
+        ExpenseBalanceResponse balances = ExpenseBalanceResponse.builder()
+                .tripId(10L)
+                .totalExpenseAmount(new BigDecimal("600000"))
+                .memberBalances(List.of(
+                        MemberBalanceResponse.builder()
+                                .userId(1L).username("owner").status("ACTIVE")
+                                .totalPaid(new BigDecimal("600000"))
+                                .totalOwed(new BigDecimal("300000"))
+                                .totalSettledOut(BigDecimal.ZERO)
+                                .totalSettledIn(BigDecimal.ZERO)
+                                .netBalance(new BigDecimal("300000"))
+                                .build(),
+                        MemberBalanceResponse.builder()
+                                .userId(2L).username("ban2").status("ACTIVE")
+                                .totalPaid(BigDecimal.ZERO)
+                                .totalOwed(new BigDecimal("300000"))
+                                .totalSettledOut(BigDecimal.ZERO)
+                                .totalSettledIn(BigDecimal.ZERO)
+                                .netBalance(new BigDecimal("-300000"))
+                                .build()
+                ))
+                .suggestedSettlements(List.of(
+                        DebtSuggestionResponse.builder()
+                                .fromUserId(2L).fromUsername("ban2")
+                                .toUserId(1L).toUsername("owner")
+                                .amount(new BigDecimal("300000"))
+                                .build()
+                ))
+                .build();
+
+        when(expenseService.getBalances(eq(10L), any(User.class))).thenReturn(balances);
+
+        mockMvc.perform(get("/api/v1/trips/10/expenses/balances"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tripId").value(10))
+                .andExpect(jsonPath("$.totalExpenseAmount").value(600000))
+                .andExpect(jsonPath("$.memberBalances[0].netBalance").value(300000))
+                .andExpect(jsonPath("$.suggestedSettlements[0].fromUserId").value(2))
+                .andExpect(jsonPath("$.suggestedSettlements[0].toUserId").value(1))
+                .andExpect(jsonPath("$.suggestedSettlements[0].amount").value(300000));
+    }
+
+    @Test
+    @DisplayName("9. GET / POST / DELETE /api/v1/trips/{tripId}/settlements -> 200 / 201 / 400 validation")
+    void settlementsEndpoints_workAndValidate() throws Exception {
+        SettlementResponse settlement = SettlementResponse.builder()
+                .settlementId(50L)
+                .tripId(10L)
+                .fromUserId(2L)
+                .fromUsername("ban2")
+                .toUserId(1L)
+                .toUsername("owner")
+                .amount(new BigDecimal("300000"))
+                .build();
+
+        when(expenseService.getSettlements(eq(10L), any(User.class))).thenReturn(List.of(settlement));
+        when(expenseService.createSettlement(eq(10L), any(SettlementRequest.class), any(User.class)))
+                .thenReturn(settlement);
+        doNothing().when(expenseService).deleteSettlement(eq(10L), eq(50L), any(User.class));
+
+        mockMvc.perform(get("/api/v1/trips/10/settlements"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].settlementId").value(50))
+                .andExpect(jsonPath("$[0].amount").value(300000));
+
+        SettlementRequest validRequest = SettlementRequest.builder()
+                .fromUserId(2L)
+                .toUserId(1L)
+                .amount(new BigDecimal("300000"))
+                .build();
+
+        mockMvc.perform(post("/api/v1/trips/10/settlements")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validRequest)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.settlementId").value(50))
+                .andExpect(jsonPath("$.fromUserId").value(2))
+                .andExpect(jsonPath("$.toUserId").value(1));
+
+        mockMvc.perform(post("/api/v1/trips/10/settlements")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fromUserId":2,"toUserId":1,"amount":0}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Validation Error"));
+
+        mockMvc.perform(delete("/api/v1/trips/10/settlements/50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Xóa giao dịch thanh toán thành công."));
     }
 }

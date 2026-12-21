@@ -126,10 +126,11 @@ public class GlobalExceptionHandler {
     // Bắt các lỗi xác thực khác từ Spring Security
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ErrorResponse> handleAuthenticationException(AuthenticationException ex) {
+        log.warn("Authentication exception: {}", ex.getMessage());
         return buildResponse(
                 HttpStatus.UNAUTHORIZED,
                 "Unauthorized",
-                ex.getMessage(),
+                "Xác thực không thành công. Vui lòng đăng nhập lại.",
                 "Xác thực không thành công. Vui lòng đăng nhập lại."
         );
     }
@@ -207,22 +208,23 @@ public class GlobalExceptionHandler {
     // Bắt lỗi JWT (ví dụ: invite token hết hạn hoặc sai chữ ký -> trả về 400 Bad Request)
     @ExceptionHandler(JwtException.class)
     public ResponseEntity<ErrorResponse> handleJwtException(JwtException ex) {
+        log.warn("JWT exception: {}", ex.getMessage());
         return buildResponse(
                 HttpStatus.BAD_REQUEST,
                 "Bad Request",
-                ex.getMessage(),
+                "Token không hợp lệ hoặc đã hết hạn.",
                 "Token không hợp lệ hoặc đã hết hạn."
         );
     }
 
-    // Bắt tất cả các lỗi runtime chưa xử lý
+    // Bắt tất cả các lỗi runtime chưa xử lý (ẩn hoàn toàn stack trace và chi tiết nội bộ)
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneralException(Exception ex) {
         log.error("Unhandled exception caught by GlobalExceptionHandler", ex);
         return buildResponse(
                 HttpStatus.INTERNAL_SERVER_ERROR,
-                ex.getClass().getSimpleName(),
-                ex.getMessage(),
+                "Internal Server Error",
+                "Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.",
                 "Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau."
         );
     }

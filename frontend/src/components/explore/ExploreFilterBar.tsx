@@ -18,9 +18,17 @@ export const ExploreFilterBar: React.FC<ExploreFilterBarProps> = ({
   onSearchChange,
   provincesList,
 }) => {
-  const [provinceInput, setProvinceInput] = useState<string>(selectedProvince === '' ? '' : selectedProvince);
+  const [provinceInput, setProvinceInput] = useState<string>(
+    selectedProvince === '' ? '' : selectedProvince
+  );
   const [isProvinceOpen, setIsProvinceOpen] = useState<boolean>(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+const [prevSelectedProvince, setPrevSelectedProvince] = useState(selectedProvince);
+if (selectedProvince !== prevSelectedProvince) {
+  setPrevSelectedProvince(selectedProvince);
+  setProvinceInput(selectedProvince === '' ? '' : selectedProvince);
+}
 
   const filteredProvinces = provincesList.filter((p: string) =>
     p.toLowerCase().includes(provinceInput.toLowerCase())
@@ -37,14 +45,16 @@ export const ExploreFilterBar: React.FC<ExploreFilterBarProps> = ({
   }, []);
 
   return (
-    <div 
+    <div
       style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-      className="w-full max-w-[800px] mx-auto bg-white border border-[#64748B]/30 rounded-[12px] p-2 flex flex-col md:flex-row items-center gap-1 shadow-2xs relative"
+      className="w-full max-w-[800px] min-w-0 mx-auto bg-white border border-[#64748B]/30 rounded-[12px] p-1.5 sm:p-2 flex flex-col md:flex-row items-center gap-1 shadow-2xs relative"
     >
-      
-      {/* 1. Phần chọn/tìm Tỉnh Thành  */}
-      <div className="relative w-full md:w-[40%] h-[42px] px-3 flex items-center justify-between" ref={dropdownRef}>
-        <div className="flex items-center gap-2.5 min-w-0 w-full">
+      {/* 1. Phần chọn/tìm Tỉnh Thành */}
+      <div
+        className="relative w-full md:w-[40%] min-w-0 h-[42px] px-3 flex items-center justify-between"
+        ref={dropdownRef}
+      >
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <MapPin className="w-4 h-4 text-[#14B8A6] shrink-0 stroke-[2]" />
           <input
             type="text"
@@ -55,22 +65,25 @@ export const ExploreFilterBar: React.FC<ExploreFilterBarProps> = ({
             }}
             onClick={() => setIsProvinceOpen(true)}
             placeholder="Chọn tỉnh thành"
-            style={{ fontSize: '16px', fontWeight: 400 }}
-            className="w-full text-[#0F172A] bg-transparent outline-none truncate placeholder-[#64748B] cursor-pointer"
+            style={{ fontSize: '15px', fontWeight: 400 }}
+            className="w-full min-w-0 text-[#0F172A] bg-transparent outline-none truncate placeholder-[#64748B] cursor-pointer"
           />
         </div>
-        <div className="flex items-center gap-1 shrink-0 text-[#64748B]">
+        <div className="flex items-center gap-1 shrink-0 text-[#64748B] ml-1">
           {provinceInput && (
-            <X 
-              className="w-3.5 h-3.5 hover:text-[#0F172A] cursor-pointer" 
+            <X
+              className="w-3.5 h-3.5 hover:text-[#0F172A] cursor-pointer"
               onClick={(e: React.MouseEvent) => {
                 e.stopPropagation();
                 setProvinceInput('');
                 onSelectProvince('');
-              }} 
+              }}
             />
           )}
-          <ChevronDown className="w-4 h-4 cursor-pointer stroke-[2]" onClick={() => setIsProvinceOpen(!isProvinceOpen)} />
+          <ChevronDown
+            className="w-4 h-4 cursor-pointer stroke-[2]"
+            onClick={() => setIsProvinceOpen(!isProvinceOpen)}
+          />
         </div>
 
         {/* Dropdown danh sách tỉnh thành xổ xuống */}
@@ -86,7 +99,7 @@ export const ExploreFilterBar: React.FC<ExploreFilterBarProps> = ({
                     onSelectProvince(val);
                     setIsProvinceOpen(false);
                   }}
-                  style={{ fontSize: '15px', fontWeight: 400 }}
+                  style={{ fontSize: '14px', fontWeight: 400 }}
                   className="px-3.5 py-2.5 text-[#0F172A] hover:bg-teal-50 hover:text-teal-700 rounded-lg cursor-pointer transition-colors"
                 >
                   {prov}
@@ -105,7 +118,7 @@ export const ExploreFilterBar: React.FC<ExploreFilterBarProps> = ({
       <div className="hidden md:block w-[1px] h-6 bg-[#64748B]/20 my-auto" />
 
       {/* 2. Phần tìm kiếm từ khóa địa điểm (~60%) */}
-      <div className="relative w-full md:w-[60%] h-[42px] px-3 flex items-center">
+      <div className="relative w-full md:w-[60%] min-w-0 h-[42px] px-3 flex items-center">
         <Search className="w-4 h-4 text-[#64748B] shrink-0 mr-2.5 stroke-[2]" />
         <input
           type="text"
@@ -113,10 +126,9 @@ export const ExploreFilterBar: React.FC<ExploreFilterBarProps> = ({
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => onSearchChange(e.target.value)}
           placeholder="Tìm kiếm địa điểm, quán ăn, khách sạn..."
           style={{ fontSize: '14px', fontWeight: 400 }}
-          className="w-full text-[#0F172A] bg-transparent outline-none placeholder-[#64748B]"
+          className="w-full min-w-0 text-[#0F172A] bg-transparent outline-none truncate placeholder-[#64748B]"
         />
       </div>
-
     </div>
   );
 };

@@ -49,6 +49,7 @@ public class ItineraryService {
     private final PlaceRepository placeRepository;
     private final TripSecurityService tripSecurityService;
     private final TripEventPublisher tripEventPublisher;
+    private final NotificationService notificationService;
 
     // Lấy danh sách tất cả địa điểm trong lịch trình theo thứ tự ngày và vị trí
     @Transactional(readOnly = true)
@@ -97,13 +98,21 @@ public class ItineraryService {
         ItineraryItemResponse response = ItineraryItemResponse.fromEntity(saved);
         tripEventPublisher.publish(tripId, TripEvent.PLACE_ADDED, response,
                 TripEventPublisher.resolveActor(currentUser));
+        String placeName = place.getName() != null && !place.getName().isBlank() ? place.getName() : "địa điểm mới";
+        notificationService.notifyTripMembers(
+                trip,
+                currentUser,
+                NotificationService.TYPE_ITINERARY_ADDED,
+                NotificationService.resolveActorName(currentUser)
+                        + " đã thêm \"" + placeName + "\" vào ngày " + request.getDayNumber() + " của lịch trình."
+        );
         return response;
     }
 
     // Cập nhật thông tin thời gian tham quan, ghi chú (và tùy chọn đổi vị trí nếu có thông tin thứ tự)
     @Transactional
     public ItineraryItemResponse updateItineraryItem(Long tripId, Long itemId, UpdateItineraryItemRequest request, User currentUser) {
-        tripSecurityService.getTripIfMember(tripId, currentUser);
+        Trip trip = tripSecurityService.getTripIfMember(tripId, currentUser);
 
         ItineraryItem item = itineraryItemRepository.findByItemIdAndTripIdWithPlace(itemId, tripId)
                 .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy mục lịch trình với ID: " + itemId));
@@ -135,26 +144,49 @@ public class ItineraryService {
         ItineraryItemResponse response = ItineraryItemResponse.fromEntity(item);
         tripEventPublisher.publish(tripId, TripEvent.ITEM_UPDATED, response,
                 TripEventPublisher.resolveActor(currentUser));
+        String placeName = item.getPlace() != null && item.getPlace().getName() != null
+                ? item.getPlace().getName()
+                : "mục lịch trình";
+        notificationService.notifyTripMembers(
+                trip,
+                currentUser,
+                NotificationService.TYPE_ITINERARY_UPDATED,
+                NotificationService.resolveActorName(currentUser)
+                        + " đã cập nhật lịch trình tại \"" + placeName + "\"."
+        );
         return response;
     }
 
     // Xóa cứng một địa điểm khỏi lịch trình
     @Transactional
     public void deleteItineraryItem(Long tripId, Long itemId, User currentUser) {
-        tripSecurityService.getTripIfMember(tripId, currentUser);
+        Trip trip = tripSecurityService.getTripIfMember(tripId, currentUser);
 
         ItineraryItem item = itineraryItemRepository.findByItemIdAndTrip_TripId(itemId, tripId)
                 .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy mục lịch trình với ID: " + itemId));
 
+        String placeName = item.getPlace() != null && item.getPlace().getName() != null
+                ? item.getPlace().getName()
+                : "một địa điểm";
         itineraryItemRepository.delete(item);
         tripEventPublisher.publish(tripId, TripEvent.ITEM_DELETED, itemId,
                 TripEventPublisher.resolveActor(currentUser));
+        notificationService.notifyTripMembers(
+                trip,
+                currentUser,
+                NotificationService.TYPE_ITINERARY_DELETED,
+                NotificationService.resolveActorName(currentUser)
+                        + " đã xóa \"" + placeName + "\" khỏi lịch trình."
+        );
     }
 
     // Thay đổi thứ tự địa điểm khi kéo thả (chia đôi orderIndex, tự rebalance khi đạt giới hạn)
     @Transactional
     public ItineraryItemResponse reorderItineraryItem(Long tripId, Long itemId, ReorderItineraryItemRequest request, User currentUser) {
         Trip trip = tripSecurityService.getTripIfMember(tripId, currentUser);
+        if (request == null) {
+            throw new IllegalArgumentException("Dữ liệu sắp xếp vị trí không được để trống.");
+        }
 
         ItineraryItem item = itineraryItemRepository.findByItemIdAndTripIdWithPlace(itemId, tripId)
                 .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy mục lịch trình với ID: " + itemId));
@@ -180,6 +212,9 @@ public class ItineraryService {
         // Trường hợp 1: Client gửi trực tiếp orderIndex mong muốn
         if (request.getOrderIndex() != null) {
             double desiredIndex = request.getOrderIndex();
+            if (Double.isNaN(desiredIndex) || Double.isInfinite(desiredIndex)) {
+                throw new IllegalArgumentException("Giá trị orderIndex không hợp lệ.");
+            }
             boolean tooClose = otherItems.stream()
                     .anyMatch(other -> Math.abs(other.getPositionIndex() - desiredIndex) < MIN_INTERVAL);
 
@@ -209,6 +244,16 @@ public class ItineraryService {
         ItineraryItemResponse response = ItineraryItemResponse.fromEntity(item);
         tripEventPublisher.publish(tripId, TripEvent.ITEM_MOVED, response,
                 TripEventPublisher.resolveActor(currentUser));
+        String placeName = item.getPlace() != null && item.getPlace().getName() != null
+                ? item.getPlace().getName()
+                : "một địa điểm";
+        notificationService.notifyTripMembers(
+                trip,
+                currentUser,
+                NotificationService.TYPE_ITINERARY_REORDERED,
+                NotificationService.resolveActorName(currentUser)
+                        + " đã thay đổi vị trí \"" + placeName + "\" trong lịch trình."
+        );
         return response;
     }
 
@@ -301,6 +346,12 @@ public class ItineraryService {
                 .toList();
         tripEventPublisher.publish(tripId, TripEvent.ITINERARY_REORDERED, result,
                 TripEventPublisher.resolveActor(currentUser));
+        notificationService.notifyTripMembers(
+                trip,
+                currentUser,
+                NotificationService.TYPE_ITINERARY_REORDERED,
+                NotificationService.resolveActorName(currentUser) + " đã sắp xếp lại lịch trình chuyến đi."
+        );
         return result;
     }
 

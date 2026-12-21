@@ -239,7 +239,7 @@ class AdminServiceTest {
         when(proj.getProvinceSlug()).thenReturn("ho_chi_minh");
         when(proj.getProvinceName()).thenReturn("TP. Hồ Chí Minh");
         when(proj.getRankingScore()).thenReturn(0.7000);
-        when(placeRepository.findPlaceDetailById(5001L)).thenReturn(Optional.of(proj));
+        when(placeRepository.findPlaceDetailById(5001L, false)).thenReturn(Optional.of(proj));
 
         AdminPlaceRequest req = AdminPlaceRequest.builder()
                 .name("  Bảo tàng Mỹ thuật  ")
@@ -274,7 +274,7 @@ class AdminServiceTest {
                 eq(16.0611), eq(108.2275), eq("48"),
                 isNull(), isNull(), isNull()
         )).thenReturn(5002L);
-        when(placeRepository.findPlaceDetailById(5002L)).thenReturn(Optional.empty());
+        when(placeRepository.findPlaceDetailById(5002L, false)).thenReturn(Optional.empty());
         Place entity = Place.builder()
                 .placeId(5002L)
                 .source("manual")
@@ -354,7 +354,7 @@ class AdminServiceTest {
         PlaceProjection proj = mock(PlaceProjection.class);
         when(proj.getPlaceId()).thenReturn(101584L);
         when(proj.getName()).thenReturn("Tên mới");
-        when(placeRepository.findPlaceDetailById(101584L)).thenReturn(Optional.of(proj));
+        when(placeRepository.findPlaceDetailById(101584L, false)).thenReturn(Optional.of(proj));
 
         AdminPlaceRequest req = AdminPlaceRequest.builder()
                 .name("Tên mới")

@@ -22,6 +22,12 @@ public class OptimizationResponse {
     private double distanceBeforeKm;
     private double distanceAfterKm;
     private double distanceSavedKm;
+    private List<RouteCoordinateDto> roadGeometry;
+    private double realDistanceKm;
+    private double durationMinutes;
+    private List<RouteLegResponse> legs;
+    private boolean fallbackUsed;
+    private String routingSource;
 
     @Data
     @Builder
@@ -36,6 +42,30 @@ public class OptimizationResponse {
             List<ItineraryItem> entities,
             double distanceBeforeKm,
             double distanceAfterKm
+    ) {
+        return fromEntities(
+                entities,
+                distanceBeforeKm,
+                distanceAfterKm,
+                Collections.emptyList(),
+                0.0,
+                0.0,
+                Collections.emptyList(),
+                false,
+                "NONE"
+        );
+    }
+
+    public static OptimizationResponse fromEntities(
+            List<ItineraryItem> entities,
+            double distanceBeforeKm,
+            double distanceAfterKm,
+            List<RouteCoordinateDto> roadGeometry,
+            double realDistanceKm,
+            double durationMinutes,
+            List<RouteLegResponse> legs,
+            boolean fallbackUsed,
+            String routingSource
     ) {
         List<ItineraryItemResponse> dtoList = entities == null
                 ? Collections.emptyList()
@@ -59,6 +89,12 @@ public class OptimizationResponse {
                 .distanceBeforeKm(beforeRounded)
                 .distanceAfterKm(afterRounded)
                 .distanceSavedKm(savedRounded)
+                .roadGeometry(roadGeometry != null ? roadGeometry : Collections.emptyList())
+                .realDistanceKm(realDistanceKm)
+                .durationMinutes(durationMinutes)
+                .legs(legs != null ? legs : Collections.emptyList())
+                .fallbackUsed(fallbackUsed)
+                .routingSource(routingSource)
                 .build();
     }
 }

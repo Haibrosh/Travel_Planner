@@ -56,6 +56,9 @@ class TripCollaboratorServiceTest {
     private TripEventPublisher tripEventPublisher;
 
     @Mock
+    private NotificationService notificationService;
+
+    @Mock
     private EntityManager entityManager;
 
     @InjectMocks

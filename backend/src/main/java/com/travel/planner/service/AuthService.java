@@ -48,16 +48,18 @@ public class AuthService {
                 .isLocked(false)
                 .build();
 
-        userRepository.save(user);
+        User saved = userRepository.save(user);
+        User persisted = saved != null ? saved : user;
 
         // 4. Sinh JWT Token và đóng gói response
-        String jwtToken = jwtService.generateToken(new CustomUserDetails(user));
+        String jwtToken = jwtService.generateToken(new CustomUserDetails(persisted));
 
         return AuthResponse.builder()
+                .userId(persisted.getUserId())
                 .token(jwtToken)
-                .email(user.getEmail())
-                .username(user.getUsername())
-                .role(user.getRole())
+                .email(persisted.getEmail())
+                .username(persisted.getUsername())
+                .role(persisted.getRole())
                 .build();
     }
 
@@ -78,6 +80,7 @@ public class AuthService {
         String jwtToken = jwtService.generateToken(new CustomUserDetails(user));
 
         return AuthResponse.builder()
+                .userId(user.getUserId())
                 .token(jwtToken)
                 .email(user.getEmail())
                 .username(user.getUsername())

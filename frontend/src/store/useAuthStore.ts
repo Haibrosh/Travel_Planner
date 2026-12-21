@@ -9,6 +9,7 @@ interface AuthState {
   token: string | null;
   isAuthenticated: boolean;
   setAuth: (user: UserInfo, token: string) => void;
+  patchUser: (patch: Partial<UserInfo>) => void;
   logout: () => void;
   hydrateAuth: () => void;
 }
@@ -24,6 +25,17 @@ export const useAuthStore = create<AuthState>((set) => ({
       localStorage.setItem(USER_KEY, JSON.stringify(user));
     }
     set({ user, token, isAuthenticated: true });
+  },
+
+  patchUser: (patch) => {
+    set((state) => {
+      if (!state.user) return state;
+      const nextUser: UserInfo = { ...state.user, ...patch };
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
+      }
+      return { user: nextUser };
+    });
   },
 
   logout: () => {

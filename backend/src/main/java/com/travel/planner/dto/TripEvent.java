@@ -24,6 +24,7 @@ import java.time.Instant;
  *   <li>{@link #EXPENSE_ADDED} – thêm chi phí mới ({@code ExpenseResponse})</li>
  *   <li>{@link #EXPENSE_UPDATED} – cập nhật chi phí ({@code ExpenseResponse})</li>
  *   <li>{@link #EXPENSE_DELETED} – xóa chi phí ({@code Long expenseId})</li>
+ *   <li>{@link #SETTLEMENT_UPDATED} – cập nhật thanh toán công nợ ({@code ExpenseBalanceResponse})</li>
  *   <li>{@link #CHECKLIST_ADDED} – thêm mới mục hành lý ({@code ChecklistItemResponse})</li>
  *   <li>{@link #CHECKLIST_UPDATED} – cập nhật hoặc đảo trạng thái mục hành lý ({@code ChecklistItemResponse})</li>
  *   <li>{@link #CHECKLIST_DELETED} – xóa mục hành lý ({@code Long itemId})</li>
@@ -31,6 +32,13 @@ import java.time.Instant;
  *   <li>{@link #TRIP_DELETED} – chuyến đi bị xóa ({@code Long tripId})</li>
  *   <li>{@link #MEMBER_JOINED} – thành viên mới tham gia ({@code CollaboratorResponse})</li>
  *   <li>{@link #MEMBER_LEFT} – thành viên rời / bị xóa khỏi chuyến đi ({@code Long userId})</li>
+ *   <li>{@link #PRESENCE_UPDATED} – cập nhật danh sách thành viên đang online ({@code List<OnlineMember>})</li>
+ *   <li>{@link #CHAT_MESSAGE_SENT} – tin nhắn mới trong chat nhóm ({@code TripMessageResponse})</li>
+ *   <li>{@link #POLL_CREATED} – tạo mới cuộc bình chọn ({@code TripPollResponse})</li>
+ *   <li>{@link #POLL_VOTED} – bỏ phiếu / đổi lựa chọn bình chọn ({@code TripPollResponse})</li>
+ *   <li>{@link #POLL_UNVOTED} – hủy phiếu bình chọn ({@code TripPollResponse})</li>
+ *   <li>{@link #POLL_CLOSED} – đóng cuộc bình chọn ({@code TripPollResponse})</li>
+ *   <li>{@link #POLL_DELETED} – xóa cuộc bình chọn ({@code Long pollId})</li>
  * </ul>
  */
 @Data
@@ -52,6 +60,7 @@ public class TripEvent {
     public static final String EXPENSE_ADDED = "EXPENSE_ADDED";
     public static final String EXPENSE_UPDATED = "EXPENSE_UPDATED";
     public static final String EXPENSE_DELETED = "EXPENSE_DELETED";
+    public static final String SETTLEMENT_UPDATED = "SETTLEMENT_UPDATED";
 
     // Checklist events
     public static final String CHECKLIST_ADDED = "CHECKLIST_ADDED";
@@ -63,6 +72,7 @@ public class TripEvent {
     public static final String TRIP_DELETED = "TRIP_DELETED";
     public static final String MEMBER_JOINED = "MEMBER_JOINED";
     public static final String MEMBER_LEFT = "MEMBER_LEFT";
+    public static final String PRESENCE_UPDATED = "PRESENCE_UPDATED";
 
     // Chat & Poll events
     public static final String CHAT_MESSAGE_SENT = "CHAT_MESSAGE_SENT";

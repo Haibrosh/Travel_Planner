@@ -148,5 +148,70 @@ class TripEventPublisherTest {
         assertThat(TripEventPublisher.resolveActor(nullEmail)).isEqualTo("kha");
         assertThat(TripEventPublisher.resolveActor(null)).isNull();
     }
+
+    @Test
+    @DisplayName("8. publishUserNotification đẩy tới /topic/users/{userId}/notifications trong < 1s và hỗ trợ afterCommit / rollback")
+    void publishUserNotification_handlesImmediateAfterCommitRollbackAndErrors() {
+        Map<String, Object> notif = Map.of("id", 1L, "type", "CHAT_MESSAGE");
+
+        long startNanos = System.nanoTime();
+        tripEventPublisher.publishUserNotification(7L, notif);
+        long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L;
+        assertThat(elapsedMs).isLessThan(1000L);
+        verify(messagingTemplate).convertAndSend("/topic/users/7/notifications", notif);
+
+        // Null inputs safely skipped
+        tripEventPublisher.publishUserNotification(null, notif);
+        tripEventPublisher.publishUserNotification(7L, null);
+        verifyNoMoreInteractions(messagingTemplate);
+
+        // Active transaction -> sends only on afterCommit, never on rollback
+        TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        tripEventPublisher.publishUserNotification(8L, notif);
+        verify(messagingTemplate, never()).convertAndSend(eq("/topic/users/8/notifications"), any(Object.class));
+
+        TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+        verify(messagingTemplate).convertAndSend("/topic/users/8/notifications", notif);
+        TransactionSynchronizationManager.clear();
+
+        TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        tripEventPublisher.publishUserNotification(9L, notif);
+        TransactionSynchronizationManager.getSynchronizations()
+                .forEach(s -> s.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
+        verify(messagingTemplate, never()).convertAndSend(eq("/topic/users/9/notifications"), any(Object.class));
+        TransactionSynchronizationManager.clear();
+
+        // Broker exception caught gracefully
+        doThrow(new MessagingException("Broker down"))
+                .when(messagingTemplate).convertAndSend(eq("/topic/users/10/notifications"), any(Object.class));
+        assertThatCode(() -> tripEventPublisher.publishUserNotification(10L, notif))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("9. Phát đầy đủ các sự kiện CHAT_MESSAGE_SENT, POLL_* và SETTLEMENT_UPDATED")
+    void publish_coversChatPollAndSettlementEvents() {
+        List<String> eventTypes = List.of(
+                TripEvent.CHAT_MESSAGE_SENT,
+                TripEvent.POLL_CREATED,
+                TripEvent.POLL_VOTED,
+                TripEvent.POLL_UNVOTED,
+                TripEvent.POLL_CLOSED,
+                TripEvent.POLL_DELETED,
+                TripEvent.SETTLEMENT_UPDATED
+        );
+
+        for (String eventType : eventTypes) {
+            tripEventPublisher.publish(15L, eventType, Map.of("ok", true), "actor@travel.com");
+        }
+
+        ArgumentCaptor<TripEvent> captor = ArgumentCaptor.forClass(TripEvent.class);
+        verify(messagingTemplate, times(eventTypes.size())).convertAndSend(eq("/topic/trips/15"), captor.capture());
+        assertThat(captor.getAllValues())
+                .extracting(TripEvent::getEventType)
+                .containsExactlyElementsOf(eventTypes);
+    }
 }
 

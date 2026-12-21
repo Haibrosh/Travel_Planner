@@ -75,6 +75,10 @@ export interface OptimizationResult {
   distanceBeforeKm: number;
   distanceAfterKm: number;
   distanceSavedKm: number;
+  realDistanceKm?: number;
+  durationMinutes?: number;
+  fallbackUsed?: boolean;
+  routingSource?: string;
 }
 
 interface ItemMetaOverride {
@@ -98,7 +102,7 @@ function getLocalItineraryItems(tripId: string | number): ItineraryItemResponse[
   }
 }
 
-function saveLocalItineraryItems(
+export function saveLocalItineraryItems(
   tripId: string | number,
   items: ItineraryItemResponse[]
 ): void {
@@ -180,7 +184,7 @@ export function formatTimeShort(time?: string | null): string {
   return trimmed;
 }
 
-function extractRawItemsArray(raw: unknown): Record<string, unknown>[] {
+export function extractRawItemsArray(raw: unknown): Record<string, unknown>[] {
   if (Array.isArray(raw)) {
     return raw as Record<string, unknown>[];
   }
@@ -199,7 +203,7 @@ function extractRawItemsArray(raw: unknown): Record<string, unknown>[] {
   return [];
 }
 
-async function normalizeItineraryItem(
+export async function normalizeItineraryItem(
   raw: Record<string, unknown>,
   fallbackTripId: number,
   fallbackIndex: number,
@@ -750,6 +754,18 @@ export const itineraryService = {
       distanceBeforeKm: Number(raw.distanceBeforeKm ?? 0),
       distanceAfterKm: Number(raw.distanceAfterKm ?? raw.totalDistanceKm ?? 0),
       distanceSavedKm: Number(raw.distanceSavedKm ?? 0),
+      realDistanceKm:
+        raw.realDistanceKm !== undefined && raw.realDistanceKm !== null
+          ? Number(raw.realDistanceKm)
+          : undefined,
+      durationMinutes:
+        raw.durationMinutes !== undefined && raw.durationMinutes !== null
+          ? Number(raw.durationMinutes)
+          : undefined,
+      fallbackUsed:
+        typeof raw.fallbackUsed === 'boolean' ? raw.fallbackUsed : undefined,
+      routingSource:
+        typeof raw.routingSource === 'string' ? raw.routingSource : undefined,
     };
   },
 

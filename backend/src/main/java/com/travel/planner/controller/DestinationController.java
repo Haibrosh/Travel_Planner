@@ -40,8 +40,9 @@ public class DestinationController {
             @Parameter(description = "Mã tỉnh (VD: '48') hoặc slug (VD: 'da_nang')", example = "da_nang") @PathVariable("slug") String slug,
             @Parameter(description = "Danh mục ('attraction', 'hotel', 'restaurant', 'cafe', hoặc 'all')", example = "attraction") @RequestParam(value = "category", required = false, defaultValue = "attraction") String category,
             @Parameter(description = "Số lượng tối đa (mặc định 10, tối đa 50)", example = "10") @RequestParam(value = "limit", required = false, defaultValue = "10") Integer limit,
-            @Parameter(description = "Vị trí bắt đầu", example = "0") @RequestParam(value = "offset", required = false, defaultValue = "0") Integer offset) {
-        return ResponseEntity.ok(destinationService.getRecommendations(slug, category, limit, offset));
+            @Parameter(description = "Vị trí bắt đầu", example = "0") @RequestParam(value = "offset", required = false, defaultValue = "0") Integer offset,
+            @Parameter(description = "Chỉ trả ảnh an toàn bản quyền (wikimedia_commons)") @RequestParam(value = "safePhotoOnly", required = false) Boolean safePhotoOnly) {
+        return ResponseEntity.ok(destinationService.getRecommendations(slug, category, limit, offset, safePhotoOnly));
     }
 
     @GetMapping("/{slug}")

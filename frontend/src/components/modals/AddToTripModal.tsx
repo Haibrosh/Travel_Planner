@@ -201,12 +201,12 @@ export const AddToTripModal: React.FC<AddToTripModalProps> = ({
             </div>
           )}
 
-          {/* Trường 1: Chọn chuyến đi */}
-          <div className="flex items-center justify-between gap-4">
-            <span className="text-xs font-bold text-[#0F172A] whitespace-nowrap">
-              Chọn chuyến đi
-            </span>
-            <div className="relative w-[220px]">
+        {/* Trường 1: Chọn chuyến đi */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-4">
+          <span className="text-xs font-bold text-[#0F172A] whitespace-nowrap">
+            Chọn chuyến đi
+          </span>
+          <div className="relative w-full sm:w-[220px]">
               <select
                 value={activeTripId}
                 onChange={(e) => {
@@ -228,12 +228,12 @@ export const AddToTripModal: React.FC<AddToTripModalProps> = ({
             </div>
           </div>
 
-          {/* Trường 2: Chọn ngày trong lịch trình */}
-          <div className="flex items-center justify-between gap-4">
-            <span className="text-xs font-bold text-[#0F172A] whitespace-nowrap">
-              Chọn ngày trong lịch trình
-            </span>
-            <div className="relative w-[170px]">
+        {/* Trường 2: Chọn ngày trong lịch trình */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-4">
+          <span className="text-xs font-bold text-[#0F172A] whitespace-nowrap">
+            Chọn ngày trong lịch trình
+          </span>
+          <div className="relative w-full sm:w-[170px]">
               <select
                 value={activeDayValue}
                 onChange={(e) => setChosenDayValue(e.target.value)}

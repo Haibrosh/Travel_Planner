@@ -27,6 +27,8 @@ export interface PlaceDetailData {
   rating?: number | null;
   reviewCount?: number | null;
   imageUrl?: string;
+  photoSource?: string | null;
+  photoAttribution?: string | null;
   description?: string | null;
   openingHours?: string | null;
   phone?: string | null;
@@ -58,6 +60,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
   const { data: fetchedPlace, isLoading } = usePlaceDetail(
     isOpen && place?.id ? place.id : null
   );
+  const [failedImageSrc, setFailedImageSrc] = React.useState<string | null>(null);
 
   if (!isOpen || !place) return null;
 
@@ -75,6 +78,15 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
     fetchedPlace !== undefined ? fetchedPlace.reviewCount : (place.reviewCount ?? null);
   const displayImage =
     fetchedPlace?.photoUrl || place.imageUrl || fallbackImage;
+  const imgFailed = failedImageSrc === displayImage;
+  const displayPhotoSource =
+    fetchedPlace?.photoSource ?? place.photoSource ?? null;
+  const displayPhotoAttribution =
+    fetchedPlace?.photoAttribution ?? place.photoAttribution ?? null;
+  const showPhotoAttribution =
+    !imgFailed &&
+    displayPhotoSource === 'wikimedia_commons' &&
+    Boolean(displayPhotoAttribution);
   const displayContent = fetchedPlace?.content ?? place.content ?? null;
   const displayDescription =
     displayContent?.summary ?? fetchedPlace?.description ?? place.description;
@@ -95,23 +107,35 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
       ? `${lat},${lng}`
       : `${displayTitle} ${displayAddress}`;
 
+  const resolvedImage =
+    !displayImage || imgFailed ? fallbackImage : displayImage;
+
   return (
     <div
-      style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-      className="fixed bottom-6 right-6 z-40 w-[calc(100vw-3rem)] max-w-[420px] bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in slide-in-from-bottom-4 duration-200"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-3 sm:p-4 animate-in fade-in duration-150"
     >
-      {/* 1. Header ảnh & Nút đóng */}
-      <div className="relative w-full h-[180px] bg-slate-100">
-        <img
-          src={displayImage}
-          alt={displayTitle}
-          onError={(e) => {
-            if (e.currentTarget.src !== fallbackImage) {
-              e.currentTarget.src = fallbackImage;
-            }
-          }}
-          className="w-full h-full object-cover"
-        />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={displayTitle}
+        onClick={(e) => e.stopPropagation()}
+        style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
+        className="w-full max-w-[440px] max-h-[90dvh] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-slate-200 animate-in slide-in-from-bottom-4 duration-200"
+      >
+        {/* 1. Header ảnh & Nút đóng */}
+        <div className="relative w-full h-[180px] bg-slate-100">
+          <img
+            src={resolvedImage}
+            alt={displayTitle}
+            referrerPolicy="no-referrer"
+            onError={() => {
+              if (displayImage && failedImageSrc !== displayImage) {
+                setFailedImageSrc(displayImage);
+              }
+            }}
+            className="w-full h-full object-cover"
+          />
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
 
         <button
@@ -144,6 +168,14 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
           </h3>
         </div>
       </div>
+
+      {showPhotoAttribution && (
+        <div className="px-4 py-1.5 bg-slate-50 border-b border-slate-100">
+          <p className="text-[11px] text-slate-500 leading-snug truncate" title={displayPhotoAttribution ?? undefined}>
+            {displayPhotoAttribution}
+          </p>
+        </div>
+      )}
 
       {/* 2. Nội dung chi tiết */}
       <div className="p-4 flex flex-col gap-3 max-h-[60vh] overflow-y-auto">
@@ -294,6 +326,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
             </a>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

@@ -3,16 +3,20 @@ package com.travel.planner.service;
 import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
  * Service tải ảnh lên Cloudinary và trả về đường dẫn HTTPS
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ImageStorageService {
@@ -42,23 +46,49 @@ public class ImageStorageService {
             throw new IllegalArgumentException("Định dạng ảnh không hợp lệ. Chỉ chấp nhận: JPEG, PNG, WEBP, GIF.");
         }
 
+        ensureCloudinaryConfigured();
+
+        Map<?, ?> uploadResult;
         try {
-            Map<?, ?> uploadResult = cloudinary.uploader().upload(
+            uploadResult = cloudinary.uploader().upload(
                     file.getBytes(),
                     ObjectUtils.asMap(
                             "folder", "travel-planner/trips/" + tripId + "/chat",
                             "resource_type", "image"));
-            Object secureUrl = uploadResult.get("secure_url");
-            if (secureUrl != null && !secureUrl.toString().isBlank()) {
-                return secureUrl.toString();
-            }
-            Object url = uploadResult.get("url");
-            if (url != null && !url.toString().isBlank()) {
-                return url.toString();
-            }
-            throw new IllegalStateException("Không nhận được URL ảnh từ Cloudinary.");
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
+            log.error("Lỗi upload ảnh chat lên Cloudinary cho tripId={}", tripId, e);
             throw new IllegalStateException("Không thể tải ảnh lên hệ thống lưu trữ. Vui lòng thử lại.", e);
         }
+
+        Object secureUrl = uploadResult != null ? uploadResult.get("secure_url") : null;
+        if (secureUrl != null && !secureUrl.toString().isBlank()) {
+            return secureUrl.toString();
+        }
+        Object url = uploadResult != null ? uploadResult.get("url") : null;
+        if (url != null && !url.toString().isBlank()) {
+            return url.toString();
+        }
+        throw new IllegalStateException("Không nhận được URL ảnh từ Cloudinary.");
+    }
+
+    private void ensureCloudinaryConfigured() {
+        List<String> missingKeys = new ArrayList<>();
+        if (cloudinary.config == null || isBlank(cloudinary.config.cloudName)) {
+            missingKeys.add("CLOUDINARY_CLOUD_NAME");
+        }
+        if (cloudinary.config == null || isBlank(cloudinary.config.apiKey)) {
+            missingKeys.add("CLOUDINARY_API_KEY");
+        }
+        if (cloudinary.config == null || isBlank(cloudinary.config.apiSecret)) {
+            missingKeys.add("CLOUDINARY_API_SECRET");
+        }
+        if (!missingKeys.isEmpty()) {
+            log.error("Cloudinary chưa được cấu hình đầy đủ, thiếu biến môi trường: {}", String.join(", ", missingKeys));
+            throw new IllegalStateException("Dịch vụ lưu trữ ảnh (Cloudinary) chưa được cấu hình đầy đủ trên máy chủ.");
+        }
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 }
