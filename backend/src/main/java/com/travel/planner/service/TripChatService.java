@@ -9,17 +9,20 @@ import com.travel.planner.model.User;
 import com.travel.planner.repository.TripMessageRepository;
 import com.travel.planner.security.TripSecurityService;
 import jakarta.persistence.EntityManager;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Set;
+import java.util.function.Supplier;
 
 @Service
-@RequiredArgsConstructor
 public class TripChatService {
 
     private static final Set<String> ALLOWED_MESSAGE_TYPES = Set.of("TEXT", "IMAGE");
@@ -32,6 +35,43 @@ public class TripChatService {
     private final ImageStorageService imageStorageService;
     private final NotificationService notificationService;
     private final EntityManager entityManager;
+    private final PlatformTransactionManager transactionManager;
+
+    @Autowired
+    public TripChatService(
+            TripMessageRepository tripMessageRepository,
+            TripSecurityService tripSecurityService,
+            TripEventPublisher tripEventPublisher,
+            ImageStorageService imageStorageService,
+            NotificationService notificationService,
+            EntityManager entityManager,
+            @Autowired(required = false) PlatformTransactionManager transactionManager) {
+        this.tripMessageRepository = tripMessageRepository;
+        this.tripSecurityService = tripSecurityService;
+        this.tripEventPublisher = tripEventPublisher;
+        this.imageStorageService = imageStorageService;
+        this.notificationService = notificationService;
+        this.entityManager = entityManager;
+        this.transactionManager = transactionManager;
+    }
+
+    TripChatService(
+            TripMessageRepository tripMessageRepository,
+            TripSecurityService tripSecurityService,
+            TripEventPublisher tripEventPublisher,
+            ImageStorageService imageStorageService,
+            NotificationService notificationService,
+            EntityManager entityManager) {
+        this(
+                tripMessageRepository,
+                tripSecurityService,
+                tripEventPublisher,
+                imageStorageService,
+                notificationService,
+                entityManager,
+                null
+        );
+    }
 
     /**
      * Lấy lịch sử tin nhắn của chuyến đi theo phân trang (mới nhất trước).
@@ -92,38 +132,49 @@ public class TripChatService {
     }
 
     /**
-     * Tải ảnh lên Cloudinary, lưu tin nhắn dạng IMAGE và broadcast real-time tới kênh /topic/trips/{tripId}.
+     * Tải ảnh lên Cloudinary (ngoài DB transaction để không chiếm connection pool),
+     * sau đó lưu tin nhắn dạng IMAGE và broadcast real-time tới kênh /topic/trips/{tripId}.
      */
-    @Transactional
     public TripMessageResponse sendImageMessage(Long tripId, MultipartFile file, User currentUser) {
         Trip trip = tripSecurityService.getTripIfMember(tripId, currentUser);
         String imageUrl = imageStorageService.uploadChatImage(tripId, file);
 
-        TripMessage message = TripMessage.builder()
-                .trip(trip)
-                .sender(currentUser)
-                .content(imageUrl)
-                .messageType("IMAGE")
-                .build();
+        return executeInTransaction(() -> {
+            TripMessage message = TripMessage.builder()
+                    .trip(trip)
+                    .sender(currentUser)
+                    .content(imageUrl)
+                    .messageType("IMAGE")
+                    .build();
 
-        TripMessage saved = tripMessageRepository.saveAndFlush(message);
-        entityManager.refresh(saved);
-        TripMessageResponse response = TripMessageResponse.fromEntity(saved);
+            TripMessage saved = tripMessageRepository.saveAndFlush(message);
+            entityManager.refresh(saved);
+            TripMessageResponse response = TripMessageResponse.fromEntity(saved);
 
-        tripEventPublisher.publish(
-                tripId,
-                TripEvent.CHAT_MESSAGE_SENT,
-                response,
-                TripEventPublisher.resolveActor(currentUser));
+            tripEventPublisher.publish(
+                    tripId,
+                    TripEvent.CHAT_MESSAGE_SENT,
+                    response,
+                    TripEventPublisher.resolveActor(currentUser));
 
-        notificationService.notifyTripMembers(
-                trip,
-                currentUser,
-                NotificationService.TYPE_CHAT_MESSAGE,
-                NotificationService.resolveActorName(currentUser) + " đã gửi một hình ảnh trong chat nhóm."
-        );
+            notificationService.notifyTripMembers(
+                    trip,
+                    currentUser,
+                    NotificationService.TYPE_CHAT_MESSAGE,
+                    NotificationService.resolveActorName(currentUser) + " đã gửi một hình ảnh trong chat nhóm."
+            );
 
-        return response;
+            return response;
+        });
+    }
+
+    private <T> T executeInTransaction(Supplier<T> action) {
+        if (transactionManager == null) {
+            return action.get();
+        }
+        TransactionTemplate template = new TransactionTemplate(transactionManager);
+        template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRED);
+        return template.execute(status -> action.get());
     }
 
     private String resolveMessageType(String rawType) {

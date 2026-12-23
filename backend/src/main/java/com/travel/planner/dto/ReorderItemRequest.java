@@ -31,4 +31,7 @@ public class ReorderItemRequest {
     @JsonAlias({"positionIndex"})
     @Schema(description = "Thứ tự vị trí mới của địa điểm trong ngày", example = "1.0")
     private Double orderIndex;
+
+    @Schema(description = "Client epoch timestamp (ms) phục vụ ghi nhận Last-Write-Wins", example = "1797777000000")
+    private Long clientTimestamp;
 }

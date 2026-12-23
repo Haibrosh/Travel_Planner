@@ -6,6 +6,7 @@ import com.travel.planner.security.WebSocketAuthInterceptor;
 import com.travel.planner.service.TripPresence;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.messaging.converter.DefaultContentTypeResolver;
@@ -13,10 +14,12 @@ import org.springframework.messaging.converter.MappingJackson2MessageConverter;
 import org.springframework.messaging.converter.MessageConverter;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.util.MimeTypeUtils;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+import org.springframework.web.socket.config.annotation.WebSocketTransportRegistration;
 
 import java.util.List;
 
@@ -42,12 +45,31 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Value("${app.cors.allowed-origins:http://localhost:3000}")
     private String allowedOrigins;
 
+    @Bean
+    public ThreadPoolTaskScheduler wsHeartbeatTaskScheduler() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(2);
+        scheduler.setThreadNamePrefix("ws-heartbeat-");
+        scheduler.initialize();
+        return scheduler;
+    }
+
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
-        registry.enableSimpleBroker("/topic", "/queue");
+        registry.enableSimpleBroker("/topic", "/queue")
+                .setHeartbeatValue(new long[]{10_000, 10_000})
+                .setTaskScheduler(wsHeartbeatTaskScheduler());
         registry.setApplicationDestinationPrefixes("/app");
         registry.setUserDestinationPrefix("/user");
         registry.setPreservePublishOrder(true);
+    }
+
+    @Override
+    public void configureWebSocketTransport(WebSocketTransportRegistration registry) {
+        // Nâng giới hạn frame/buffer để payload OSRM GeoJSON lớn & burst 7 người không làm rớt kết nối
+        registry.setMessageSizeLimit(512 * 1024);
+        registry.setSendBufferSizeLimit(2 * 1024 * 1024);
+        registry.setSendTimeLimit(20_000);
     }
 
     @Override
@@ -58,7 +80,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 CorsOriginValidator.isProductionProfile(environment));
         registry.addEndpoint("/ws")
                 .setAllowedOrigins(origins.toArray(String[]::new))
-                .withSockJS();
+                .withSockJS()
+                .setHeartbeatTime(25_000)
+                .setDisconnectDelay(5_000);
     }
 
     /**

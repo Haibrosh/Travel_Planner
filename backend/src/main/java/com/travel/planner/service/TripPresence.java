@@ -57,7 +57,7 @@ public class TripPresence implements ExecutorChannelInterceptor {
         }
     }
 
-    private synchronized void subscribe(SimpMessageHeaderAccessor headers, String sessionId) {
+    private void subscribe(SimpMessageHeaderAccessor headers, String sessionId) {
         if (!(headers.getUser() instanceof Authentication authentication)
                 || !(authentication.getPrincipal() instanceof CustomUserDetails details)
                 || headers.getSubscriptionId() == null || headers.getDestination() == null) {
@@ -77,44 +77,66 @@ public class TripPresence implements ExecutorChannelInterceptor {
             return;
         }
         User user = details.getUser();
-        Presence previous = subscriptions.put(
-                new Subscription(sessionId, headers.getSubscriptionId()),
-                new Presence(tripId, new OnlineMember(user.getUserId(), user.getUsername(), user.getAvatarUrl()))
-        );
-        if (previous != null && !previous.tripId().equals(tripId)) {
-            publish(previous.tripId());
-        }
-        publish(tripId);
-    }
-
-    private synchronized void unsubscribe(String sessionId, String subscriptionId) {
-        Presence removed = subscriptions.remove(new Subscription(sessionId, subscriptionId));
-        if (removed != null) {
-            publish(removed.tripId());
-        }
-    }
-
-    private synchronized void disconnect(String sessionId) {
-        Set<Long> affectedTrips = new HashSet<>();
-        subscriptions.entrySet().removeIf(entry -> {
-            if (!entry.getKey().sessionId().equals(sessionId)) {
-                return false;
+        Map<Long, List<OnlineMember>> snapshotsToPublish = new LinkedHashMap<>();
+        synchronized (subscriptions) {
+            Presence previous = subscriptions.put(
+                    new Subscription(sessionId, headers.getSubscriptionId()),
+                    new Presence(tripId, new OnlineMember(user.getUserId(), user.getUsername(), user.getAvatarUrl()))
+            );
+            if (previous != null && !previous.tripId().equals(tripId)) {
+                snapshotsToPublish.put(previous.tripId(), buildSnapshot(previous.tripId()));
             }
-            affectedTrips.add(entry.getValue().tripId());
-            return true;
-        });
-        affectedTrips.forEach(this::publish);
+            snapshotsToPublish.put(tripId, buildSnapshot(tripId));
+        }
+        publishSnapshots(snapshotsToPublish);
     }
 
-    private void publish(Long tripId) {
+    private void unsubscribe(String sessionId, String subscriptionId) {
+        Map<Long, List<OnlineMember>> snapshotsToPublish = new LinkedHashMap<>();
+        synchronized (subscriptions) {
+            Presence removed = subscriptions.remove(new Subscription(sessionId, subscriptionId));
+            if (removed != null) {
+                snapshotsToPublish.put(removed.tripId(), buildSnapshot(removed.tripId()));
+            }
+        }
+        publishSnapshots(snapshotsToPublish);
+    }
+
+    private void disconnect(String sessionId) {
+        Map<Long, List<OnlineMember>> snapshotsToPublish = new LinkedHashMap<>();
+        synchronized (subscriptions) {
+            Set<Long> affectedTrips = new HashSet<>();
+            subscriptions.entrySet().removeIf(entry -> {
+                if (!entry.getKey().sessionId().equals(sessionId)) {
+                    return false;
+                }
+                affectedTrips.add(entry.getValue().tripId());
+                return true;
+            });
+            for (Long affectedTripId : affectedTrips) {
+                snapshotsToPublish.put(affectedTripId, buildSnapshot(affectedTripId));
+            }
+        }
+        publishSnapshots(snapshotsToPublish);
+    }
+
+    private List<OnlineMember> buildSnapshot(Long tripId) {
         Map<Long, OnlineMember> members = new LinkedHashMap<>();
         subscriptions.values().stream()
                 .filter(presence -> presence.tripId().equals(tripId))
                 .map(Presence::member)
                 .sorted(Comparator.comparing(OnlineMember::userId))
                 .forEach(member -> members.putIfAbsent(member.userId(), member));
-        eventPublisher.getObject().publish(
-                tripId, TripEvent.PRESENCE_UPDATED, List.copyOf(members.values()), null);
+        return List.copyOf(members.values());
+    }
+
+    private void publishSnapshots(Map<Long, List<OnlineMember>> snapshots) {
+        if (snapshots.isEmpty()) {
+            return;
+        }
+        TripEventPublisher publisher = eventPublisher.getObject();
+        snapshots.forEach((tripId, members) ->
+                publisher.publish(tripId, TripEvent.PRESENCE_UPDATED, members, null));
     }
 
     private record Subscription(String sessionId, String subscriptionId) { }
