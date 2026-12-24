@@ -66,7 +66,7 @@ export default function SortableItineraryCard({
         {...attributes}
         {...listeners}
         aria-label="Kéo để đổi thứ tự"
-        className="mt-5 shrink-0 cursor-grab touch-none rounded p-0.5 text-zinc-400 hover:text-zinc-700 active:cursor-grabbing dark:hover:text-zinc-200"
+        className="mt-5 shrink-0 cursor-grab touch-none select-none [-webkit-touch-callout:none] rounded p-0.5 text-zinc-400 hover:text-zinc-700 active:cursor-grabbing dark:hover:text-zinc-200"
       >
         <GripVertical className="h-4 w-4" />
       </button>

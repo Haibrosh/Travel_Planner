@@ -31,8 +31,6 @@ import {
   CheckCircle2,
   Clock,
   GripVertical,
-  ListChecks,
-  Map as MapIcon,
   MapPin,
   Pencil,
   Plus,
@@ -76,8 +74,11 @@ import {
 
 interface ItineraryTabProps {
   trip: TripResponse;
-  members?: OnlineMember[];
+  members: OnlineMember[];
+  active: boolean;
 }
+
+const EMPTY_ITINERARY: ItineraryItemResponse[] = [];
 
 const POOL_CATEGORIES = [
   { id: 'all', label: 'Tất cả' },
@@ -294,7 +295,7 @@ function SortableItineraryCard({
         onClick={(e) => e.stopPropagation()}
         aria-label="Kéo thả để đổi vị trí địa điểm"
         title="Kéo thả để đổi thứ tự hoặc thả vào chip Ngày phía trên"
-        className="mt-1.5 shrink-0 cursor-grab touch-none rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 active:cursor-grabbing dark:hover:bg-zinc-800"
+        className="mt-1.5 shrink-0 cursor-grab touch-none select-none [-webkit-touch-callout:none] rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 active:cursor-grabbing dark:hover:bg-zinc-800"
       >
         <GripVertical className="h-4 w-4" />
       </button>
@@ -576,14 +577,14 @@ function SortableItineraryCard({
   );
 }
 
-export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) {
-  const { selectedDayNumber, setSelectedDayNumber } = useTripUiStore();
+export default function ItineraryTab({ trip, members, active }: ItineraryTabProps) {
+  const selectedDayNumber = useTripUiStore((s) => s.selectedDayNumber);
+  const setSelectedDayNumber = useTripUiStore((s) => s.setSelectedDayNumber);
+  const itineraryView = useTripUiStore((s) => s.itineraryView);
+  const setItineraryView = useTripUiStore((s) => s.setItineraryView);
   const selectedPlaceId = useMapStore((s) => s.selectedPlaceId);
   const setSelectedPlaceId = useMapStore((s) => s.setSelectedPlaceId);
   const setHoveredPlaceId = useMapHoverStore((s) => s.setHoveredPlaceId);
-
-  // State chuyển view Lịch trình <-> Bản đồ trên Mobile (< md)
-  const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
 
   // State bộ lọc cho Pool địa điểm trong Workspace, lọc bản đồ & Toast tối ưu lộ trình
   const [poolSearch, setPoolSearch] = useState('');
@@ -622,10 +623,10 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
     return () => clearTimeout(timer);
   }, [poolSearch]);
 
-  // Cảm biến kéo thả dnd-kit: MouseSensor cho Desktop + TouchSensor (nhấn giữ 180ms) cho Mobile không cản cuộn trang
+  // Cảm biến kéo thả dnd-kit: MouseSensor cho Desktop + TouchSensor (nhấn giữ 200ms) cho Mobile không cản cuộn trang
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
@@ -673,14 +674,13 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
 
   // Click marker trên bản đồ -> cuộn tới thẻ tương ứng trong danh sách
   useEffect(() => {
-    if (selectedPlaceId == null) return;
-    document
-      .getElementById(`workspace-itinerary-card-${selectedPlaceId}`)
-      ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [selectedPlaceId]);
+    if (selectedPlaceId == null || !active) return;
+    const card = document.getElementById(`workspace-itinerary-card-${selectedPlaceId}`);
+    if (card?.getClientRects().length) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [active, itineraryView, selectedPlaceId]);
 
   // 1. Gọi React Query lấy danh sách lịch trình của chuyến đi & các mutation Optimistic Update
-  const { data: itineraryItems = [], isLoading: isItineraryLoading } = useItineraryQuery(
+  const { data: itineraryItems = EMPTY_ITINERARY, isLoading: isItineraryLoading } = useItineraryQuery(
     trip.tripId
   );
   const addItemMutation = useAddItineraryItemMutation(trip.tripId);
@@ -992,7 +992,20 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
   };
 
   return (
-    <div className="relative flex h-[calc(100vh-125px)] w-full overflow-hidden">
+    <div className="grid h-full w-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden md:grid-cols-[480px_minmax(0,1fr)] md:grid-rows-1 lg:grid-cols-[540px_minmax(0,1fr)]">
+      <div className="row-start-1 flex gap-1 border-b border-zinc-200 bg-white px-3 py-2 md:hidden">
+        {(['list', 'map'] as const).map((view) => (
+          <button
+            key={view}
+            type="button"
+            aria-pressed={itineraryView === view}
+            className={`flex-1 rounded-lg px-3 py-2 text-xs font-bold ${itineraryView === view ? 'bg-teal-700 text-white' : 'text-slate-600'}`}
+            onClick={() => setItineraryView(view)}
+          >
+            {view === 'list' ? 'Danh sách' : 'Bản đồ'}
+          </button>
+        ))}
+      </div>
       {/* Cột trái: Timeline lịch trình các ngày & Pool địa điểm */}
       <DndContext
         id="workspace-itinerary-dnd"
@@ -1002,11 +1015,7 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
         onDragEnd={handleDragEnd}
         onDragCancel={() => setActiveDragItemId(null)}
       >
-        <div
-          className={`${
-            mobileView === 'map' ? 'hidden md:flex' : 'flex'
-          } w-full md:w-[480px] lg:w-[540px] shrink-0 border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 flex-col overflow-y-auto`}
-        >
+        <div className={`${itineraryView === 'list' ? 'flex' : 'hidden md:flex'} col-start-1 row-start-2 flex-col overflow-y-auto border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 md:row-start-1`}>
           {/* Day Selector Chips (Lưu trạng thái vào useTripUiStore.selectedDayNumber + nhận kéo thả đổi ngày) */}
           <div className="sticky top-0 z-10 border-b border-zinc-200 bg-white/95 px-4 py-3 backdrop-blur-xs dark:border-zinc-800 dark:bg-zinc-900/95">
             <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -1377,11 +1386,7 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
       </DndContext>
 
       {/* Cột phải: Bản đồ tương tác (tự động vẽ marker & đường nối theo dayItems của ngày đang chọn) */}
-      <div
-        className={`${
-          mobileView === 'map' ? 'block' : 'hidden md:block'
-        } flex-1 h-full relative bg-zinc-100 dark:bg-zinc-950`}
-      >
+      <div className={`${itineraryView === 'map' ? 'block' : 'hidden md:block'} relative col-start-1 row-start-2 bg-zinc-100 dark:bg-zinc-950 md:col-start-2 md:row-start-1`}>
         <TripMapLoader
           places={mapPlaces}
           tripCoordinates={tripCoordinates}
@@ -1389,33 +1394,10 @@ export default function ItineraryTab({ trip, members = [] }: ItineraryTabProps) 
           dayKey={String(trip.tripId) + (isFilteredByMap ? '-day-' + activeDayNum : '-all')}
           dayColor={activeDayColor}
           ready={!isItineraryLoading}
-          visible={mobileView === 'map'}
           members={members}
+          layout={active ? itineraryView : 'hidden'}
         />
       </div>
-
-      {/* Nút chuyển nổi Xem Lịch trình ↔ Xem Bản đồ cố định góc phải trên Mobile (< md) */}
-      <button
-        type="button"
-        onClick={() =>
-          setMobileView((prev) => (prev === 'list' ? 'map' : 'list'))
-        }
-        className={`md:hidden fixed right-3 z-[600] inline-flex items-center gap-2 rounded-full bg-[#0F766E] hover:bg-[#115E59] px-4 py-2.5 text-xs font-extrabold text-white shadow-lg ring-2 ring-white/90 transition-all active:scale-95 cursor-pointer ${
-          mobileView === 'map' ? 'bottom-24' : 'bottom-5'
-        }`}
-      >
-        {mobileView === 'list' ? (
-          <>
-            <MapIcon className="w-4 h-4" />
-            <span>Xem Bản đồ</span>
-          </>
-        ) : (
-          <>
-            <ListChecks className="w-4 h-4" />
-            <span>Xem Lịch trình</span>
-          </>
-        )}
-      </button>
 
       {/* Toast thông báo kết quả tối ưu lộ trình (đặt phía trên góc phải để không đè thanh bản quyền Leaflet) */}
       {optimizeToast && (

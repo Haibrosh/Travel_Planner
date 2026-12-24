@@ -4,7 +4,8 @@ import { useState } from 'react';
 import {
   DndContext,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCenter,
   useSensor,
   useSensors,
@@ -72,7 +73,7 @@ function SortableRow({ place, index, isSelected, onSelect, onHover }: SortableRo
         {...listeners}
         onClick={(e) => e.stopPropagation()} // bấm tay nắm không tính là chọn dòng
         aria-label={`Kéo để đổi thứ tự ${place.name}`}
-        className="shrink-0 cursor-grab touch-none rounded px-1 text-zinc-400 hover:text-zinc-700 active:cursor-grabbing dark:hover:text-zinc-200"
+        className="shrink-0 cursor-grab touch-none select-none [-webkit-touch-callout:none] rounded px-1 text-zinc-400 hover:text-zinc-700 active:cursor-grabbing dark:hover:text-zinc-200"
       >
         ⋮⋮
       </button>
@@ -95,7 +96,8 @@ export default function MapSpikePage() {
 
   // distance: 5 để click nhẹ không bị tính là kéo
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 

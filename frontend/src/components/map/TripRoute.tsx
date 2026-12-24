@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import L from 'leaflet';
-import { Fragment, useMemo } from 'react';
-import { Marker, Polyline, Tooltip } from 'react-leaflet';
+import { useMemo } from 'react';
+import { Polyline, Tooltip } from 'react-leaflet';
 import type { Place } from '@/types/place';
 import { MAX_ROUTE_POINTS, type RoadLeg, type RoutePoint } from '@/utils/osrmRoute';
 
@@ -11,27 +11,8 @@ export interface MapRouteGroup {
   places: Place[];
 }
 
-const labelIcon = L.divIcon({ className: '', iconSize: [0, 0] });
 const numberFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
 const FALLBACK_SPEED_KMH = 30;
-
-function midpoint(positions: RoutePoint[]): RoutePoint {
-  const distances = positions.slice(1).map((point, index) =>
-    L.latLng(positions[index]).distanceTo(point)
-  );
-  let remaining = distances.reduce((total, value) => total + value, 0) / 2;
-
-  for (const [index, distance] of distances.entries()) {
-    if (distance > 0 && remaining <= distance) {
-      const [lat, lng] = positions[index];
-      const [endLat, endLng] = positions[index + 1];
-      const fraction = remaining / distance;
-      return [lat + (endLat - lat) * fraction, lng + (endLng - lng) * fraction];
-    }
-    remaining -= distance;
-  }
-  return positions[0];
-}
 
 function legKey(start: string, end: string) {
   return `${start};${end}`;
@@ -72,19 +53,17 @@ function RouteSection({ places, color }: Omit<MapRouteGroup, 'id'>) {
     const key = JSON.stringify([start.stopKey ?? start.id, end.stopKey ?? end.id]);
 
     return (
-      <Fragment key={key}>
-        <Polyline
-          positions={positions}
-          pathOptions={{ color, weight: 4, opacity: 0.85, dashArray: roadLeg ? '' : '6 8' }}
-        />
-        <Marker position={midpoint(positions)} icon={labelIcon} interactive={false} keyboard={false}>
-          <Tooltip permanent direction="center" opacity={0.95}>
-            <span title={label} aria-label={label + `, ${numberFormat.format(km)} km, ${minutes} phút`}>
-              {roadLeg ? '' : '≈ '}{numberFormat.format(km)} km · {minutes} phút
-            </span>
-          </Tooltip>
-        </Marker>
-      </Fragment>
+      <Polyline
+        key={key}
+        positions={positions}
+        pathOptions={{ color, weight: 4, opacity: 0.85, dashArray: roadLeg ? '' : '6 8' }}
+      >
+        <Tooltip sticky direction="top">
+          <span title={label} aria-label={label + `, ${numberFormat.format(km)} km, ${minutes} phút`}>
+            {roadLeg ? '' : '≈ '}{numberFormat.format(km)} km · {minutes} phút
+          </span>
+        </Tooltip>
+      </Polyline>
     );
   });
 }

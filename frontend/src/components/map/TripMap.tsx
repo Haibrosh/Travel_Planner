@@ -1,7 +1,7 @@
 "use client";
 
 import "leaflet/dist/leaflet.css";
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import L from "leaflet";
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import type { OnlineMember } from "@/types/trip";
@@ -16,6 +16,7 @@ import TripRoute, { type MapRouteGroup } from "./TripRoute";
 const DEFAULT_CENTER: L.LatLngTuple = [10.346, 107.084]; // Vũng Tàu
 const DEFAULT_ZOOM = 13;
 const DEFAULT_COLOR = "#14b8a6";
+const EMPTY_MEMBERS: OnlineMember[] = [];
 
 type MarkerState = "default" | "hover" | "selected";
 
@@ -65,117 +66,57 @@ function RouteAttribution() {
   return null;
 }
 
-function FitBoundsController({ places, tripCoordinates, dayKey, ready, reset, visible }: {
+function MapViewport({ places, tripCoordinates, dayKey, ready, reset, layout }: {
   places: Place[];
   tripCoordinates?: L.LatLngTuple[];
   dayKey: string;
   ready: boolean;
   reset: number;
-  visible?: boolean;
+  layout?: TripMapProps['layout'];
 }) {
   const map = useMap();
   const lastFit = useRef<{ dayKey: string; reset: number; count: number } | null>(null);
-  const wasZeroSizeRef = useRef(false);
-  const pointsRef = useRef<L.LatLngTuple[]>([]);
+  const points = useMemo(() => places.map<L.LatLngTuple>(({ lat, lng }) => [lat, lng]), [places]);
 
-  const currentPoints = useMemo<L.LatLngTuple[]>(
-    () => places.map<L.LatLngTuple>((place) => [place.lat, place.lng]),
-    [places]
-  );
-
-  useEffect(() => {
-    pointsRef.current = currentPoints;
-  }, [currentPoints]);
-
-  const applyView = useCallback((points: L.LatLngTuple[]) => {
-    if (points.length === 0) {
-      map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
-    } else if (points.length === 1) {
-      map.setView(points[0], 15);
-    } else {
-      map.fitBounds(L.latLngBounds(points), { padding: [48, 48], maxZoom: 16 });
-    }
-  }, [map]);
-
-  // Theo dõi khi khung bản đồ chuyển từ ẩn (hidden trên mobile: 0x0) sang hiển thị
   useEffect(() => {
     const container = map.getContainer();
-    if (!container || typeof ResizeObserver === 'undefined') return;
+    let frame = 0;
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (layout === 'hidden' || !container.clientWidth || !container.clientHeight) return;
+        map.invalidateSize({ debounceMoveend: true });
+        if (!ready) return;
 
-    const initialRect = container.getBoundingClientRect();
-    wasZeroSizeRef.current = initialRect.width === 0 || initialRect.height === 0;
+        const previous = lastFit.current;
+        const manualReset = previous !== null && previous.reset !== reset;
+        lastFit.current = { dayKey, reset, count: points.length };
 
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (!entry) return;
-      const { width, height } = entry.contentRect;
-      if (width === 0 || height === 0) {
-        wasZeroSizeRef.current = true;
-        return;
-      }
-      map.invalidateSize({ animate: false });
-      if (wasZeroSizeRef.current) {
-        wasZeroSizeRef.current = false;
-        if (pointsRef.current.length > 0) {
-          applyView(pointsRef.current);
+        if (previous?.dayKey === dayKey && !manualReset) {
+          // Reorders preserve the viewport. Fit a changed set of stops only if needed.
+          if (previous.count === points.length || points.length === 0) return;
+          if (previous.count > 0 && points.every((point) => map.getBounds().contains(point))) return;
         }
-      }
-    });
 
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, [map, applyView]);
-
-  useEffect(() => {
-    if (!visible) return;
-    const frameId = requestAnimationFrame(() => {
-      map.invalidateSize({ animate: false });
-      if (pointsRef.current.length > 0) {
-        applyView(pointsRef.current);
-      }
-    });
-    return () => cancelAnimationFrame(frameId);
-  }, [visible, map, applyView]);
-
-  useEffect(() => {
-    if (!ready) return;
-    const container = map.getContainer();
-    if (container) {
-      const rect = container.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) {
-        wasZeroSizeRef.current = true;
-        return;
-      }
-    }
-
-    const previous = lastFit.current;
-    const manualReset = previous !== null && previous.reset !== reset;
-    const dayChanged = previous === null || previous.dayKey !== dayKey;
-    const countChanged = previous !== null && previous.count !== currentPoints.length;
-
-    // Không giật khung nhìn khi chỉ kéo thả đổi thứ tự (cùng số điểm & cùng ngày)
-    if (!manualReset && !dayChanged) {
-      if (!countChanged || currentPoints.length === 0) {
-        return;
-      }
-      // Nếu đã có điểm trước đó và tất cả điểm hiện tại đã nằm gọn trong khung nhìn -> giữ nguyên zoom
-      if (previous.count > 0) {
-        const bounds = map.getBounds();
-        const allInView = currentPoints.every((pt) => bounds.contains(pt));
-        if (allInView) {
-          lastFit.current = { dayKey, reset, count: currentPoints.length };
-          return;
+        const boundsPoints = manualReset && tripCoordinates?.length ? tripCoordinates : points;
+        if (boundsPoints.length === 0) {
+          map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+        } else if (boundsPoints.length === 1) {
+          map.setView(boundsPoints[0], 15);
+        } else {
+          map.fitBounds(L.latLngBounds(boundsPoints), { padding: [48, 48], maxZoom: 16 });
         }
-      }
-    }
+      });
+    };
 
-    const points = manualReset && tripCoordinates?.length
-      ? tripCoordinates
-      : currentPoints;
-    lastFit.current = { dayKey, reset, count: currentPoints.length };
-    map.invalidateSize({ animate: false });
-    applyView(points);
-  }, [currentPoints, tripCoordinates, dayKey, ready, reset, map, applyView]);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
+    observer?.observe(container);
+    schedule();
+    return () => {
+      observer?.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [points, tripCoordinates, dayKey, ready, reset, map, layout]);
 
   return null;
 }
@@ -218,7 +159,7 @@ function SelectedMarkerSync({
   return null;
 }
 
-function TripPlaceMarker({ place, order, color, isSelected, isHovered, markerRefs, onSelect }: {
+const TripPlaceMarker = memo(function TripPlaceMarker({ place, order, color, isSelected, isHovered, markerRefs, onSelect }: {
   place: Place;
   order: number;
   color: string;
@@ -261,20 +202,23 @@ function TripPlaceMarker({ place, order, color, isSelected, isHovered, markerRef
       </Popup>
     </Marker>
   );
-}
+});
 
 export interface TripMapProps {
   tripCoordinates?: L.LatLngTuple[];
   routeGroups?: MapRouteGroup[];
   ready?: boolean;
-  visible?: boolean;
+  layout?: 'list' | 'map' | 'hidden';
   members?: OnlineMember[];
   places?: Place[];
   dayKey?: string; // truyền từ tab lịch trình; không truyền thì lấy từ useItineraryStore (prototype)
   dayColor?: string; // màu marker + Polyline của ngày đang chọn
 }
 
-export default function TripMap({ places, tripCoordinates, routeGroups, dayKey: dayKeyProp, dayColor, ready = true, visible, members = [] }: TripMapProps) {
+export default memo(function TripMap({
+  places, tripCoordinates, routeGroups, dayKey: dayKeyProp, dayColor,
+  ready = true, layout, members = EMPTY_MEMBERS,
+}: TripMapProps) {
   const [showRoute, setShowRoute] = useState(true);
   const [reset, setReset] = useState(0);
   const [hidden, setHidden] = useState<string[]>([]);
@@ -328,6 +272,7 @@ export default function TripMap({ places, tripCoordinates, routeGroups, dayKey: 
         center={center ?? DEFAULT_CENTER}
         zoom={zoom ?? DEFAULT_ZOOM}
         scrollWheelZoom
+        trackResize={typeof ResizeObserver === "undefined"}
         className="h-full w-full"
       >
         <TileLayer
@@ -335,7 +280,7 @@ export default function TripMap({ places, tripCoordinates, routeGroups, dayKey: 
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
 
-        <FitBoundsController places={visiblePlaces} tripCoordinates={tripCoordinates} dayKey={fitKey} ready={ready} reset={reset} visible={visible} />
+        <MapViewport places={visiblePlaces} tripCoordinates={tripCoordinates} dayKey={fitKey} ready={ready} reset={reset} layout={layout} />
         <SelectedMarkerSync places={visiblePlaces} selectedId={activeSelectedId} markerRefs={markerRefs} />
 
         {showRoute && groups.some((group) => group.places.length > 1) && <RouteAttribution />}
@@ -388,4 +333,4 @@ export default function TripMap({ places, tripCoordinates, routeGroups, dayKey: 
       </div>
     </div>
   );
-}
+});
