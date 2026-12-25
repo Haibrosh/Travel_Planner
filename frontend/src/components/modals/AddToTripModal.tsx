@@ -174,19 +174,19 @@ export const AddToTripModal: React.FC<AddToTripModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
       <div
-        style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
+        style={{ fontFamily: "'Be Vietnam Pro', system-ui, sans-serif" }}
         className="relative w-full max-w-[420px] bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col"
       >
         {/* 1. Header: Tiêu đề & Nút đóng */}
-        <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-[#E2E8F0]">
-          <h2 className="text-base font-extrabold text-[#0F172A] tracking-tight">
+        <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-[#EFE7E9]">
+          <h2 className="text-base font-extrabold text-[#1F1A24] tracking-tight">
             Thêm vào chuyến đi
           </h2>
           <button
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="w-7 h-7 rounded-full flex items-center justify-center text-[#64748B] hover:bg-slate-100 transition-all cursor-pointer disabled:opacity-50"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-[#5A5263] hover:bg-slate-100 transition-all cursor-pointer disabled:opacity-50"
           >
             <X className="w-4 h-4 stroke-[2.5]" />
           </button>
@@ -195,15 +195,15 @@ export const AddToTripModal: React.FC<AddToTripModalProps> = ({
         {/* 2. Body: Các trường lựa chọn */}
         <div className="p-6 space-y-5">
           {locationTitle && (
-            <div className="flex items-center gap-2 rounded-xl bg-teal-50/70 border border-teal-200/70 px-3.5 py-2.5 text-xs font-bold text-teal-900">
-              <MapPin className="w-4 h-4 text-teal-600 shrink-0" />
+            <div className="flex items-center gap-2 rounded-xl bg-[#FDF2F4]/70 border border-[#F5D0D6]/70 px-3.5 py-2.5 text-xs font-bold text-[#8E2840]">
+              <MapPin className="w-4 h-4 text-[#C84662] shrink-0" />
               <span className="truncate">{locationTitle}</span>
             </div>
           )}
 
         {/* Trường 1: Chọn chuyến đi */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-4">
-          <span className="text-xs font-bold text-[#0F172A] whitespace-nowrap">
+          <span className="text-xs font-bold text-[#1F1A24] whitespace-nowrap">
             Chọn chuyến đi
           </span>
           <div className="relative w-full sm:w-[220px]">
@@ -214,7 +214,7 @@ export const AddToTripModal: React.FC<AddToTripModalProps> = ({
                   setChosenDayValue('1');
                 }}
                 disabled={isSubmitting}
-                className="w-full h-[40px] px-3.5 pr-8 bg-white border border-[#CBD5E1] rounded-xl text-xs font-bold text-[#0F172A] appearance-none focus:outline-none focus:ring-2 focus:ring-[#14B8A6]/20 focus:border-[#14B8A6] cursor-pointer"
+                className="w-full h-[40px] px-3.5 pr-8 bg-white border border-[#CBD5E1] rounded-xl text-xs font-bold text-[#1F1A24] appearance-none focus:outline-none focus:ring-2 focus:ring-[#C84662]/20/20 focus:border-[#C84662] cursor-pointer"
               >
                 {effectiveTrips.map((trip) => (
                   <option key={trip.tripId} value={trip.tripId}>
@@ -222,7 +222,7 @@ export const AddToTripModal: React.FC<AddToTripModalProps> = ({
                   </option>
                 ))}
               </select>
-              <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-[#64748B]">
+              <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-[#5A5263]">
                 <ChevronDown className="w-4 h-4 stroke-[2.5]" />
               </div>
             </div>
@@ -230,7 +230,7 @@ export const AddToTripModal: React.FC<AddToTripModalProps> = ({
 
         {/* Trường 2: Chọn ngày trong lịch trình */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-4">
-          <span className="text-xs font-bold text-[#0F172A] whitespace-nowrap">
+          <span className="text-xs font-bold text-[#1F1A24] whitespace-nowrap">
             Chọn ngày trong lịch trình
           </span>
           <div className="relative w-full sm:w-[170px]">
@@ -238,7 +238,7 @@ export const AddToTripModal: React.FC<AddToTripModalProps> = ({
                 value={activeDayValue}
                 onChange={(e) => setChosenDayValue(e.target.value)}
                 disabled={isSubmitting}
-                className="w-full h-[40px] px-3.5 pr-8 bg-white border border-[#CBD5E1] rounded-xl text-xs font-bold text-[#0F172A] appearance-none focus:outline-none focus:ring-2 focus:ring-[#14B8A6]/20 focus:border-[#14B8A6] cursor-pointer"
+                className="w-full h-[40px] px-3.5 pr-8 bg-white border border-[#CBD5E1] rounded-xl text-xs font-bold text-[#1F1A24] appearance-none focus:outline-none focus:ring-2 focus:ring-[#C84662]/20/20 focus:border-[#C84662] cursor-pointer"
               >
                 {dayOptions.map((opt) => (
                   <option key={opt.dayNumber} value={String(opt.dayNumber)}>
@@ -246,7 +246,7 @@ export const AddToTripModal: React.FC<AddToTripModalProps> = ({
                   </option>
                 ))}
               </select>
-              <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-[#64748B]">
+              <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-[#5A5263]">
                 <ChevronDown className="w-4 h-4 stroke-[2.5]" />
               </div>
             </div>
@@ -259,7 +259,7 @@ export const AddToTripModal: React.FC<AddToTripModalProps> = ({
             type="button"
             disabled={isSubmitting}
             onClick={handleSubmit}
-            className="w-full h-[44px] rounded-full bg-[#14B8A6] hover:bg-[#0D9488] text-white text-xs font-bold transition-all shadow-md shadow-teal-500/20 flex items-center justify-center active:scale-98 cursor-pointer disabled:opacity-60"
+            className="w-full h-[44px] rounded-full bg-[#C84662] hover:bg-[#AD354F] text-white text-xs font-bold transition-all shadow-md shadow-[#C84662]/20 flex items-center justify-center active:scale-98 cursor-pointer disabled:opacity-60"
           >
             {isSubmitting ? 'Đang lưu vào lịch trình...' : 'Lưu vào lịch trình'}
           </button>

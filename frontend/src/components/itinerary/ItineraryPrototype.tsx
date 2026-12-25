@@ -49,7 +49,7 @@ export default function ItineraryPrototype({ trip }: ItineraryPrototypeProps) {
 
   const activeDay = days[activeDayNumber - 1];
   if (!activeDay) {
-    return <p className="p-5 text-xs text-slate-500">Chuyến đi chưa có ngày hợp lệ.</p>;
+    return <p className="p-5 text-xs text-[#5A5263]">Chuyến đi chưa có ngày hợp lệ.</p>;
   }
 
   // Gợi ý: các địa điểm chưa có trong ngày đang chọn

@@ -1,5 +1,6 @@
 import axiosClient from './axiosClient';
 import type { TripTab } from '@/store/useTripUiStore';
+import type { CollabSectionTab } from '@/store/useCollabUiStore';
 
 export type NotificationUiCategory = 'chat' | 'budget' | 'trip';
 
@@ -19,6 +20,7 @@ export interface NotificationItemDto {
   title: string;
   uiCategory: NotificationUiCategory;
   targetTab: TripTab;
+  targetCollabSection?: CollabSectionTab;
 }
 
 export interface NotificationListDto {
@@ -65,6 +67,16 @@ export function resolveNotificationTargetTab(type?: string | null): TripTab {
     return 'checklist';
   }
   return 'itinerary';
+}
+
+export function resolveNotificationCollabSection(
+  type?: string | null
+): CollabSectionTab | undefined {
+  const upper = String(type ?? '').toUpperCase();
+  if (upper.includes('CHAT')) return 'chat';
+  if (upper.includes('POLL')) return 'polls';
+  if (upper.includes('MEMBER')) return 'members';
+  return undefined;
 }
 
 export function resolveNotificationTitle(
@@ -167,6 +179,7 @@ export function normalizeNotificationItemDto(
     title: resolveNotificationTitle(type, tripName),
     uiCategory: resolveNotificationUiCategory(type),
     targetTab: resolveNotificationTargetTab(type),
+    targetCollabSection: resolveNotificationCollabSection(type),
   };
 }
 

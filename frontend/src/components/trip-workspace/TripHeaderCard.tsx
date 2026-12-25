@@ -31,7 +31,7 @@ export const TripHeaderCard: React.FC<TripHeaderCardProps> = ({
           <button
             type="button"
             onClick={onBack}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0F766E] hover:bg-[#0D9488] text-white text-xs font-extrabold transition-all shadow-md cursor-pointer"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#C84662] hover:bg-[#AD354F] text-white text-xs font-extrabold transition-all shadow-md cursor-pointer"
           >
             <span>〈</span>
             <span>CHUYẾN ĐI</span>
@@ -43,16 +43,16 @@ export const TripHeaderCard: React.FC<TripHeaderCardProps> = ({
       <div className="relative z-20 -mt-16 w-[86%] sm:w-[84%] max-w-[500px] bg-white rounded-2xl shadow-xl px-6 py-5 flex flex-col justify-between space-y-3 border border-slate-100/90 backdrop-blur-xs">
         
         {/* Tên chuyến đi */}
-        <h1 className="text-xl sm:text-2xl font-extrabold text-[#0F172A] tracking-tight">
+        <h1 className="text-xl sm:text-2xl font-extrabold text-[#1F1A24] tracking-tight">
           {title}
         </h1>
 
         {/* Cụm thông tin mô tả & Thời gian */}
         <div className="flex items-center justify-between flex-wrap gap-2 pt-0.5">
-          <p className="text-xs text-[#64748B] font-medium">{subtitle}</p>
+          <p className="text-xs text-[#5A5263] font-medium">{subtitle}</p>
           
-          <div className="flex items-center gap-2 text-xs font-bold text-[#334155]">
-            <Calendar className="w-4 h-4 text-[#14B8A6]" />
+          <div className="flex items-center gap-2 text-xs font-bold text-[#5A5263]">
+            <Calendar className="w-4 h-4 text-[#C84662]" />
             <span>{dateRange}</span>
           </div>
         </div>

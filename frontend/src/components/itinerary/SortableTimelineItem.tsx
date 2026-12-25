@@ -58,7 +58,7 @@ export default function SortableTimelineItem({
         // Chặn mousedown để popup không tự đóng rồi mở lại khi bấm lần nữa vào ⋯
         onMouseDown={(e) => e.stopPropagation()}
         onClick={() => onToggleMenu(place.id)}
-        className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-base leading-none text-slate-500 hover:bg-slate-100"
+        className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-base leading-none text-[#5A5263] hover:bg-slate-100"
       >
         ⋯
       </button>
@@ -87,7 +87,7 @@ export default function SortableTimelineItem({
         {...attributes}
         {...listeners}
         aria-label="Kéo để đổi thứ tự"
-        className="mt-4 shrink-0 cursor-grab touch-none select-none [-webkit-touch-callout:none] rounded p-0.5 text-slate-400 hover:text-slate-700 active:cursor-grabbing"
+        className="mt-4 shrink-0 cursor-grab touch-none select-none [-webkit-touch-callout:none] rounded p-0.5 text-slate-400 hover:text-[#5A5263] active:cursor-grabbing"
       >
         <GripVertical className="h-4 w-4" />
       </button>

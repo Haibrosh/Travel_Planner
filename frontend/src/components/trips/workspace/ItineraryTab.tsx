@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   DndContext,
   DragOverlay,
@@ -29,6 +29,8 @@ import {
   CalendarDays,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   GripVertical,
   MapPin,
@@ -52,6 +54,10 @@ import TripMapLoader from '@/components/map/TripMapLoader';
 import type { MapRouteGroup } from '@/components/map/TripRoute';
 import { isRoutePoint } from '@/utils/osrmRoute';
 import { ItineraryDayHeader } from '@/components/trip-workspace/ItineraryDayHeader';
+import {
+  MapPlaceInfoCard,
+  type InspectedPlaceSummary,
+} from '@/components/trips/workspace/MapPlaceInfoCard';
 import DeleteConfirmModal from '@/components/modals/DeleteConfirmModal';
 import { useTripUiStore } from '@/store/useTripUiStore';
 import { useMapStore } from '@/store/useMapStore';
@@ -120,36 +126,57 @@ function DroppableDayChip({
       ref={setNodeRef}
       type="button"
       onClick={onSelect}
-      // Chip đang chọn tô đúng màu ngày; đang kéo thẻ qua thì làm nổi viền
-      style={isSelected && !isOver ? { backgroundColor: color } : undefined}
-      className={`shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer tabular-nums ${
+      style={
         isOver
-          ? 'ring-2 ring-teal-500 bg-teal-50 text-teal-900 scale-[1.03] dark:bg-teal-950/40 dark:text-teal-100'
+          ? undefined
           : isSelected
-            ? 'text-white shadow-xs'
-            : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700'
+            ? {
+                borderColor: color,
+                backgroundColor: `${color}14`,
+                boxShadow: `inset 0 0 0 1px ${color}33`,
+              }
+            : undefined
+      }
+      className={`group flex min-w-[104px] flex-col items-start gap-1 rounded-xl border px-3.5 py-2 text-left transition-all cursor-pointer tabular-nums shrink-0 ${
+        isOver
+          ? 'ring-2 ring-[#E3919F] border-[#C84662] bg-[#FDF2F4] text-[#8E2840] scale-[1.02]'
+          : isSelected
+            ? 'text-zinc-900'
+            : 'border-zinc-200/80 bg-zinc-50/70 text-zinc-700 hover:border-zinc-300 hover:bg-white'
       }`}
     >
-      {/* Chấm màu để nhận biết màu ngày khi chip chưa được chọn */}
-      {!isSelected && (
-        <span
-          className="h-2 w-2 shrink-0 rounded-full"
-          style={{ backgroundColor: color }}
-        />
-      )}
-      <span>
-        Ngày {dayNum} ({dateLabel})
-      </span>
-      {count > 0 && (
-        <span
-          style={isSelected ? undefined : { backgroundColor: color }}
-          className={`inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-extrabold tabular-nums ${
-            isSelected ? 'bg-white text-zinc-900' : 'text-white'
-          }`}
-        >
-          {count}
+      <div className="flex w-full items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-tight">
+          <span
+            className="h-2.5 w-2.5 shrink-0 rounded-full"
+            style={{ backgroundColor: color }}
+          />
+          <span>Ngày {dayNum}</span>
         </span>
-      )}
+        {count > 0 ? (
+          <span
+            style={
+              isSelected
+                ? { backgroundColor: color, color: '#FFFFFF' }
+                : { backgroundColor: `${color}1F`, color }
+            }
+            className="inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1.5 text-[10px] font-extrabold tabular-nums"
+          >
+            {count}
+          </span>
+        ) : (
+          <span className="h-4.5 min-w-4.5 inline-flex items-center justify-center rounded-full bg-zinc-200/70 px-1.5 text-[10px] font-bold text-zinc-500">
+            0
+          </span>
+        )}
+      </div>
+      <span
+        className={`text-[11px] font-medium leading-none truncate w-full ${
+          isSelected ? 'text-zinc-700' : 'text-zinc-500'
+        }`}
+      >
+        {dateLabel}
+      </span>
     </button>
   );
 }
@@ -165,6 +192,7 @@ interface SortableItineraryCardProps {
   isPhotoFailed?: boolean;
   onPhotoError?: (url?: string | null) => void;
   onSelectPlace: (placeId: string) => void;
+  onInspectPlace: (place: InspectedPlaceSummary) => void;
   onHoverPlace: (placeId: string | null) => void;
   onDelete: (itemId: number, placeId: number, placeName?: string) => void;
   onSaveMeta: (
@@ -185,6 +213,7 @@ function SortableItineraryCard({
   isPhotoFailed = false,
   onPhotoError,
   onSelectPlace,
+  onInspectPlace,
   onHoverPlace,
   onDelete,
   onSaveMeta,
@@ -273,17 +302,32 @@ function SortableItineraryCard({
       ref={setNodeRef}
       style={style}
       id={`workspace-itinerary-card-${place.placeId}`}
-      onClick={() => onSelectPlace(String(place.placeId))}
+      onClick={() => {
+        onSelectPlace(String(place.placeId));
+        onInspectPlace({
+          placeId: place.placeId,
+          name: place.name,
+          category: place.category,
+          subcategory: place.subcategory,
+          address: place.address,
+          rating: place.rating,
+          reviewCount: place.reviewCount,
+          photoUrl: place.photoUrl,
+          description: place.description,
+          latitude: place.latitude,
+          longitude: place.longitude,
+        });
+      }}
       onMouseEnter={() => onHoverPlace(String(place.placeId))}
       onMouseLeave={() => onHoverPlace(null)}
       className={`group relative flex items-start gap-2.5 rounded-2xl border p-3.5 transition-all cursor-pointer ${
         isDragging
-          ? 'border-teal-500/70 bg-teal-50/30 opacity-40'
+          ? 'border-[#C84662]/70 bg-[#FDF2F4]/30 opacity-40'
           : justSaved
-            ? 'border-emerald-500 bg-emerald-50/30 ring-2 ring-emerald-400/80 dark:bg-emerald-950/20'
+            ? 'border-[#1F7A63] bg-[#BBDDCE]/35 ring-2 ring-[#BBDDCE]/80'
             : isSelected
-              ? 'border-teal-600 bg-teal-50/40 shadow-xs dark:bg-teal-950/20'
-              : 'border-zinc-200 bg-white hover:border-teal-400 hover:shadow-2xs dark:border-zinc-800 dark:bg-zinc-900'
+              ? 'border-[#C84662] bg-[#FDF2F4]/40 shadow-xs'
+              : 'border-zinc-200 bg-white hover:border-[#E3919F] hover:shadow-2xs'
       }`}
     >
       {/* Tay nắm kéo thả (@dnd-kit) */}
@@ -295,7 +339,7 @@ function SortableItineraryCard({
         onClick={(e) => e.stopPropagation()}
         aria-label="Kéo thả để đổi vị trí địa điểm"
         title="Kéo thả để đổi thứ tự hoặc thả vào chip Ngày phía trên"
-        className="mt-1.5 shrink-0 cursor-grab touch-none select-none [-webkit-touch-callout:none] rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 active:cursor-grabbing dark:hover:bg-zinc-800"
+        className="mt-1.5 shrink-0 cursor-grab touch-none select-none [-webkit-touch-callout:none] rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 active:cursor-grabbing"
       >
         <GripVertical className="h-4 w-4" />
       </button>
@@ -330,11 +374,11 @@ function SortableItineraryCard({
       <div className="flex-1 min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1.5">
           <div className="flex items-start sm:items-center gap-1.5 min-w-0">
-            <h4 className="text-xs font-extrabold text-zinc-900 dark:text-zinc-100 line-clamp-2 sm:line-clamp-none sm:truncate leading-snug">
+            <h4 className="text-xs font-extrabold text-zinc-900 line-clamp-2 sm:line-clamp-none sm:truncate leading-snug">
               {place.name}
             </h4>
             {justSaved && (
-              <span className="shrink-0 inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 animate-in fade-in duration-150 dark:bg-emerald-950/60 dark:text-emerald-300">
+              <span className="shrink-0 inline-flex items-center gap-0.5 rounded-full bg-[#BBDDCE]/45 px-2 py-0.5 text-[10px] font-bold text-[#1F7A63] animate-in fade-in duration-150">
                 <Check className="w-2.5 h-2.5 stroke-[3]" />
                 Đã lưu
               </span>
@@ -359,7 +403,7 @@ function SortableItineraryCard({
                       onMoveToDay(item, targetDay);
                     }
                   }}
-                  className="rounded-lg border border-zinc-200 bg-zinc-50 pl-5 pr-1.5 py-1 text-[10px] font-bold text-zinc-600 hover:border-teal-400 focus:border-teal-600 focus:outline-none cursor-pointer tabular-nums dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                  className="rounded-lg border border-zinc-200 bg-zinc-50 pl-5 pr-1.5 py-1 text-[10px] font-bold text-zinc-600 hover:border-[#E3919F] focus:border-[#C84662] focus:outline-none cursor-pointer tabular-nums"
                 >
                   {daysList.map((d) => (
                     <option key={d.dayNum} value={d.dayNum}>
@@ -377,8 +421,8 @@ function SortableItineraryCard({
               onClick={handleOpenEditor}
               className={`rounded-lg p-1.5 transition-colors cursor-pointer ${
                 isEditing
-                  ? 'bg-teal-50 text-teal-700'
-                  : 'text-zinc-400 hover:bg-teal-50 hover:text-teal-700'
+                  ? 'bg-[#FDF2F4] text-[#C84662]'
+                  : 'text-zinc-400 hover:bg-[#FDF2F4] hover:text-[#AD354F]'
               }`}
             >
               <Pencil className="w-3.5 h-3.5" />
@@ -398,7 +442,7 @@ function SortableItineraryCard({
 
         {/* Hàng badge Danh mục, Đánh giá và Giờ tham quan */}
         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className="rounded-md bg-teal-50 px-2 py-0.5 font-bold text-teal-700 dark:bg-teal-950/60 dark:text-teal-300">
+          <span className="rounded-md bg-[#FDF2F4] px-2 py-0.5 font-bold text-[#C84662]">
             {CATEGORY_LABEL_MAP[place.category] ||
               place.subcategory ||
               'Điểm tham quan'}
@@ -420,9 +464,9 @@ function SortableItineraryCard({
               type="button"
               onClick={handleOpenEditor}
               title="Bấm để sửa giờ tham quan"
-              className="inline-flex items-center gap-1 rounded-md border border-teal-200 bg-teal-50/70 px-2 py-0.5 text-[11px] font-bold text-teal-800 hover:bg-teal-100 transition-colors cursor-pointer tabular-nums"
+              className="inline-flex items-center gap-1 rounded-md border border-[#F5D0D6] bg-[#FDF2F4]/70 px-2 py-0.5 text-[11px] font-bold text-[#AD354F] hover:bg-[#F5D0D6]/50 transition-colors cursor-pointer tabular-nums"
             >
-              <Clock className="w-3 h-3 text-teal-600" />
+              <Clock className="w-3 h-3 text-[#C84662]" />
               <span>{formattedTimeBadge}</span>
             </button>
           ) : (
@@ -430,7 +474,7 @@ function SortableItineraryCard({
               <button
                 type="button"
                 onClick={handleOpenEditor}
-                className="inline-flex items-center gap-1 rounded-md border border-dashed border-zinc-200 px-2 py-0.5 text-[10px] font-semibold text-zinc-500 hover:border-teal-400 hover:text-teal-700 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-md border border-dashed border-zinc-200 px-2 py-0.5 text-[10px] font-semibold text-zinc-500 hover:border-[#E3919F] hover:text-[#AD354F] transition-colors cursor-pointer"
               >
                 <Clock className="w-2.5 h-2.5" />
                 <span>+ Giờ tham quan</span>
@@ -441,7 +485,7 @@ function SortableItineraryCard({
 
         {place.address && (
           <p className="mt-1.5 flex items-center gap-1 text-[11px] text-zinc-500 truncate">
-            <MapPin className="w-3 h-3 text-teal-600 shrink-0" />
+            <MapPin className="w-3 h-3 text-[#C84662] shrink-0" />
             <span className="truncate">{place.address}</span>
           </p>
         )}
@@ -462,7 +506,7 @@ function SortableItineraryCard({
               <button
                 type="button"
                 onClick={handleOpenEditor}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-400 hover:text-teal-700 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-400 hover:text-[#AD354F] transition-colors cursor-pointer"
               >
                 <StickyNote className="w-3 h-3" />
                 <span>+ Thêm ghi chú cho địa điểm này</span>
@@ -476,12 +520,12 @@ function SortableItineraryCard({
           <form
             onSubmit={handleSave}
             onClick={(e) => e.stopPropagation()}
-            className="mt-3 space-y-2.5 rounded-xl border border-teal-200 bg-teal-50/30 p-3 dark:border-teal-900 dark:bg-zinc-800/70"
+            className="mt-3 space-y-2.5 rounded-xl border border-[#F5D0D6] bg-[#FDF2F4]/30 p-3"
           >
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
-                  <Clock className="h-3 w-3 text-teal-600" />
+                <label className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-zinc-600">
+                  <Clock className="h-3 w-3 text-[#C84662]" />
                   Giờ bắt đầu
                 </label>
                 <input
@@ -491,12 +535,12 @@ function SortableItineraryCard({
                     setDraftStart(e.target.value);
                     setTimeError(null);
                   }}
-                  className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-800 tabular-nums focus:border-teal-600 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                  className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-800 tabular-nums focus:border-[#C84662] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
-                  <Clock className="h-3 w-3 text-teal-600" />
+                <label className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-zinc-600">
+                  <Clock className="h-3 w-3 text-[#C84662]" />
                   Giờ kết thúc
                 </label>
                 <input
@@ -506,7 +550,7 @@ function SortableItineraryCard({
                     setDraftEnd(e.target.value);
                     setTimeError(null);
                   }}
-                  className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-800 tabular-nums focus:border-teal-600 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                  className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-800 tabular-nums focus:border-[#C84662] focus:outline-none"
                 />
               </div>
             </div>
@@ -519,8 +563,8 @@ function SortableItineraryCard({
             )}
 
             <div>
-              <label className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
-                <StickyNote className="h-3 w-3 text-teal-600" />
+              <label className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-zinc-600">
+                <StickyNote className="h-3 w-3 text-[#C84662]" />
                 Ghi chú tham quan
               </label>
               <input
@@ -534,7 +578,7 @@ function SortableItineraryCard({
                   }
                 }}
                 placeholder="VD: Mua vé online trước, mang áo khoác nhẹ, thử món đặc sản..."
-                className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-800 placeholder:text-zinc-400 focus:border-teal-600 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-800 placeholder:text-zinc-400 focus:border-[#C84662] focus:outline-none"
               />
             </div>
 
@@ -555,7 +599,7 @@ function SortableItineraryCard({
                 <button
                   type="button"
                   onClick={() => setIsEditing(false)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-600 hover:bg-zinc-50 cursor-pointer dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-600 hover:bg-zinc-50 cursor-pointer"
                 >
                   <X className="h-3 w-3" />
                   Hủy
@@ -563,7 +607,7 @@ function SortableItineraryCard({
                 <button
                   type="submit"
                   disabled={isSavingUpdate}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#0F766E] px-3 py-1 text-[11px] font-bold text-white hover:bg-teal-800 disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#C84662] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#8E2840] disabled:opacity-50 cursor-pointer"
                 >
                   <Check className="h-3 w-3" />
                   Lưu thay đổi
@@ -593,6 +637,8 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
   const [activeDragItemId, setActiveDragItemId] = useState<number | null>(null);
   const [failedPhotoUrls, setFailedPhotoUrls] = useState<Record<string, boolean>>({});
   const [isFilteredByMap, setIsFilteredByMap] = useState<boolean>(true);
+  const [inspectedPlace, setInspectedPlace] = useState<InspectedPlaceSummary | null>(null);
+  const dayScrollRef = useRef<HTMLDivElement | null>(null);
   const [pendingDeletePlace, setPendingDeletePlace] = useState<{
     itemId: number;
     placeId: number;
@@ -640,11 +686,14 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
 
       let dayNum = 1;
       while (current <= end && dayNum <= 30) {
-        const dStr = current.toLocaleDateString('vi-VN', {
-          weekday: 'short',
-          day: '2-digit',
-          month: '2-digit',
-        });
+        const dStr = current
+          .toLocaleDateString('vi-VN', {
+            weekday: 'short',
+            day: '2-digit',
+            month: '2-digit',
+          })
+          .replace(/^Th\s*/i, 'T')
+          .replace(/^Thứ\s*/i, 'T');
         days.push({
           dayNum,
           dateLabel: dStr,
@@ -950,6 +999,9 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
     if (String(selectedPlaceId) === String(placeId)) {
       setSelectedPlaceId(null);
     }
+    if (inspectedPlace && Number(inspectedPlace.placeId) === Number(placeId)) {
+      setInspectedPlace(null);
+    }
     deleteItemMutation.mutate({
       tripId: trip.tripId,
       itemId,
@@ -992,14 +1044,14 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
   };
 
   return (
-    <div className="grid h-full w-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden md:grid-cols-[480px_minmax(0,1fr)] md:grid-rows-1 lg:grid-cols-[540px_minmax(0,1fr)]">
+    <div className="relative grid h-full w-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden md:grid-cols-[480px_minmax(0,1fr)] md:grid-rows-1 lg:grid-cols-[540px_minmax(0,1fr)]">
       <div className="row-start-1 flex gap-1 border-b border-zinc-200 bg-white px-3 py-2 md:hidden">
         {(['list', 'map'] as const).map((view) => (
           <button
             key={view}
             type="button"
             aria-pressed={itineraryView === view}
-            className={`flex-1 rounded-lg px-3 py-2 text-xs font-bold ${itineraryView === view ? 'bg-teal-700 text-white' : 'text-slate-600'}`}
+            className={`flex-1 rounded-lg px-3 py-2 text-xs font-bold ${itineraryView === view ? 'bg-[#C84662] text-white' : 'text-[#5A5263]'}`}
             onClick={() => setItineraryView(view)}
           >
             {view === 'list' ? 'Danh sách' : 'Bản đồ'}
@@ -1015,26 +1067,78 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
         onDragEnd={handleDragEnd}
         onDragCancel={() => setActiveDragItemId(null)}
       >
-        <div className={`${itineraryView === 'list' ? 'flex' : 'hidden md:flex'} col-start-1 row-start-2 flex-col overflow-y-auto border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 md:row-start-1`}>
-          {/* Day Selector Chips (Lưu trạng thái vào useTripUiStore.selectedDayNumber + nhận kéo thả đổi ngày) */}
-          <div className="sticky top-0 z-10 border-b border-zinc-200 bg-white/95 px-4 py-3 backdrop-blur-xs dark:border-zinc-800 dark:bg-zinc-900/95">
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-              {daysList.map((d) => (
-                <DroppableDayChip
-                  key={d.dayNum}
-                  dayNum={d.dayNum}
-                  dateLabel={d.dateLabel}
-                  count={countByDay[d.dayNum] ?? 0}
-                  color={getDayColor(d.dayNum)}
-                  isSelected={activeDayNum === d.dayNum}
-                  onSelect={() => {
-                    setSelectedDayNumber(d.dayNum);
-                    setSelectedPlaceId(null);
-                    setHoveredPlaceId(null);
-                  }}
-                />
-              ))}
-            </div>
+        <div className={`${itineraryView === 'list' ? 'flex' : 'hidden md:flex'} col-start-1 row-start-2 flex-col overflow-y-auto border-r border-zinc-200 bg-white md:row-start-1`}>
+          {/* Day Selector Cards (Lưu trạng thái vào useTripUiStore.selectedDayNumber + nhận kéo thả đổi ngày) */}
+          <div className="sticky top-0 z-10 border-b border-zinc-200/90 bg-white/95 px-4 py-3 backdrop-blur-xs">
+            {daysList.length <= 4 ? (
+              <div
+                className="grid gap-2"
+                style={{
+                  gridTemplateColumns: `repeat(${Math.max(1, daysList.length)}, minmax(0, 1fr))`,
+                }}
+              >
+                {daysList.map((d) => (
+                  <DroppableDayChip
+                    key={d.dayNum}
+                    dayNum={d.dayNum}
+                    dateLabel={d.dateLabel}
+                    count={countByDay[d.dayNum] ?? 0}
+                    color={getDayColor(d.dayNum)}
+                    isSelected={activeDayNum === d.dayNum}
+                    onSelect={() => {
+                      setSelectedDayNumber(d.dayNum);
+                      setSelectedPlaceId(null);
+                      setHoveredPlaceId(null);
+                    }}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    dayScrollRef.current?.scrollBy({ left: -240, behavior: 'smooth' })
+                  }
+                  aria-label="Cuộn sang trái"
+                  className="hidden sm:flex h-9 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900 transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+
+                <div
+                  ref={dayScrollRef}
+                  className="flex flex-1 items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth"
+                >
+                  {daysList.map((d) => (
+                    <DroppableDayChip
+                      key={d.dayNum}
+                      dayNum={d.dayNum}
+                      dateLabel={d.dateLabel}
+                      count={countByDay[d.dayNum] ?? 0}
+                      color={getDayColor(d.dayNum)}
+                      isSelected={activeDayNum === d.dayNum}
+                      onSelect={() => {
+                        setSelectedDayNumber(d.dayNum);
+                        setSelectedPlaceId(null);
+                        setHoveredPlaceId(null);
+                      }}
+                    />
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    dayScrollRef.current?.scrollBy({ left: 240, behavior: 'smooth' })
+                  }
+                  aria-label="Cuộn sang phải"
+                  className="hidden sm:flex h-9 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900 transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Nội dung ngày được chọn */}
@@ -1062,15 +1166,15 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                 ))}
               </div>
             ) : dayItems.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-zinc-200 p-7 text-center dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50">
-                <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-teal-50 text-teal-600 mb-2">
+              <div className="rounded-2xl border border-dashed border-zinc-200 p-7 text-center bg-zinc-50/50">
+                <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-[#FDF2F4] text-[#C84662] mb-2">
                   <MapPin className="w-5 h-5" />
                 </div>
-                <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
+                <p className="text-xs font-bold text-zinc-800">
                   Chưa có địa điểm nào trong Ngày {activeDayNum}
                 </p>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
-                  Bấm nút <span className="font-bold text-teal-600">+</span> ở danh sách Pool địa điểm bên dưới hoặc từ trang Khám phá để thêm vào Ngày {activeDayNum}.
+                <p className="text-[11px] text-zinc-500 mt-1">
+                  Bấm nút <span className="font-bold text-[#C84662]">+</span> ở danh sách Pool địa điểm bên dưới hoặc từ trang Khám phá để thêm vào Ngày {activeDayNum}.
                 </p>
               </div>
             ) : (
@@ -1081,7 +1185,7 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                 <div
                   className={`space-y-3 transition-all ${
                     activeDragItemId !== null
-                      ? 'rounded-2xl bg-teal-50/30 ring-1 ring-dashed ring-teal-400/60 p-1.5 -m-1.5'
+                      ? 'rounded-2xl bg-[#FDF2F4]/30 ring-1 ring-dashed ring-[#E3919F]/60 p-1.5 -m-1.5'
                       : ''
                   }`}
                 >
@@ -1105,6 +1209,7 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                         )}
                         onPhotoError={handlePhotoError}
                         onSelectPlace={setSelectedPlaceId}
+                        onInspectPlace={setInspectedPlace}
                         onHoverPlace={setHoveredPlaceId}
                         onDelete={handleRequestDeletePlace}
                         onSaveMeta={handleSaveCardMeta}
@@ -1131,7 +1236,27 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                     return (
                       <div
                         key={item.itemId}
-                        className="flex items-center gap-3 rounded-xl border border-amber-200/80 bg-amber-50/40 p-2.5"
+                        onClick={() =>
+                          setInspectedPlace({
+                            placeId: place.placeId,
+                            name: place.name,
+                            category: place.category,
+                            subcategory: place.subcategory,
+                            address: place.address,
+                            rating: place.rating,
+                            reviewCount: place.reviewCount,
+                            photoUrl: place.photoUrl,
+                            description: place.description,
+                            latitude: place.latitude,
+                            longitude: place.longitude,
+                          })
+                        }
+                        className={`flex items-center gap-3 rounded-xl border p-2.5 cursor-pointer transition-colors ${
+                          inspectedPlace &&
+                          Number(inspectedPlace.placeId) === Number(place.placeId)
+                            ? 'border-[#C84662] bg-[#FDF2F4]/50 ring-1 ring-[#E3919F]/20'
+                            : 'border-amber-200/80 bg-amber-50/40 hover:border-[#E3919F]'
+                        }`}
                       >
                         <img
                           src={
@@ -1163,18 +1288,22 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                         </div>
                         <button
                           type="button"
-                          onClick={() => handleAssignFromPoolToSelectedDay(item.itemId)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleAssignFromPoolToSelectedDay(item.itemId);
+                          }}
                           title={`Chuyển vào Ngày ${activeDayNum}`}
-                          className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-teal-600 hover:bg-teal-700 px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors cursor-pointer"
+                          className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-[#C84662] hover:bg-[#AD354F] px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>Ngày {activeDayNum}</span>
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
-                            handleRequestDeletePlace(item.itemId, place.placeId, place.name)
-                          }
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRequestDeletePlace(item.itemId, place.placeId, place.name);
+                          }}
                           title="Xóa khỏi Pool"
                           className="shrink-0 rounded-lg p-1.5 text-zinc-400 hover:text-rose-600 cursor-pointer"
                         >
@@ -1188,33 +1317,33 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
             )}
 
             {/* 3. Pool Địa điểm gợi ý từ places_v2 (Bấm nút + để lưu vào Ngày đang chọn) */}
-            <div className="space-y-3.5 pt-4 border-t border-zinc-200 dark:border-zinc-800">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-teal-600" />
-                  <span className="text-xs font-extrabold text-zinc-800 dark:text-zinc-200 uppercase tracking-wider">
+            <div className="space-y-4 pt-5 border-t border-zinc-200">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[#C84662] shrink-0" />
+                  <span className="text-sm font-extrabold text-zinc-800 uppercase tracking-wide">
                     Pool địa điểm gợi ý ({trip.destinationName || `Mã tỉnh #${trip.provinceCode}`})
                   </span>
                 </div>
-                <span className="text-[11px] font-semibold text-teal-700">
+                <span className="text-xs font-semibold text-[#C84662]">
                   Bấm + để thêm vào Ngày {activeDayNum}
                 </span>
               </div>
 
               {/* Ô tìm kiếm nhanh trong Pool */}
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={poolSearch}
                   onChange={(e) => setPoolSearch(e.target.value)}
                   placeholder="Tìm địa điểm tham quan, nhà hàng, cà phê, khách sạn..."
-                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50/70 pl-9 pr-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-teal-500 focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50/70 pl-9 pr-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-[#C84662] focus:bg-white focus:outline-none"
                 />
               </div>
 
               {/* Bộ lọc 4 mã category của places_v2 */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
                 {POOL_CATEGORIES.map((cat) => {
                   const isActive = poolCategory === cat.id;
                   return (
@@ -1222,9 +1351,9 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                       key={cat.id}
                       type="button"
                       onClick={() => setPoolCategory(cat.id)}
-                      className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                      className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
                         isActive
-                          ? 'bg-teal-600 text-white'
+                          ? 'bg-[#C84662] text-white'
                           : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
                       }`}
                     >
@@ -1236,20 +1365,20 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
 
               {/* Danh sách thẻ địa điểm trong Pool */}
               {isPoolLoading ? (
-                <div className="space-y-2.5">
+                <div className="space-y-3">
                   {[1, 2, 3].map((s) => (
                     <div
                       key={s}
-                      className="h-16 rounded-xl border border-zinc-200 bg-zinc-50 animate-pulse"
+                      className="h-20 rounded-xl border border-zinc-200 bg-zinc-50 animate-pulse"
                     />
                   ))}
                 </div>
               ) : poolPlaces.length === 0 ? (
-                <p className="py-6 text-center text-xs text-zinc-400">
+                <p className="py-6 text-center text-sm text-zinc-400">
                   Không tìm thấy địa điểm phù hợp trong khu vực này.
                 </p>
               ) : (
-                <div className="space-y-2.5">
+                <div className="space-y-3">
                   {poolPlaces.map((place) => {
                     const fallbackImg = getPlaceFallbackImage(place.category, place.placeId);
                     const alreadyInActiveDay = dayItems.some(
@@ -1263,7 +1392,28 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                     return (
                       <div
                         key={place.placeId}
-                        className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white p-2.5 hover:border-teal-300 transition-all dark:border-zinc-800 dark:bg-zinc-800/60"
+                        onClick={() =>
+                          setInspectedPlace({
+                            placeId: place.placeId,
+                            name: place.name,
+                            category: place.category,
+                            subcategory: place.subcategory,
+                            address: place.address,
+                            rating: place.rating,
+                            reviewCount: place.reviewCount,
+                            photoUrl: place.photoUrl,
+                            description: place.description,
+                            latitude: place.latitude,
+                            longitude: place.longitude,
+                            tags: place.tags,
+                          })
+                        }
+                        className={`flex items-center gap-3.5 rounded-xl border p-3.5 cursor-pointer transition-all ${
+                          inspectedPlace &&
+                          Number(inspectedPlace.placeId) === Number(place.placeId)
+                            ? 'border-[#C84662] bg-[#FDF2F4]/40 ring-1 ring-[#E3919F]/20'
+                            : 'border-zinc-200 bg-white hover:border-[#E3919F]'
+                        }`}
                       >
                         <img
                           src={
@@ -1281,23 +1431,23 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                               e.currentTarget.src = fallbackImg;
                             }
                           }}
-                          className="h-12 w-12 shrink-0 rounded-lg object-cover bg-zinc-100 select-none"
+                          className="h-14 w-14 shrink-0 rounded-xl object-cover bg-zinc-100 select-none"
                         />
 
                         <div className="flex-1 min-w-0">
-                          <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                          <p className="text-sm font-bold text-zinc-900 leading-snug truncate">
                             {place.name}
                           </p>
-                          <div className="mt-0.5 flex items-center gap-2 text-[11px] text-zinc-500">
-                            <span className="font-semibold text-teal-700">
+                          <div className="mt-1.5 flex items-center gap-2 text-xs text-zinc-500">
+                            <span className="font-semibold text-[#C84662]">
                               {CATEGORY_LABEL_MAP[place.category] ||
                                 place.subcategory ||
                                 'Khám phá'}
                             </span>
                             <span>•</span>
                             {hasRating ? (
-                              <span className="inline-flex items-center gap-0.5 font-bold text-amber-600 tabular-nums">
-                                <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                              <span className="inline-flex items-center gap-1 font-bold text-amber-600 tabular-nums">
+                                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                                 {formatRatingLabel(place.rating)}
                               </span>
                             ) : (
@@ -1307,7 +1457,7 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                         </div>
 
                         {alreadyInActiveDay ? (
-                          <span className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700">
+                          <span className="shrink-0 inline-flex items-center gap-1 rounded-xl bg-[#E8F5F0] border border-[#BBDDCE] px-3.5 py-2 text-xs font-bold text-[#1F7A63]">
                             <Check className="w-3.5 h-3.5" />
                             <span>Đã thêm</span>
                           </span>
@@ -1315,9 +1465,12 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                           <button
                             type="button"
                             disabled={addItemMutation.isPending}
-                            onClick={() => handleAddPlaceToSelectedDay(place)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleAddPlaceToSelectedDay(place);
+                            }}
                             title={`Thêm "${place.name}" vào Ngày ${activeDayNum}`}
-                            className="shrink-0 inline-flex items-center gap-1 rounded-xl bg-[#14B8A6] hover:bg-[#0D9488] px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                            className="shrink-0 inline-flex items-center gap-1 rounded-xl bg-[#C84662] hover:bg-[#AD354F] px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition-all active:scale-95 cursor-pointer disabled:opacity-50"
                           >
                             <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                             <span>Ngày {activeDayNum}</span>
@@ -1346,7 +1499,7 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                     : dragPlace.photoUrl;
 
                 return (
-                  <div className="pointer-events-none select-none w-full flex items-start gap-2.5 rounded-2xl border border-teal-500 bg-white p-3.5 shadow-2xl ring-2 ring-teal-500/30 rotate-1 scale-[1.02] cursor-grabbing">
+                  <div className="pointer-events-none select-none w-full flex items-start gap-2.5 rounded-2xl border border-[#C84662] bg-white p-3.5 shadow-2xl ring-2 ring-[#E3919F]/30 rotate-1 scale-[1.02] cursor-grabbing">
                     <div
                       style={{ backgroundColor: activeDayColor }}
                       className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white shadow-2xs mt-0.5 tabular-nums"
@@ -1372,7 +1525,7 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                       <p className="text-xs font-extrabold text-zinc-900 truncate">
                         {dragPlace.name}
                       </p>
-                      <span className="mt-1 inline-block rounded-md bg-teal-50 px-2 py-0.5 text-[11px] font-bold text-teal-700">
+                      <span className="mt-1 inline-block rounded-md bg-[#FDF2F4] px-2 py-0.5 text-[11px] font-bold text-[#C84662]">
                         {CATEGORY_LABEL_MAP[dragPlace.category] ||
                           dragPlace.subcategory ||
                           'Điểm tham quan'}
@@ -1385,8 +1538,8 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
         </DragOverlay>
       </DndContext>
 
-      {/* Cột phải: Bản đồ tương tác (tự động vẽ marker & đường nối theo dayItems của ngày đang chọn) */}
-      <div className={`${itineraryView === 'map' ? 'block' : 'hidden md:block'} relative col-start-1 row-start-2 bg-zinc-100 dark:bg-zinc-950 md:col-start-2 md:row-start-1`}>
+      {/* Cột phải: Bản đồ tương tác (isolate z-0 để giữ z-index nội bộ Leaflet không đè lên modal/toast) */}
+      <div className={`${itineraryView === 'map' ? 'block' : 'hidden md:block'} relative isolate z-0 col-start-1 row-start-2 bg-zinc-100 md:col-start-2 md:row-start-1`}>
         <TripMapLoader
           places={mapPlaces}
           tripCoordinates={tripCoordinates}
@@ -1399,28 +1552,75 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
         />
       </div>
 
+      {/* Khung thông tin địa điểm nổi sát cạnh sidebar phía dưới bản đồ */}
+      {inspectedPlace && (
+        <div className="pointer-events-none fixed bottom-3 left-3 right-3 z-[900] md:absolute md:bottom-0 md:left-[480px] lg:left-[540px] md:right-0 md:z-[500] md:px-4 md:pb-4">
+          <MapPlaceInfoCard
+            place={inspectedPlace}
+            activeDayNum={activeDayNum}
+            isInActiveDay={dayItems.some(
+              (i) => Number(i.place.placeId) === Number(inspectedPlace.placeId)
+            )}
+            isAdding={addItemMutation.isPending}
+            onClose={() => setInspectedPlace(null)}
+            onAddToDay={() => {
+              const matchedPool = poolPlaces.find(
+                (p) => Number(p.placeId) === Number(inspectedPlace.placeId)
+              );
+              const matchedUnassigned = unassignedPoolItems.find(
+                (i) => Number(i.place.placeId) === Number(inspectedPlace.placeId)
+              );
+              if (matchedUnassigned) {
+                handleAssignFromPoolToSelectedDay(matchedUnassigned.itemId);
+              } else if (matchedPool) {
+                handleAddPlaceToSelectedDay(matchedPool);
+              } else {
+                addItemMutation.mutate({
+                  tripId: trip.tripId,
+                  placeId: inspectedPlace.placeId,
+                  dayNumber: activeDayNum,
+                  placeSnapshot: {
+                    placeId: inspectedPlace.placeId,
+                    name: inspectedPlace.name,
+                    category: inspectedPlace.category,
+                    subcategory: inspectedPlace.subcategory ?? null,
+                    address: inspectedPlace.address ?? '',
+                    rating: inspectedPlace.rating ?? null,
+                    reviewCount: inspectedPlace.reviewCount ?? null,
+                    photoUrl: inspectedPlace.photoUrl ?? undefined,
+                    description: inspectedPlace.description ?? null,
+                    latitude: inspectedPlace.latitude ?? null,
+                    longitude: inspectedPlace.longitude ?? null,
+                  },
+                });
+              }
+            }}
+          />
+        </div>
+      )}
+
       {/* Toast thông báo kết quả tối ưu lộ trình (đặt phía trên góc phải để không đè thanh bản quyền Leaflet) */}
       {optimizeToast && (
         <div
           role="status"
           aria-live="polite"
-          className={`fixed top-20 left-3 right-3 sm:left-auto sm:right-5 z-[650] sm:max-w-md rounded-2xl border bg-white p-4 shadow-xl flex items-start gap-3 animate-in slide-in-from-top-3 duration-200 dark:bg-zinc-900 ${
+          className={`fixed top-20 left-3 right-3 sm:left-auto sm:right-5 z-[650] sm:max-w-md rounded-2xl border bg-white p-4 shadow-xl flex items-start gap-3 animate-in slide-in-from-top-3 duration-200 ${
             optimizeToast.type === 'success'
-              ? 'border-teal-200 dark:border-teal-800'
-              : 'border-rose-200 dark:border-rose-800'
+              ? 'border-[#F5D0D6]'
+              : 'border-rose-200'
           }`}
         >
           {optimizeToast.type === 'success' ? (
-            <CheckCircle2 className="w-5 h-5 text-teal-600 shrink-0 mt-0.5 dark:text-teal-400" />
+            <CheckCircle2 className="w-5 h-5 text-[#C84662] shrink-0 mt-0.5" />
           ) : (
-            <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5 dark:text-rose-400" />
+            <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
           )}
           <div className="flex-1 min-w-0 text-xs">
-            <p className="font-extrabold text-slate-900 dark:text-zinc-100">
+            <p className="font-extrabold text-[#1F1A24]">
               {optimizeToast.message}
             </p>
             {optimizeToast.subMessage && (
-              <p className="text-slate-500 mt-0.5 tabular-nums dark:text-zinc-400">
+              <p className="text-[#5A5263] mt-0.5 tabular-nums">
                 {optimizeToast.subMessage}
               </p>
             )}
@@ -1429,7 +1629,7 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
             type="button"
             onClick={() => setOptimizeToast(null)}
             aria-label="Đóng thông báo"
-            className="text-slate-400 hover:text-slate-600 cursor-pointer dark:hover:text-zinc-200"
+            className="text-slate-400 hover:text-[#5A5263] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

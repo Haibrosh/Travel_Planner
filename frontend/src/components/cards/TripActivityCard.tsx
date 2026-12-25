@@ -86,32 +86,32 @@ export const TripActivityCard: React.FC<TripActivityCardProps> = ({
   return (
     <div
       onClick={onClick}
-      style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
+      style={{ fontFamily: "'Be Vietnam Pro', system-ui, sans-serif" }}
       className={`w-full bg-white rounded-2xl border p-4 flex flex-col gap-3 cursor-pointer transition-colors ${
         isSelected
-          ? 'border-[#0F766E] bg-teal-50/20'
-          : 'border-slate-200 hover:border-slate-300'
+          ? 'border-[#C84662] bg-[#FDF2F4]/20'
+          : 'border-[#EFE7E9] hover:border-slate-300'
       }`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
           {/* Số thứ tự badge */}
-          <div className="w-7 h-7 rounded-full bg-[#0F766E] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 rounded-full bg-[#C84662] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
             {index}
           </div>
 
           <div className="flex flex-col gap-1 min-w-0">
-            <h4 className="text-sm font-extrabold text-slate-900 truncate">
+            <h4 className="text-sm font-extrabold text-[#1F1A24] truncate">
               {title}
             </h4>
-            <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
-              <Clock className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+            <div className="flex items-center gap-2 text-xs text-[#5A5263] font-medium">
+              <Clock className="w-3.5 h-3.5 text-[#C84662] shrink-0" />
               <span>{timeRange}</span>
               {onSaveEdit && !isEditing && (
                 <button
                   type="button"
                   onClick={openEditor}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-700 hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#C84662] hover:underline cursor-pointer"
                 >
                   <Pencil className="w-3 h-3" />
                   <span>Sửa giờ & ghi chú</span>
@@ -137,7 +137,7 @@ export const TripActivityCard: React.FC<TripActivityCardProps> = ({
                     e.currentTarget.src = fallback;
                   }
                 }}
-                className="w-14 h-14 rounded-xl object-cover shrink-0 border border-slate-100 select-none"
+                className="w-14 h-14 rounded-xl object-cover shrink-0 border border-[#EFE7E9]/70 select-none"
               />
             )}
           </div>
@@ -150,7 +150,7 @@ export const TripActivityCard: React.FC<TripActivityCardProps> = ({
           {tags.map((tag, idx) => (
             <span
               key={idx}
-              className="text-[10px] font-extrabold bg-teal-50 text-teal-700 px-2 py-0.5 rounded-md uppercase tracking-wider"
+              className="text-[10px] font-extrabold bg-[#FDF2F4] text-[#C84662] px-2 py-0.5 rounded-md uppercase tracking-wider"
             >
               {tag}
             </span>
@@ -162,25 +162,25 @@ export const TripActivityCard: React.FC<TripActivityCardProps> = ({
       {isEditing ? (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="mt-1 rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2.5 text-xs"
+          className="mt-1 rounded-xl border border-[#EFE7E9] bg-slate-50 p-3 space-y-2.5 text-xs"
         >
           <div className="grid grid-cols-2 gap-2">
             <label className="flex flex-col gap-1">
-              <span className="text-[11px] font-bold text-slate-600">Giờ bắt đầu</span>
+              <span className="text-[11px] font-bold text-[#5A5263]">Giờ bắt đầu</span>
               <input
                 type="time"
                 value={draftStart}
                 onChange={(e) => setDraftStart(e.target.value)}
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:border-teal-600 focus:outline-none"
+                className="rounded-lg border border-[#EFE7E9] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1F1A24] focus:border-[#C84662] focus:outline-none"
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-[11px] font-bold text-slate-600">Giờ kết thúc</span>
+              <span className="text-[11px] font-bold text-[#5A5263]">Giờ kết thúc</span>
               <input
                 type="time"
                 value={draftEnd}
                 onChange={(e) => setDraftEnd(e.target.value)}
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:border-teal-600 focus:outline-none"
+                className="rounded-lg border border-[#EFE7E9] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1F1A24] focus:border-[#C84662] focus:outline-none"
               />
             </label>
           </div>
@@ -190,13 +190,13 @@ export const TripActivityCard: React.FC<TripActivityCardProps> = ({
           )}
 
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-bold text-slate-600">Ghi chú tham quan</span>
+            <span className="text-[11px] font-bold text-[#5A5263]">Ghi chú tham quan</span>
             <input
               type="text"
               value={draftNote}
               onChange={(e) => setDraftNote(e.target.value)}
               placeholder="Ví dụ: Đặt bàn trước, mua vé cổng chính..."
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+              className="rounded-lg border border-[#EFE7E9] bg-white px-2.5 py-1.5 text-xs text-[#1F1A24] placeholder:text-slate-400 focus:border-[#C84662] focus:outline-none"
             />
           </label>
 
@@ -204,7 +204,7 @@ export const TripActivityCard: React.FC<TripActivityCardProps> = ({
             <button
               type="button"
               onClick={closeEditor}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#EFE7E9] bg-white px-2.5 py-1 text-[11px] font-bold text-[#5A5263] hover:bg-slate-100 cursor-pointer"
             >
               <X className="w-3 h-3" />
               <span>Hủy</span>
@@ -212,7 +212,7 @@ export const TripActivityCard: React.FC<TripActivityCardProps> = ({
             <button
               type="button"
               onClick={handleSave}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#0F766E] px-3 py-1 text-[11px] font-bold text-white hover:bg-teal-800 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg bg-[#C84662] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#8E2840] cursor-pointer"
             >
               <Check className="w-3 h-3" />
               <span>Lưu</span>
@@ -221,8 +221,8 @@ export const TripActivityCard: React.FC<TripActivityCardProps> = ({
         </div>
       ) : (
         note && (
-          <p className="text-xs text-slate-600 font-medium border-t border-slate-100 pt-2.5 flex items-center gap-1.5">
-            <FileText className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+          <p className="text-xs text-[#5A5263] font-medium border-t border-[#EFE7E9]/70 pt-2.5 flex items-center gap-1.5">
+            <FileText className="w-3.5 h-3.5 text-[#C84662] shrink-0" />
             <span className="truncate">{note}</span>
           </p>
         )

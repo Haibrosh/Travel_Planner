@@ -29,7 +29,7 @@ export const TripMembersPanel: React.FC<TripMembersPanelProps> = ({
     <div className="w-full flex flex-col gap-6 animate-in fade-in duration-200 pb-8">
       
       {/* Tiêu đề tab */}
-      <h2 className="text-lg font-extrabold text-[#0F172A] tracking-tight">
+      <h2 className="text-lg font-extrabold text-[#1F1A24] tracking-tight">
         BẠN BÈ
       </h2>
 

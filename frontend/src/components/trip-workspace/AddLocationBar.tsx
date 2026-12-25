@@ -54,8 +54,8 @@ export const AddLocationBar: React.FC<AddLocationBarProps> = ({
     <div ref={wrapperRef} className="relative w-full">
       
       {/* 1. Thanh Input tìm kiếm */}
-      <div className="relative flex items-center w-full h-[48px] bg-[#64748B]/10 hover:bg-[#64748B]/15 border border-slate-200 rounded-2xl px-4 transition-all">
-        <div className="text-[#64748B] mr-3 flex-shrink-0">
+      <div className="relative flex items-center w-full h-[48px] bg-[#5A5263]/10 hover:bg-[#5A5263]/15 border border-[#EFE7E9] rounded-2xl px-4 transition-all">
+        <div className="text-[#5A5263] mr-3 flex-shrink-0">
           <Search className="w-5 h-5" />
         </div>
         
@@ -68,13 +68,13 @@ export const AddLocationBar: React.FC<AddLocationBarProps> = ({
           }}
           onFocus={() => setIsOpen(true)}
           placeholder="Thêm địa điểm..."
-          className="w-full bg-transparent text-xs font-bold text-[#0F172A] placeholder:text-[#64748B] focus:outline-none"
+          className="w-full bg-transparent text-xs font-bold text-[#1F1A24] placeholder:text-[#5A5263] focus:outline-none"
         />
       </div>
 
       {/* 2. Danh sách Dropdown xổ xuống khi gõ hoặc focus */}
       {isOpen && (
-        <div className="absolute top-full left-0 right-0 mt-2 z-50 bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden max-h-[260px] overflow-y-auto">
+        <div className="absolute top-full left-0 right-0 mt-2 z-50 bg-white rounded-2xl shadow-xl border border-[#EFE7E9] overflow-hidden max-h-[260px] overflow-y-auto">
           {filteredSuggestions.length > 0 ? (
             <div className="py-2">
               {filteredSuggestions.map((item) => (
@@ -88,12 +88,12 @@ export const AddLocationBar: React.FC<AddLocationBarProps> = ({
                   }}
                   className="w-full px-4 py-3 text-left hover:bg-slate-50 transition-all flex items-start gap-3 cursor-pointer border-b border-slate-50 last:border-none group"
                 >
-                  <MapPin className="w-4 h-4 text-[#14B8A6] mt-0.5 flex-shrink-0 group-hover:scale-110 transition-transform" />
+                  <MapPin className="w-4 h-4 text-[#C84662] mt-0.5 flex-shrink-0 group-hover:scale-110 transition-transform" />
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs font-extrabold text-[#0F172A] truncate">{item.name}</p>
-                    <p className="text-[11px] text-[#64748B] truncate">{item.address}</p>
+                    <p className="text-xs font-extrabold text-[#1F1A24] truncate">{item.name}</p>
+                    <p className="text-[11px] text-[#5A5263] truncate">{item.address}</p>
                   </div>
-                  <div className="text-[#14B8A6] opacity-0 group-hover:opacity-100 transition-opacity flex items-center self-center">
+                  <div className="text-[#C84662] opacity-0 group-hover:opacity-100 transition-opacity flex items-center self-center">
                     <Plus className="w-4 h-4 stroke-[2.5]" />
                   </div>
                 </button>

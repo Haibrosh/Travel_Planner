@@ -27,7 +27,17 @@ export function useCreateChecklistItemMutation(tripId: number | string) {
     onSuccess: (created) => {
       queryClient.setQueryData<ChecklistItemDto[]>(
         CHECKLIST_KEYS.list(tripId),
-        (prev) => (prev ? [...prev, created] : [created])
+        (prev) => {
+          const current = prev ?? [];
+          const exists = current.some(
+            (item) => Number(item.itemId) === Number(created.itemId)
+          );
+          return exists
+            ? current.map((item) =>
+                Number(item.itemId) === Number(created.itemId) ? created : item
+              )
+            : [...current, created];
+        }
       );
       queryClient.invalidateQueries({ queryKey: CHECKLIST_KEYS.list(tripId) });
     },

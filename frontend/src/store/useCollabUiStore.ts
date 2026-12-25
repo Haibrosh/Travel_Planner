@@ -2,7 +2,7 @@
 
 import { create } from 'zustand';
 
-export type CollabSectionTab = 'members' | 'chat' | 'poll';
+export type CollabSectionTab = 'members' | 'chat' | 'polls';
 
 interface CollabUiState {
   activeSection: CollabSectionTab;

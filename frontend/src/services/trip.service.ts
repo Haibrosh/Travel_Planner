@@ -29,6 +29,18 @@ export const tripService = {
     return response as unknown as TripResponse;
   },
 
+  // Cập nhật trạng thái chuyến đi (PATCH /api/v1/trips/{id}/status)
+  updateTripStatus: async (
+    tripId: number | string,
+    status: 'PLANNING' | 'COMPLETED'
+  ): Promise<TripResponse> => {
+    const response = await axiosClient.patch<TripResponse>(
+      `/api/v1/trips/${tripId}/status`,
+      { status }
+    );
+    return response as unknown as TripResponse;
+  },
+
   // Xóa chuyến đi theo ID (DELETE /api/v1/trips/{id})
   deleteTrip: async (tripId: number | string): Promise<{ message: string }> => {
     const response = await axiosClient.delete<{ message: string }>(`/api/v1/trips/${tripId}`);

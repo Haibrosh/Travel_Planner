@@ -62,7 +62,7 @@ function SortableRow({ place, index, isSelected, onSelect, onHover }: SortableRo
         isDragging ? 'z-10 opacity-80 shadow-md' : ''
       } ${
         isSelected
-          ? 'border-teal-500 bg-teal-50/40 dark:bg-teal-950/20'
+          ? 'border-[#C84662] bg-[#FDF2F4]/40 dark:bg-[#7A2036]/20'
           : 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900'
       }`}
     >

@@ -59,11 +59,11 @@ function LoginForm() {
   };
 
   return (
-    <div className="bg-white rounded-[22px] border border-[#E2E8F0] shadow-sm p-8">
+    <div className="bg-white rounded-[22px] border border-[#EFE7E9] shadow-sm p-8">
       {/* Header với Logo TravelSync chuẩn */}
       <div className="text-center mb-7">
         <Link href="/" className="inline-flex items-center gap-2.5 group">
-          <div className="w-10 h-10 rounded-[11px] bg-[#14B8A6] group-hover:bg-[#0D9488] transition-colors flex items-center justify-center shadow-xs">
+          <div className="w-10 h-10 rounded-[11px] bg-[#C84662] group-hover:bg-[#AD354F] transition-colors flex items-center justify-center shadow-xs">
             <svg
               width="20"
               height="20"
@@ -81,28 +81,28 @@ function LoginForm() {
               />
             </svg>
           </div>
-          <span className="text-2xl font-extrabold tracking-tight text-[#0F172A]">
+          <span className="text-2xl font-extrabold tracking-tight text-[#1F1A24]">
             TravelSync
           </span>
         </Link>
-        <h1 className="mt-4 text-xl font-extrabold text-[#0F172A]">
+        <h1 className="mt-4 text-xl font-extrabold text-[#1F1A24]">
           Đăng nhập tài khoản
         </h1>
-        <p className="mt-1 text-xs text-[#64748B]">
+        <p className="mt-1 text-xs text-[#5A5263]">
           Chào mừng bạn quay trở lại cùng những hành trình mới
         </p>
       </div>
 
       {/* Invite Redirect Notice */}
       {safeRedirect.startsWith('/trips/join') && (
-        <div className="mb-4 rounded-xl bg-teal-50 border border-teal-200 px-4 py-3 text-xs font-semibold text-[#0F766E]">
+        <div className="mb-4 rounded-xl bg-[#FDF2F4] border border-[#F5D0D6] px-4 py-3 text-xs font-semibold text-[#C84662]">
           Đăng nhập để tiếp tục xác nhận lời mời tham gia chuyến đi chung.
         </div>
       )}
 
       {/* Registration Success Banner */}
       {showRegisteredSuccess && (
-        <div className="mb-4 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-semibold text-emerald-700">
+        <div className="mb-4 rounded-xl bg-[#E8F5F0] border border-[#BBDDCE] px-4 py-3 text-xs font-semibold text-[#1F7A63]">
           Đăng ký tài khoản thành công! Vui lòng đăng nhập.
         </div>
       )}
@@ -117,7 +117,7 @@ function LoginForm() {
       {/* Form */}
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor="email" className="block text-xs font-bold text-[#0F172A] mb-1.5">
+          <label htmlFor="email" className="block text-xs font-bold text-[#1F1A24] mb-1.5">
             Email
           </label>
           <input
@@ -129,14 +129,14 @@ function LoginForm() {
             value={formData.email}
             onChange={handleChange}
             placeholder="example@email.com"
-            className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-4 py-2.5 text-sm text-[#0F172A]
+            className="w-full rounded-xl border border-[#EFE7E9] bg-[#FCFBF9] px-4 py-2.5 text-sm text-[#1F1A24]
                        placeholder:text-slate-400 outline-none transition
-                       focus:border-[#14B8A6] focus:bg-white focus:ring-2 focus:ring-teal-500/20"
+                       focus:border-[#C84662] focus:bg-white focus:ring-2 focus:ring-[#C84662]/20"
           />
         </div>
 
         <div>
-          <label htmlFor="password" className="block text-xs font-bold text-[#0F172A] mb-1.5">
+          <label htmlFor="password" className="block text-xs font-bold text-[#1F1A24] mb-1.5">
             Mật khẩu
           </label>
           <input
@@ -148,17 +148,17 @@ function LoginForm() {
             value={formData.password}
             onChange={handleChange}
             placeholder="••••••••"
-            className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-4 py-2.5 text-sm text-[#0F172A]
+            className="w-full rounded-xl border border-[#EFE7E9] bg-[#FCFBF9] px-4 py-2.5 text-sm text-[#1F1A24]
                        placeholder:text-slate-400 outline-none transition
-                       focus:border-[#14B8A6] focus:bg-white focus:ring-2 focus:ring-teal-500/20"
+                       focus:border-[#C84662] focus:bg-white focus:ring-2 focus:ring-[#C84662]/20"
           />
         </div>
 
         <button
           type="submit"
           disabled={isLoading}
-          className="w-full h-11 rounded-xl bg-[#14B8A6] hover:bg-[#0D9488] px-4 text-sm font-bold text-white
-                     transition focus:outline-none focus:ring-2 focus:ring-teal-500/30
+          className="w-full h-11 rounded-xl bg-[#C84662] hover:bg-[#AD354F] px-4 text-sm font-bold text-white
+                     transition focus:outline-none focus:ring-2 focus:ring-[#C84662]/30
                      disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
         >
           {isLoading ? 'Đang đăng nhập...' : 'Đăng nhập'}
@@ -167,21 +167,21 @@ function LoginForm() {
 
       {/* Divider */}
       <div className="my-6 flex items-center gap-3">
-        <hr className="flex-1 border-slate-200" />
+        <hr className="flex-1 border-[#EFE7E9]" />
         <span className="text-[11px] font-bold text-slate-400">HOẶC</span>
-        <hr className="flex-1 border-slate-200" />
+        <hr className="flex-1 border-[#EFE7E9]" />
       </div>
 
       {/* Switch to Register & Explore */}
       <div className="space-y-2.5 text-center text-xs">
-        <p className="text-[#64748B]">
+        <p className="text-[#5A5263]">
           Chưa có tài khoản?{' '}
-          <Link href={registerHref} className="font-bold text-[#0F766E] hover:text-[#14B8A6]">
+          <Link href={registerHref} className="font-bold text-[#C84662] hover:text-[#AD354F]">
             Đăng ký ngay
           </Link>
         </p>
         <p>
-          <Link href="/explore" className="font-semibold text-slate-500 hover:text-[#0F172A]">
+          <Link href="/explore" className="font-semibold text-[#5A5263] hover:text-[#1F1A24]">
             Quay lại khám phá điểm đến →
           </Link>
         </p>

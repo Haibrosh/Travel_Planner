@@ -15,7 +15,7 @@ import TripRoute, { type MapRouteGroup } from "./TripRoute";
 
 const DEFAULT_CENTER: L.LatLngTuple = [10.346, 107.084]; // Vũng Tàu
 const DEFAULT_ZOOM = 13;
-const DEFAULT_COLOR = "#14b8a6";
+const DEFAULT_COLOR = "#C84662";
 const EMPTY_MEMBERS: OnlineMember[] = [];
 
 type MarkerState = "default" | "hover" | "selected";
@@ -194,9 +194,9 @@ const TripPlaceMarker = memo(function TripPlaceMarker({ place, order, color, isS
     >
       <Popup autoPan={false}>
         <div className="text-xs">
-          <div className="font-semibold text-slate-900">{place.name}</div>
+          <div className="font-semibold text-[#1F1A24]">{place.name}</div>
           {place.category && (
-            <div className="text-slate-500">{getCategoryLabel(place.category)}</div>
+            <div className="text-[#5A5263]">{getCategoryLabel(place.category)}</div>
           )}
         </div>
       </Popup>
@@ -302,17 +302,17 @@ export default memo(function TripMap({
       <div className="absolute top-3 right-3 z-[500] flex max-w-[75%] flex-wrap justify-end gap-1" aria-label="Thành viên đang online">
         {members.map(member => (
           <span key={member.userId} title={member.username + ' đang online'} aria-label={member.username + ' đang online'}
-            className="relative grid h-8 w-8 place-items-center rounded-full border-2 border-white bg-teal-700 text-xs font-bold text-white shadow">
+            className="relative grid h-8 w-8 place-items-center rounded-full border-2 border-white bg-[#C84662] text-xs font-bold text-white shadow">
             {member.username.slice(0, 1).toUpperCase()}
             {member.avatarUrl && (
               <img alt="" src={member.avatarUrl} onError={e => { e.currentTarget.hidden = true; }}
                 className="absolute inset-0 h-full w-full rounded-full object-cover" />
             )}
-            <i className="absolute right-0 bottom-0 h-2 w-2 rounded-full bg-green-400 ring-1 ring-white" />
+            <i className="absolute right-0 bottom-0 h-2 w-2 rounded-full bg-[#52A38E] ring-1 ring-white" />
           </span>
         ))}
       </div>
-      <div className="absolute bottom-7 left-3 z-[500] flex max-w-[calc(100%-24px)] flex-wrap items-end gap-1 rounded-lg bg-white/95 p-1.5 text-xs font-semibold text-slate-800 shadow backdrop-blur-xs">
+      <div className="absolute bottom-7 left-3 z-[500] flex max-w-[calc(100%-24px)] flex-wrap items-end gap-1 rounded-lg bg-white/95 p-1.5 text-xs font-semibold text-[#1F1A24] shadow backdrop-blur-xs">
         <button type="button" className="rounded px-2 py-1 hover:bg-slate-100" aria-pressed={showRoute}
           onClick={() => setShowRoute(v => !v)}>{showRoute ? 'Ẩn lộ trình' : 'Hiện lộ trình'}</button>
         <button type="button" className="rounded px-2 py-1 hover:bg-slate-100"

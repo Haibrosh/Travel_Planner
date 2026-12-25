@@ -113,18 +113,18 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
 
       {/* 2. Hộp thoại Modal */}
       <div
-        style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-        className="relative z-10 w-full max-w-[500px] bg-[#F8FAFC] rounded-[20px] shadow-2xl overflow-hidden border border-slate-200/60 animate-in zoom-in-95 duration-200"
+        style={{ fontFamily: "'Be Vietnam Pro', system-ui, sans-serif" }}
+        className="relative z-10 w-full max-w-[500px] bg-[#FCFBF9] rounded-[20px] shadow-2xl overflow-hidden border border-slate-200/60 animate-in zoom-in-95 duration-200"
       >
         {/* Header Modal */}
-        <div className="flex items-center justify-between px-7 py-5 border-b border-slate-200">
-          <h3 className="text-[17px] font-extrabold text-[#0F172A] uppercase tracking-wide">
+        <div className="flex items-center justify-between px-7 py-5 border-b border-[#EFE7E9]">
+          <h3 className="text-[17px] font-extrabold text-[#1F1A24] uppercase tracking-wide">
             Tạo chuyến đi mới
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-200/50 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[#5A5263] hover:text-[#1F1A24] hover:bg-slate-200/50 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5 stroke-[2]" />
           </button>
@@ -135,15 +135,15 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
           
           {/* Mục 1: Chọn Tỉnh / Thành phố */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider block">
+            <label className="text-[11px] font-bold text-[#5A5263] uppercase tracking-wider block">
               Tỉnh / Thành phố điểm đến
             </label>
             <div className="relative flex items-center">
-              <MapPin className="absolute left-3.5 w-4 h-4 text-teal-600" />
+              <MapPin className="absolute left-3.5 w-4 h-4 text-[#C84662]" />
               <select
                 value={province}
                 onChange={(e) => setProvince(e.target.value)}
-                className="w-full h-[36px] pl-10 pr-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px] text-[#0F172A] focus:outline-none focus:border-[#14B8A6] focus:ring-1 focus:ring-[#14B8A6] transition-all cursor-pointer"
+                className="w-full h-[36px] pl-10 pr-3 text-sm bg-white border border-[#EFE7E9] rounded-[8px] text-[#1F1A24] focus:outline-none focus:border-[#C84662] focus:ring-1 focus:ring-[#C84662]/20 transition-all cursor-pointer"
               >
                 {POPULAR_PROVINCES.map((p, idx) => (
                   <option key={idx} value={p}>
@@ -156,7 +156,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
 
           {/* Mục 2: Tên chuyến đi */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider block">
+            <label className="text-[11px] font-bold text-[#5A5263] uppercase tracking-wider block">
               Tên chuyến đi
             </label>
             <input
@@ -164,13 +164,13 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Ví dụ: Khám phá thành phố sương mù..."
-              className="w-full h-[36px] px-3.5 text-sm bg-white border border-[#E2E8F0] rounded-[8px] text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#14B8A6] focus:ring-1 focus:ring-[#14B8A6] transition-all"
+              className="w-full h-[36px] px-3.5 text-sm bg-white border border-[#EFE7E9] rounded-[8px] text-[#1F1A24] placeholder-[#94A3B8] focus:outline-none focus:border-[#C84662] focus:ring-1 focus:ring-[#C84662]/20 transition-all"
             />
           </div>
 
           {/* Mục 3: Mô tả */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider block">
+            <label className="text-[11px] font-bold text-[#5A5263] uppercase tracking-wider block">
               Mô tả
             </label>
             <textarea
@@ -178,14 +178,14 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Thêm mô tả cho chuyến đi của bạn..."
-              className="w-full h-[64px] p-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px] text-[#0F172A] placeholder-[#94A3B8] resize-none focus:outline-none focus:border-[#14B8A6] focus:ring-1 focus:ring-[#14B8A6] transition-all"
+              className="w-full h-[64px] p-3 text-sm bg-white border border-[#EFE7E9] rounded-[8px] text-[#1F1A24] placeholder-[#94A3B8] resize-none focus:outline-none focus:border-[#C84662] focus:ring-1 focus:ring-[#C84662]/20 transition-all"
             />
           </div>
 
           {/* Mục 4: Thời gian (Ngày bắt đầu & Ngày kết thúc) */}
           <div className="grid grid-cols-2 gap-3.5">
             <div className="space-y-1.5">
-              <label className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider block">
+              <label className="text-[11px] font-bold text-[#5A5263] uppercase tracking-wider block">
                 Ngày bắt đầu
               </label>
               <div className="relative flex items-center">
@@ -193,13 +193,13 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full h-[34px] pl-3 pr-2 text-xs bg-white border border-slate-300/80 rounded-[8px] text-[#0F172A] focus:outline-none focus:border-[#14B8A6] transition-all cursor-pointer"
+                  className="w-full h-[34px] pl-3 pr-2 text-xs bg-white border border-slate-300/80 rounded-[8px] text-[#1F1A24] focus:outline-none focus:border-[#C84662] transition-all cursor-pointer"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider block">
+              <label className="text-[11px] font-bold text-[#5A5263] uppercase tracking-wider block">
                 Ngày kết thúc
               </label>
               <div className="relative flex items-center">
@@ -207,7 +207,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                   type="date"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full h-[34px] pl-3 pr-2 text-xs bg-white border border-slate-300/80 rounded-[8px] text-[#0F172A] focus:outline-none focus:border-[#14B8A6] transition-all cursor-pointer"
+                  className="w-full h-[34px] pl-3 pr-2 text-xs bg-white border border-slate-300/80 rounded-[8px] text-[#1F1A24] focus:outline-none focus:border-[#C84662] transition-all cursor-pointer"
                 />
               </div>
             </div>
@@ -215,7 +215,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
 
           {/* Mục 5: Ảnh bìa (Upload dropzone) */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider block">
+            <label className="text-[11px] font-bold text-[#5A5263] uppercase tracking-wider block">
               Ảnh bìa
             </label>
             <label className="relative w-full h-[75px] rounded-[8px] border-2 border-dashed border-slate-400/40 bg-white/60 hover:bg-slate-50 flex flex-col items-center justify-center cursor-pointer transition-colors group overflow-hidden">
@@ -226,7 +226,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <div className="flex flex-col items-center justify-center text-[#64748B] group-hover:text-slate-900 transition-colors">
+                <div className="flex flex-col items-center justify-center text-[#5A5263] group-hover:text-[#1F1A24] transition-colors">
                   <Camera className="w-4 h-4 mb-1 stroke-[1.8]" />
                   <span className="text-xs font-semibold">Thêm ảnh bìa</span>
                 </div>
@@ -245,13 +245,13 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="h-[36px] px-4 rounded-[8px] border border-slate-300/70 text-xs font-bold text-[#0F172A] hover:bg-slate-200/50 transition-colors cursor-pointer"
+              className="h-[36px] px-4 rounded-[8px] border border-slate-300/70 text-xs font-bold text-[#1F1A24] hover:bg-slate-200/50 transition-colors cursor-pointer"
             >
               Hủy
             </button>
             <button
               type="submit"
-              className="h-[36px] px-5 rounded-[8px] bg-[#14B8A6] hover:bg-[#0D9488] active:scale-95 text-xs font-bold text-white transition-all shadow-xs cursor-pointer"
+              className="h-[36px] px-5 rounded-[8px] bg-[#C84662] hover:bg-[#AD354F] active:scale-95 text-xs font-bold text-white transition-all shadow-xs cursor-pointer"
             >
               Tạo chuyến đi
             </button>

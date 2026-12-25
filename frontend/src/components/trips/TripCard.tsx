@@ -1,17 +1,19 @@
-'use client';
+"use client";
 
-import Link from 'next/link';
+import Link from "next/link";
 import {
   ArrowRight,
   Bell,
   Calendar,
+  CheckCircle2,
   MapPin,
   MessageSquare,
   Pencil,
+  RotateCcw,
   Trash2,
-} from 'lucide-react';
-import type { TripResponse } from '@/types/trip';
-import { DEFAULT_DESTINATIONS } from '@/mocks/exploreData';
+} from "lucide-react";
+import type { TripResponse } from "@/types/trip";
+import { DEFAULT_DESTINATIONS } from "@/mocks/exploreData";
 
 interface TripCardProps {
   trip: TripResponse;
@@ -19,31 +21,36 @@ interface TripCardProps {
   unreadUpdatesCount?: number;
   onEdit?: (trip: TripResponse) => void;
   onDelete?: (trip: TripResponse) => void;
+  onToggleStatus?: (
+    trip: TripResponse,
+    nextStatus: "PLANNING" | "COMPLETED",
+  ) => void;
+  isTogglingStatus?: boolean;
 }
 
 const PROVINCE_COVER_IMAGES: Record<string, string> = {
-  '68': 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80',
-  '48': 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=800&q=80',
-  '79': 'https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=800&q=80',
-  '01': 'https://images.unsplash.com/photo-1555921015-5532091f6026?auto=format&fit=crop&w=800&q=80',
-  '77': 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80',
-  '56': 'https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=800&q=80',
-  '91': 'https://images.unsplash.com/photo-1504457047772-27faf1c00561?auto=format&fit=crop&w=800&q=80',
-  '37': 'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=800&q=80',
-  '22': 'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=800&q=80',
-  '46': 'https://images.unsplash.com/photo-1555921015-5532091f6026?auto=format&fit=crop&w=800&q=80',
+  "68": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
+  "48": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=800&q=80",
+  "79": "https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=800&q=80",
+  "01": "https://images.unsplash.com/photo-1555921015-5532091f6026?auto=format&fit=crop&w=800&q=80",
+  "77": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80",
+  "56": "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=800&q=80",
+  "91": "https://images.unsplash.com/photo-1504457047772-27faf1c00561?auto=format&fit=crop&w=800&q=80",
+  "37": "https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=800&q=80",
+  "22": "https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=800&q=80",
+  "46": "https://images.unsplash.com/photo-1555921015-5532091f6026?auto=format&fit=crop&w=800&q=80",
 };
 
 const TRIP_FALLBACK_COVERS = [
-  'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=800&q=80',
+  "https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=800&q=80",
+  "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
+  "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80",
+  "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=800&q=80",
+  "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=800&q=80",
 ];
 
 function getCoverImage(trip: TripResponse): string {
-  const code = trip.provinceCode ? String(trip.provinceCode) : '';
+  const code = trip.provinceCode ? String(trip.provinceCode) : "";
   if (code && PROVINCE_COVER_IMAGES[code]) {
     return PROVINCE_COVER_IMAGES[code];
   }
@@ -57,10 +64,12 @@ export default function TripCard({
   unreadUpdatesCount = 0,
   onEdit,
   onDelete,
+  onToggleStatus,
+  isTogglingStatus = false,
 }: TripCardProps) {
   const formatDate = (dateStr: string) => {
     try {
-      const [year, month, day] = dateStr.split('-');
+      const [year, month, day] = dateStr.split("-");
       return `${day}/${month}/${year}`;
     } catch {
       return dateStr;
@@ -72,31 +81,37 @@ export default function TripCard({
       const s = new Date(start).getTime();
       const e = new Date(end).getTime();
       const days = Math.round((e - s) / (1000 * 60 * 60 * 24)) + 1;
-      return days > 0 ? `${days} ngày` : '1 ngày';
+      return days > 0 ? `${days} ngày` : "1 ngày";
     } catch {
-      return '1 ngày';
+      return "1 ngày";
     }
   };
 
   const destinationLabel =
     trip.destinationName ||
-    DEFAULT_DESTINATIONS.find((d) => d.provinceCode === trip.provinceCode)?.name ||
-    (trip.provinceCode ? `Mã tỉnh #${trip.provinceCode}` : `Điểm đến #${trip.destinationId ?? 1}`);
+    DEFAULT_DESTINATIONS.find((d) => d.provinceCode === trip.provinceCode)
+      ?.name ||
+    (trip.provinceCode
+      ? `Mã tỉnh #${trip.provinceCode}`
+      : `Điểm đến #${trip.destinationId ?? 1}`);
 
   const coverUrl = getCoverImage(trip);
-  const isCompleted = trip.status === 'COMPLETED';
+  const isCompleted = trip.status === "COMPLETED";
   const totalUnread = unreadMessagesCount + unreadUpdatesCount;
 
   return (
     <div
       style={{
-        boxShadow: '0px 10px 20px rgba(0, 0, 0, 0.05)',
-        fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
+        boxShadow: "0px 10px 20px rgba(0, 0, 0, 0.05)",
+        fontFamily: "'Be Vietnam Pro', system-ui, sans-serif",
       }}
-      className="group relative flex flex-col overflow-hidden rounded-[22px] border border-[#E2E8F0] bg-white transition-all hover:-translate-y-1 hover:shadow-lg"
+      className="group relative flex flex-col overflow-hidden rounded-[22px] border border-[#EFE7E9] bg-white transition-all hover:-translate-y-1 hover:shadow-lg"
     >
       {/* 1. Ảnh bìa theo điểm đến + Badge trạng thái + Badge cập nhật/tin nhắn */}
-      <Link href={`/trips/${trip.tripId}`} className="relative block h-[165px] w-full overflow-hidden bg-slate-100">
+      <Link
+        href={`/trips/${trip.tripId}`}
+        className="relative block h-[165px] w-full overflow-hidden bg-slate-100"
+      >
         <img
           src={coverUrl}
           alt={trip.name}
@@ -107,15 +122,15 @@ export default function TripCard({
           className="pointer-events-none absolute inset-0"
           style={{
             background: isCompleted
-              ? 'linear-gradient(180deg, rgba(15,23,42,0.08) 35%, rgba(51,65,85,0.88) 100%)'
-              : 'linear-gradient(180deg, rgba(15,23,42,0.08) 35%, rgba(13,148,136,0.88) 100%)',
+              ? "linear-gradient(180deg, rgba(15,23,42,0.08) 35%, rgba(51,65,85,0.88) 100%)"
+              : "linear-gradient(180deg, rgba(15,23,42,0.08) 35%, rgba(13,148,136,0.88) 100%)",
           }}
         />
 
         {/* Góc trái: Badge Tỉnh/Thành + Badge số cập nhật / tin nhắn chưa đọc */}
         <div className="absolute top-3.5 left-3.5 z-10 flex flex-wrap items-center gap-1.5 max-w-[65%]">
-          <div className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-bold text-[#0F172A] shadow-xs">
-            <MapPin className="w-3 h-3 text-[#14B8A6]" />
+          <div className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-bold text-[#1F1A24] shadow-xs">
+            <MapPin className="w-3 h-3 text-[#C84662]" />
             <span className="truncate">{destinationLabel}</span>
           </div>
 
@@ -125,7 +140,9 @@ export default function TripCard({
               className="inline-flex items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-extrabold text-white shadow-xs tabular-nums"
             >
               <MessageSquare className="w-2.5 h-2.5" />
-              <span>{unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}</span>
+              <span>
+                {unreadMessagesCount > 99 ? "99+" : unreadMessagesCount}
+              </span>
             </span>
           )}
 
@@ -135,13 +152,44 @@ export default function TripCard({
               className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-extrabold text-white shadow-xs tabular-nums"
             >
               <Bell className="w-2.5 h-2.5" />
-              <span>{unreadUpdatesCount > 99 ? '99+' : unreadUpdatesCount}</span>
+              <span>
+                {unreadUpdatesCount > 99 ? "99+" : unreadUpdatesCount}
+              </span>
             </span>
           )}
         </div>
 
-        {/* Cụm nút Sửa / Xóa góc phải */}
+        {/* Cụm nút Trạng thái / Sửa / Xóa góc phải */}
         <div className="absolute top-3.5 right-3.5 z-10 flex items-center gap-1.5">
+          {onToggleStatus && (
+            <button
+              type="button"
+              disabled={isTogglingStatus}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onToggleStatus(trip, isCompleted ? "PLANNING" : "COMPLETED");
+              }}
+              className={`flex h-8 w-8 items-center justify-center rounded-full shadow-xs transition-all active:scale-90 cursor-pointer disabled:opacity-50 ${
+                isCompleted
+                  ? "bg-[#1F7A63] text-white hover:bg-slate-700"
+                  : "bg-white/95 text-[#C84662] hover:bg-[#BBDDCE]/50 hover:text-white"
+              }`}
+              title={
+                isCompleted ? "Chuyển về đang lên lịch" : "Đánh dấu hoàn thành"
+              }
+              aria-label={
+                isCompleted ? "Chuyển về đang lên lịch" : "Đánh dấu hoàn thành"
+              }
+            >
+              {isCompleted ? (
+                <RotateCcw className="w-3.5 h-3.5 stroke-[2.2]" />
+              ) : (
+                <CheckCircle2 className="w-3.5 h-3.5 stroke-[2.4]" />
+              )}
+            </button>
+          )}
+
           {onEdit && (
             <button
               type="button"
@@ -150,7 +198,7 @@ export default function TripCard({
                 e.stopPropagation();
                 onEdit(trip);
               }}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0F766E] text-white shadow-xs transition-all hover:bg-[#115E59] active:scale-90 cursor-pointer"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-[#C84662] text-white shadow-xs transition-all hover:bg-[#8E2840] active:scale-90 cursor-pointer"
               title="Chỉnh sửa chuyến đi"
               aria-label="Chỉnh sửa chuyến đi"
             >
@@ -166,7 +214,7 @@ export default function TripCard({
                 e.stopPropagation();
                 onDelete(trip);
               }}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0F766E] text-white shadow-xs transition-all hover:bg-rose-600 active:scale-90 cursor-pointer"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-[#C84662] text-white shadow-xs transition-all hover:bg-rose-600 active:scale-90 cursor-pointer"
               title="Xóa chuyến đi"
               aria-label="Xóa chuyến đi"
             >
@@ -183,11 +231,11 @@ export default function TripCard({
           <span
             className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide uppercase ${
               isCompleted
-                ? 'bg-slate-900/75 text-slate-100'
-                : 'bg-white/25 text-white border border-white/40 backdrop-blur-xs'
+                ? "bg-slate-900/75 text-slate-100"
+                : "bg-white/25 text-white border border-white/40 backdrop-blur-xs"
             }`}
           >
-            {isCompleted ? 'Hoàn thành' : 'Đang lên lịch'}
+            {isCompleted ? "Hoàn thành" : "Đang lên lịch"}
           </span>
         </div>
       </Link>
@@ -196,7 +244,7 @@ export default function TripCard({
       <div className="flex flex-1 flex-col justify-between p-5 space-y-4">
         <div className="space-y-2.5">
           {trip.description ? (
-            <p className="text-xs text-[#64748B] leading-relaxed line-clamp-2">
+            <p className="text-xs text-[#5A5263] leading-relaxed line-clamp-2">
               {trip.description}
             </p>
           ) : (
@@ -205,14 +253,14 @@ export default function TripCard({
             </p>
           )}
 
-          <div className="flex items-center justify-between gap-2 text-xs text-[#334155] font-semibold tabular-nums pt-0.5">
+          <div className="flex items-center justify-between gap-2 text-xs text-[#5A5263] font-semibold tabular-nums pt-0.5">
             <div className="flex items-center gap-2 min-w-0">
-              <Calendar className="w-4 h-4 text-[#14B8A6] shrink-0" />
+              <Calendar className="w-4 h-4 text-[#C84662] shrink-0" />
               <span className="truncate">
                 {formatDate(trip.startDate)} – {formatDate(trip.endDate)}
               </span>
               <span className="text-slate-300">•</span>
-              <span className="font-bold text-[#0F766E] shrink-0">
+              <span className="font-bold text-[#C84662] shrink-0">
                 {calculateDays(trip.startDate, trip.endDate)}
               </span>
             </div>
@@ -227,7 +275,7 @@ export default function TripCard({
 
         <Link
           href={`/trips/${trip.tripId}`}
-          className="w-full h-[40px] rounded-xl bg-[#14B8A6] hover:bg-[#0D9488] text-white text-xs font-bold transition-all shadow-sm shadow-teal-500/20 flex items-center justify-center gap-1.5"
+          className="w-full h-[40px] rounded-xl bg-[#C84662] hover:bg-[#AD354F] text-white text-xs font-bold transition-all shadow-sm shadow-[#C84662]/20 flex items-center justify-center gap-1.5"
         >
           <span>Mở lịch trình chuyến đi</span>
           <ArrowRight className="w-4 h-4" />

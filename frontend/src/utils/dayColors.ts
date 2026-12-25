@@ -3,7 +3,7 @@ export const DAY_COLORS = [
   '#2563EB', // Ngày 1 - xanh dương
   '#F97316', // Ngày 2 - cam
   '#9333EA', // Ngày 3 - tím
-  '#0D9488', // Ngày 4 - teal
+  '#1F7A63', // Ngày 4 - mint đậm
   '#E11D48', // Ngày 5 - hồng đỏ
   '#CA8A04', // Ngày 6 - vàng đậm
   '#0891B2', // Ngày 7 - cyan

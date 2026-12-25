@@ -23,14 +23,14 @@ export const TripDateFilter: React.FC<TripDateFilterProps> = ({
 }) => {
   return (
     <div className="flex items-center justify-between">
-      <h2 className="text-lg font-extrabold text-[#0F172A] tracking-tight">
+      <h2 className="text-lg font-extrabold text-[#1F1A24] tracking-tight">
         LỊCH TRÌNH
       </h2>
       <div className="relative">
-        <div className="flex items-center gap-2 px-3.5 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs font-bold text-[#0F172A] shadow-xs cursor-pointer hover:bg-slate-50 transition-all">
-          <Calendar className="w-4 h-4 text-[#14B8A6]" />
+        <div className="flex items-center gap-2 px-3.5 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs font-bold text-[#1F1A24] shadow-xs cursor-pointer hover:bg-slate-50 transition-all">
+          <Calendar className="w-4 h-4 text-[#C84662]" />
           <span>{currentDate}</span>
-          <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" />
+          <ChevronDown className="w-3.5 h-3.5 text-[#5A5263]" />
         </div>
 
         {/* select trong suốt phủ lên: có dropdown chọn ngày mà giữ nguyên giao diện */}

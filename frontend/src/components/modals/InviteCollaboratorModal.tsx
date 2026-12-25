@@ -152,7 +152,7 @@ export const InviteCollaboratorModal: React.FC<
         name: displayName,
         email: trimmed,
         role: inviteRole,
-        avatarBgColor: 'bg-teal-700',
+        avatarBgColor: 'bg-[#C84662]',
         isOnline: false,
       },
     ]);
@@ -192,20 +192,20 @@ export const InviteCollaboratorModal: React.FC<
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px] animate-in fade-in duration-150">
       <div
-        style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-        className="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+        style={{ fontFamily: "'Be Vietnam Pro', system-ui, sans-serif" }}
+        className="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#EFE7E9] bg-white shadow-2xl"
       >
         {/* Header */}
-        <div className="flex items-start sm:items-center justify-between gap-2.5 border-b border-slate-100 px-4 sm:px-6 py-3.5 sm:py-4">
+        <div className="flex items-start sm:items-center justify-between gap-2.5 border-b border-[#EFE7E9]/70 px-4 sm:px-6 py-3.5 sm:py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-[#0F766E]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FDF2F4] text-[#C84662]">
               <Users className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-base font-extrabold text-slate-900">
+              <h2 className="text-base font-extrabold text-[#1F1A24]">
                 Chia sẻ chuyến đi
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[#5A5263]">
                 Mời bạn bè cùng lên lịch trình, quản lý chi phí và hành lý
               </p>
             </div>
@@ -214,7 +214,7 @@ export const InviteCollaboratorModal: React.FC<
             type="button"
             onClick={handleClose}
             aria-label="Đóng modal chia sẻ"
-            className="cursor-pointer rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            className="cursor-pointer rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-[#5A5263]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -230,9 +230,9 @@ export const InviteCollaboratorModal: React.FC<
           )}
 
           {/* 1. Tạo & copy link mời */}
-          <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 sm:p-4 min-w-0">
+          <div className="space-y-2.5 rounded-xl border border-[#EFE7E9] bg-slate-50/70 p-3.5 sm:p-4 min-w-0">
             <div className="flex items-center justify-between gap-2 min-w-0">
-              <span className="text-[11px] sm:text-xs font-extrabold text-slate-700 leading-snug min-w-0">
+              <span className="text-[11px] sm:text-xs font-extrabold text-[#5A5263] leading-snug min-w-0">
                 Link mời (hiệu lực 7 ngày)
               </span>
               {canManageInvite && (
@@ -242,7 +242,7 @@ export const InviteCollaboratorModal: React.FC<
                   onClick={() => {
                     void handleCreateNewLink();
                   }}
-                  className="inline-flex shrink-0 whitespace-nowrap cursor-pointer items-center gap-1 text-[11px] font-bold text-[#0F766E] hover:underline disabled:opacity-50"
+                  className="inline-flex shrink-0 whitespace-nowrap cursor-pointer items-center gap-1 text-[11px] font-bold text-[#C84662] hover:underline disabled:opacity-50"
                 >
                   <RefreshCw
                     className={`h-3 w-3 shrink-0 ${isGeneratingLink ? 'animate-spin' : ''}`}
@@ -263,7 +263,7 @@ export const InviteCollaboratorModal: React.FC<
                       ? 'Đang khởi tạo mã mời JWT...'
                       : 'Nhấn "Copy link" hoặc "Tạo link mời" để lấy đường dẫn')
                   }
-                  className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none"
+                  className="min-w-0 flex-1 rounded-xl border border-[#EFE7E9] bg-white px-3 py-2 text-xs font-medium text-[#5A5263] focus:outline-none"
                 />
                 <button
                   type="button"
@@ -271,7 +271,7 @@ export const InviteCollaboratorModal: React.FC<
                   onClick={() => {
                     void handleCopyLink();
                   }}
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#14B8A6] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#0D9488] disabled:opacity-60"
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#C84662] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#AD354F] disabled:opacity-60"
                 >
                   {isGeneratingLink ? (
                     <>
@@ -292,7 +292,7 @@ export const InviteCollaboratorModal: React.FC<
                 </button>
               </div>
             ) : (
-              <p className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-500">
+              <p className="rounded-xl border border-[#EFE7E9] bg-white px-3.5 py-2.5 text-xs font-medium text-[#5A5263]">
                 Chỉ chủ chuyến đi (OWNER) mới có quyền tạo đường dẫn mời thành viên mới.
               </p>
             )}
@@ -301,7 +301,7 @@ export const InviteCollaboratorModal: React.FC<
           {/* 2. Gửi nhanh cho email bạn bè */}
           {canManageInvite && (
             <form onSubmit={handleInviteSubmit} className="space-y-2">
-              <label className="block text-xs font-extrabold text-slate-700">
+              <label className="block text-xs font-extrabold text-[#5A5263]">
                 {realMode
                   ? 'Chuẩn bị link mời cho email bạn bè'
                   : 'Mời thành viên qua email'}
@@ -315,7 +315,7 @@ export const InviteCollaboratorModal: React.FC<
                     setEmailInviteHint(null);
                   }}
                   placeholder="banbe@example.com"
-                  className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#14B8A6] focus:outline-none"
+                  className="min-w-0 flex-1 rounded-xl border border-[#EFE7E9] bg-white px-3.5 py-2 text-xs text-[#1F1A24] placeholder:text-slate-400 focus:border-[#C84662] focus:outline-none"
                 />
                 {!realMode && (
                   <select
@@ -323,7 +323,7 @@ export const InviteCollaboratorModal: React.FC<
                     onChange={(e) =>
                       setInviteRole(e.target.value as CollaboratorRole)
                     }
-                    className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 focus:border-[#14B8A6] focus:outline-none"
+                    className="cursor-pointer rounded-xl border border-[#EFE7E9] bg-white px-3 py-2 text-xs font-bold text-[#5A5263] focus:border-[#C84662] focus:outline-none"
                   >
                     <option value="COLLABORATOR">COLLABORATOR</option>
                     <option value="EDITOR">EDITOR</option>
@@ -339,7 +339,7 @@ export const InviteCollaboratorModal: React.FC<
                 </button>
               </div>
               {emailInviteHint && (
-                <p className="text-[11px] font-semibold text-teal-700">
+                <p className="text-[11px] font-semibold text-[#C84662]">
                   {emailInviteHint}
                 </p>
               )}
@@ -352,13 +352,13 @@ export const InviteCollaboratorModal: React.FC<
               <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
                 Thành viên tham gia ({displayMembers.length})
               </span>
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
-                <Shield className="h-3 w-3 text-[#0F766E]" />
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5A5263]">
+                <Shield className="h-3 w-3 text-[#C84662]" />
                 Quyền truy cập
               </span>
             </div>
 
-            <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+            <div className="divide-y divide-[#EFE7E9]/70 rounded-xl border border-[#EFE7E9] bg-white">
               {displayMembers.map((member) => {
                 const isOwnerRole = member.role === 'OWNER';
                 const isSelf =
@@ -381,15 +381,15 @@ export const InviteCollaboratorModal: React.FC<
                         {initial}
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-extrabold text-slate-900">
+                        <p className="truncate text-xs font-extrabold text-[#1F1A24]">
                           {member.name}
                           {isSelf && (
-                            <span className="ml-1.5 text-[10px] font-bold text-teal-700">
+                            <span className="ml-1.5 text-[10px] font-bold text-[#C84662]">
                               (Bạn)
                             </span>
                           )}
                         </p>
-                        <p className="truncate text-[11px] text-slate-500">
+                        <p className="truncate text-[11px] text-[#5A5263]">
                           {member.email}
                         </p>
                       </div>
@@ -399,7 +399,7 @@ export const InviteCollaboratorModal: React.FC<
                       {isOwnerRole ? (
                         <span
                           title={ROLE_DESCRIPTIONS.OWNER}
-                          className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-extrabold text-[#0F766E]"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#F5D0D6] bg-[#FDF2F4] px-2.5 py-1 text-[11px] font-extrabold text-[#C84662]"
                         >
                           <Crown className="h-3 w-3" />
                           <span>OWNER</span>
@@ -407,7 +407,7 @@ export const InviteCollaboratorModal: React.FC<
                       ) : realMode ? (
                         <span
                           title={ROLE_DESCRIPTIONS[member.role]}
-                          className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700"
+                          className="rounded-lg border border-[#EFE7E9] bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-[#5A5263]"
                         >
                           {member.role}
                         </span>
@@ -422,7 +422,7 @@ export const InviteCollaboratorModal: React.FC<
                             )
                           }
                           title={ROLE_DESCRIPTIONS[member.role]}
-                          className="cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700 focus:border-[#14B8A6] focus:outline-none"
+                          className="cursor-pointer rounded-lg border border-[#EFE7E9] bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-[#5A5263] focus:border-[#C84662] focus:outline-none"
                         >
                           <option value="COLLABORATOR">COLLABORATOR</option>
                           <option value="EDITOR">EDITOR</option>
@@ -463,24 +463,24 @@ export const InviteCollaboratorModal: React.FC<
       {/* Modal xác nhận xóa / rời thành viên */}
       {memberToRemove && (
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[1px] animate-in fade-in duration-150">
-          <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
+          <div className="w-full max-w-sm rounded-2xl border border-[#EFE7E9] bg-white p-5 shadow-2xl">
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div className="min-w-0">
-                <h3 className="text-sm font-extrabold text-slate-900">
+                <h3 className="text-sm font-extrabold text-[#1F1A24]">
                   {isRemovingSelf
                     ? 'Rời khỏi chuyến đi chung?'
                     : 'Xóa thành viên khỏi chuyến đi?'}
                 </h3>
-                <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                <p className="mt-1 text-xs leading-relaxed text-[#5A5263]">
                   {isRemovingSelf ? (
                     'Bạn sẽ không còn quyền truy cập hoặc chỉnh sửa chuyến đi này trừ khi được mời lại.'
                   ) : (
                     <>
                       Bạn có chắc muốn xóa{' '}
-                      <span className="font-bold text-slate-800">
+                      <span className="font-bold text-[#1F1A24]">
                         {memberToRemove.name}
                       </span>{' '}
                       ({memberToRemove.email})? Người này sẽ không còn quyền xem
@@ -495,7 +495,7 @@ export const InviteCollaboratorModal: React.FC<
               <button
                 type="button"
                 onClick={() => setMemberToRemove(null)}
-                className="cursor-pointer rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50"
+                className="cursor-pointer rounded-xl border border-[#EFE7E9] bg-white px-4 py-2 text-xs font-bold text-[#5A5263] transition-colors hover:bg-slate-50"
               >
                 Hủy
               </button>

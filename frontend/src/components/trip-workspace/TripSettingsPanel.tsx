@@ -54,36 +54,36 @@ export const TripSettingsPanel: React.FC<TripSettingsPanelProps> = ({
     <div className="w-full flex flex-col gap-6 animate-in fade-in duration-200 pb-8">
       
       {/* Tiêu đề tab (Đã bỏ icon cho đồng bộ hoàn toàn với các tab khác) */}
-      <h2 className="text-lg font-extrabold text-[#0F172A] tracking-tight">
+      <h2 className="text-lg font-extrabold text-[#1F1A24] tracking-tight">
         CÀI ĐẶT CHUYẾN ĐI
       </h2>
 
       {/* Form Cập nhật thông tin cơ bản */}
-      <form onSubmit={handleSave} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs flex flex-col gap-4">
+      <form onSubmit={handleSave} className="bg-white rounded-2xl border border-[#EFE7E9] p-6 shadow-xs flex flex-col gap-4">
         <h3 className="text-xs font-extrabold text-slate-400 tracking-wider uppercase">
           Thông tin chung
         </h3>
 
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-bold text-slate-700">Tên chuyến đi</label>
+          <label className="text-xs font-bold text-[#5A5263]">Tên chuyến đi</label>
           <input
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-teal-500 transition-all"
+            className="w-full bg-slate-50 border border-[#EFE7E9] rounded-xl px-3.5 py-2.5 text-xs font-bold text-[#1F1A24] outline-none focus:border-[#C84662] transition-all"
             required
           />
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-bold text-slate-700">Địa điểm</label>
+          <label className="text-xs font-bold text-[#5A5263]">Địa điểm</label>
           <div className="relative flex items-center">
             <MapPin className="absolute left-3.5 w-4 h-4 text-slate-400" />
             <input
               type="text"
               value={location}
               onChange={(e) => setLocation(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-3.5 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-teal-500 transition-all"
+              className="w-full bg-slate-50 border border-[#EFE7E9] rounded-xl pl-10 pr-3.5 py-2.5 text-xs font-bold text-[#1F1A24] outline-none focus:border-[#C84662] transition-all"
               required
             />
           </div>
@@ -91,28 +91,28 @@ export const TripSettingsPanel: React.FC<TripSettingsPanelProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold text-slate-700">Ngày bắt đầu</label>
+            <label className="text-xs font-bold text-[#5A5263]">Ngày bắt đầu</label>
             <div className="relative flex items-center">
               <Calendar className="absolute left-3.5 w-4 h-4 text-slate-400" />
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-3.5 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-teal-500 transition-all cursor-pointer"
+                className="w-full bg-slate-50 border border-[#EFE7E9] rounded-xl pl-10 pr-3.5 py-2.5 text-xs font-bold text-[#1F1A24] outline-none focus:border-[#C84662] transition-all cursor-pointer"
                 required
               />
             </div>
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold text-slate-700">Ngày kết thúc</label>
+            <label className="text-xs font-bold text-[#5A5263]">Ngày kết thúc</label>
             <div className="relative flex items-center">
               <Calendar className="absolute left-3.5 w-4 h-4 text-slate-400" />
               <input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-3.5 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-teal-500 transition-all cursor-pointer"
+                className="w-full bg-slate-50 border border-[#EFE7E9] rounded-xl pl-10 pr-3.5 py-2.5 text-xs font-bold text-[#1F1A24] outline-none focus:border-[#C84662] transition-all cursor-pointer"
                 required
               />
             </div>
@@ -120,14 +120,14 @@ export const TripSettingsPanel: React.FC<TripSettingsPanelProps> = ({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-bold text-slate-700">Ngân sách dự kiến</label>
+          <label className="text-xs font-bold text-[#5A5263]">Ngân sách dự kiến</label>
           <div className="relative flex items-center">
             <DollarSign className="absolute left-3.5 w-4 h-4 text-slate-400" />
             <input
               type="text"
               value={budget}
               onChange={(e) => setBudget(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-3.5 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-teal-500 transition-all"
+              className="w-full bg-slate-50 border border-[#EFE7E9] rounded-xl pl-10 pr-3.5 py-2.5 text-xs font-bold text-[#1F1A24] outline-none focus:border-[#C84662] transition-all"
             />
           </div>
         </div>
@@ -136,7 +136,7 @@ export const TripSettingsPanel: React.FC<TripSettingsPanelProps> = ({
           <button
             type="submit"
             className={`px-5 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2 transition-all cursor-pointer ${
-              isSaved ? 'bg-emerald-600 text-white' : 'bg-teal-600 hover:bg-teal-700 text-white shadow-xs'
+              isSaved ? 'bg-[#1F7A63] text-white' : 'bg-[#C84662] hover:bg-[#AD354F] text-white shadow-xs'
             }`}
           >
             <Save className="w-4 h-4" />
@@ -146,15 +146,15 @@ export const TripSettingsPanel: React.FC<TripSettingsPanelProps> = ({
       </form>
 
       {/* Khu vực quản lý nâng cao (Hoàn thành, Lưu trữ & Xóa chuyến đi) */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs flex flex-col gap-4">
+      <div className="bg-white rounded-2xl border border-[#EFE7E9] p-6 shadow-xs flex flex-col gap-4">
         <h3 className="text-xs font-extrabold text-slate-400 tracking-wider uppercase">
           Quản lý hành trình
         </h3>
 
         {/* Mục 1: Đánh dấu Hoàn thành chuyến đi */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 py-2 border-b border-slate-100">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 py-2 border-b border-[#EFE7E9]/70">
           <div className="flex flex-col gap-0.5">
-            <span className="text-xs font-extrabold text-slate-800">
+            <span className="text-xs font-extrabold text-[#1F1A24]">
               {initialTrip.isCompleted ? 'Đã hoàn thành chuyến đi' : 'Đánh dấu đã hoàn thành'}
             </span>
             <span className="text-[11px] text-slate-400">
@@ -166,8 +166,8 @@ export const TripSettingsPanel: React.FC<TripSettingsPanelProps> = ({
             onClick={onToggleComplete}
             className={`px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer flex-shrink-0 ${
               initialTrip.isCompleted
-                ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
-                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                ? 'bg-[#1F7A63] hover:bg-[#BBDDCE]/50 text-white shadow-xs'
+                : 'bg-slate-100 hover:bg-slate-200 text-[#5A5263]'
             }`}
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
@@ -176,9 +176,9 @@ export const TripSettingsPanel: React.FC<TripSettingsPanelProps> = ({
         </div>
 
         {/* Mục 2: Lưu trữ chuyến đi */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 py-2 border-b border-slate-100">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 py-2 border-b border-[#EFE7E9]/70">
           <div className="flex flex-col gap-0.5">
-            <span className="text-xs font-extrabold text-slate-800">
+            <span className="text-xs font-extrabold text-[#1F1A24]">
               {initialTrip.isArchived ? 'Khôi phục chuyến đi' : 'Lưu trữ chuyến đi'}
             </span>
             <span className="text-[11px] text-slate-400">
@@ -188,7 +188,7 @@ export const TripSettingsPanel: React.FC<TripSettingsPanelProps> = ({
           <button
             type="button"
             onClick={onToggleArchive}
-            className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer flex-shrink-0"
+            className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#5A5263] text-xs font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer flex-shrink-0"
           >
             <Archive className="w-3.5 h-3.5" />
             <span>{initialTrip.isArchived ? 'Bỏ lưu trữ' : 'Lưu trữ'}</span>

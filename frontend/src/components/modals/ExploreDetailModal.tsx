@@ -46,8 +46,8 @@ export const ExploreDetailModal: React.FC<ExploreDetailModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs animate-in fade-in duration-200">
       <div
-        style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-        className="relative w-full max-w-[500px] bg-[#F8FAFC] rounded-[16px] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] overflow-y-auto custom-scrollbar border border-slate-200/60 animate-in zoom-in-95 duration-200"
+        style={{ fontFamily: "'Be Vietnam Pro', system-ui, sans-serif" }}
+        className="relative w-full max-w-[500px] bg-[#FCFBF9] rounded-[16px] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] overflow-y-auto custom-scrollbar border border-slate-200/60 animate-in zoom-in-95 duration-200"
       >
         {/* 1. Ảnh bìa */}
         <div className="relative w-full h-[260px] bg-slate-100 overflow-hidden shrink-0">
@@ -65,18 +65,18 @@ export const ExploreDetailModal: React.FC<ExploreDetailModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/95 shadow-md flex items-center justify-center text-[#64748B] hover:bg-slate-100 transition-all cursor-pointer"
+            className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/95 shadow-md flex items-center justify-center text-[#5A5263] hover:bg-slate-100 transition-all cursor-pointer"
           >
             <X className="w-4 h-4 stroke-[2.5]" />
           </button>
         </div>
 
         {/* 2. Nội dung */}
-        <div className="bg-[#F8FAFC] p-6 sm:p-7 flex-1 flex flex-col justify-between space-y-4">
+        <div className="bg-[#FCFBF9] p-6 sm:p-7 flex-1 flex flex-col justify-between space-y-4">
           {/* Tiêu đề, Rating API & Tags */}
           <div className="space-y-2.5">
             <div className="flex items-start justify-between gap-2">
-              <h2 className="text-[22px] font-extrabold text-[#0F172A] tracking-tight leading-snug">
+              <h2 className="text-[22px] font-extrabold text-[#1F1A24] tracking-tight leading-snug">
                 {title}
               </h2>
               {rating != null && (
@@ -91,7 +91,7 @@ export const ExploreDetailModal: React.FC<ExploreDetailModalProps> = ({
               {tags.map((tag, idx) => (
                 <span
                   key={idx}
-                  className="px-3 py-1 rounded-full bg-[#0F766E] text-white text-xs font-bold tracking-wide"
+                  className="px-3 py-1 rounded-full bg-[#C84662] text-white text-xs font-bold tracking-wide"
                 >
                   {tag}
                 </span>
@@ -103,8 +103,8 @@ export const ExploreDetailModal: React.FC<ExploreDetailModalProps> = ({
                   onClick={onToggleVisited}
                   className={`px-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1 border transition-colors cursor-pointer ${
                     isVisited
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                      ? 'bg-[#E8F5F0] text-[#1F7A63] border-[#BBDDCE]'
+                      : 'bg-white text-[#5A5263] border-[#EFE7E9] hover:bg-slate-100'
                   }`}
                 >
                   <Check className="w-3.5 h-3.5" />
@@ -115,11 +115,11 @@ export const ExploreDetailModal: React.FC<ExploreDetailModalProps> = ({
           </div>
 
           {/* Địa chỉ từ API */}
-          <div className="flex items-start gap-2.5 text-xs text-[#334155] bg-white p-3.5 rounded-xl border border-slate-200/60 shadow-xs">
-            <MapPin className="w-4 h-4 text-[#14B8A6] shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2.5 text-xs text-[#5A5263] bg-white p-3.5 rounded-xl border border-slate-200/60 shadow-xs">
+            <MapPin className="w-4 h-4 text-[#C84662] shrink-0 mt-0.5" />
             <div className="space-y-0.5">
-              <span className="font-bold text-[#0F172A]">Địa chỉ:</span>
-              <p className="leading-relaxed text-[#64748B]">
+              <span className="font-bold text-[#1F1A24]">Địa chỉ:</span>
+              <p className="leading-relaxed text-[#5A5263]">
                 {address || 'Đang cập nhật địa chỉ'}
               </p>
             </div>
@@ -129,19 +129,19 @@ export const ExploreDetailModal: React.FC<ExploreDetailModalProps> = ({
           {content ? (
             <div className="space-y-3 bg-white p-4 rounded-xl border border-slate-200/60 shadow-xs">
               {(content.summary || description) && (
-                <p className="text-sm text-[#475569] leading-relaxed">
+                <p className="text-sm text-[#5A5263] leading-relaxed">
                   {content.summary || description}
                 </p>
               )}
               {(content.attribution || content.sourceWikiUrl) && (
-                <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-slate-400">
+                <div className="pt-2 border-t border-[#EFE7E9]/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-slate-400">
                   {content.attribution && <span>{content.attribution}</span>}
                   {content.sourceWikiUrl && (
                     <a
                       href={content.sourceWikiUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-bold text-teal-600 hover:underline"
+                      className="inline-flex items-center gap-1 font-bold text-[#C84662] hover:underline"
                     >
                       <span>Xem bài gốc trên Wiki</span>
                       <ExternalLink className="w-3 h-3" />
@@ -152,7 +152,7 @@ export const ExploreDetailModal: React.FC<ExploreDetailModalProps> = ({
             </div>
           ) : description ? (
             <div className="bg-white p-4 rounded-xl border border-slate-200/60 shadow-xs">
-              <p className="text-sm text-[#475569] leading-relaxed">{description}</p>
+              <p className="text-sm text-[#5A5263] leading-relaxed">{description}</p>
             </div>
           ) : null}
 
@@ -164,7 +164,7 @@ export const ExploreDetailModal: React.FC<ExploreDetailModalProps> = ({
                 onCancel?.();
                 onClose();
               }}
-              className="flex-1 h-[44px] rounded-xl border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#0F172A] text-xs font-bold transition-all flex items-center justify-center shadow-xs cursor-pointer"
+              className="flex-1 h-[44px] rounded-xl border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#1F1A24] text-xs font-bold transition-all flex items-center justify-center shadow-xs cursor-pointer"
             >
               Đóng
             </button>
@@ -174,7 +174,7 @@ export const ExploreDetailModal: React.FC<ExploreDetailModalProps> = ({
                 onAddToTrip?.();
                 onClose();
               }}
-              className="flex-[2] h-[44px] rounded-xl bg-[#14B8A6] hover:bg-[#0D9488] text-white text-xs font-bold transition-all shadow-md shadow-teal-500/20 flex items-center justify-center gap-2 cursor-pointer"
+              className="flex-[2] h-[44px] rounded-xl bg-[#C84662] hover:bg-[#AD354F] text-white text-xs font-bold transition-all shadow-md shadow-[#C84662]/20 flex items-center justify-center gap-2 cursor-pointer"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               Thêm vào chuyến đi
