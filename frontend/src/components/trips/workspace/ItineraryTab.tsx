@@ -328,7 +328,7 @@ function SortableItineraryCard({
             ? 'border-[#1F7A63] bg-[#BBDDCE]/35 ring-2 ring-[#BBDDCE]/80'
             : isSelected
               ? 'border-[#C84662] bg-[#FDF2F4]/40 shadow-xs'
-              : 'border-zinc-200 bg-white hover:border-[#E3919F] hover:shadow-2xs'
+              : 'border-zinc-200 bg-white hover:border-zinc-300 hover:shadow-md hover:-translate-y-0.5'
       }`}
     >
       {/* Tay nắm kéo thả (@dnd-kit) */}
@@ -404,7 +404,7 @@ function SortableItineraryCard({
                       onMoveToDay(item, targetDay);
                     }
                   }}
-                  className="rounded-lg border border-zinc-200 bg-zinc-50 pl-5 pr-1.5 py-1 text-[10px] font-bold text-zinc-600 hover:border-[#E3919F] focus:border-[#C84662] focus:outline-none cursor-pointer tabular-nums"
+                  className="rounded-lg border border-zinc-200 bg-zinc-50 pl-5 pr-1.5 py-1 text-[10px] font-bold text-zinc-600 hover:border-zinc-400 focus:border-zinc-500 focus:outline-none cursor-pointer tabular-nums"
                 >
                   {daysList.map((d) => (
                     <option key={d.dayNum} value={d.dayNum}>
@@ -422,8 +422,8 @@ function SortableItineraryCard({
               onClick={handleOpenEditor}
               className={`rounded-lg p-1.5 transition-colors cursor-pointer ${
                 isEditing
-                  ? 'bg-[#FDF2F4] text-[#C84662]'
-                  : 'text-zinc-400 hover:bg-[#FDF2F4] hover:text-[#AD354F]'
+                  ? 'bg-zinc-100 text-zinc-900'
+                  : 'text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700'
               }`}
             >
               <Pencil className="w-3.5 h-3.5" />
@@ -1294,7 +1294,7 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                             handleAssignFromPoolToSelectedDay(item.itemId);
                           }}
                           title={`Chuyển vào Ngày ${activeDayNum}`}
-                          className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-[#C84662] hover:bg-[#AD354F] px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors cursor-pointer"
+                          className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-[#F3F1F2] hover:bg-[#C84662] px-2.5 py-1.5 text-[11px] font-bold text-[#5A5263] hover:text-white transition-colors cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>Ngày {activeDayNum}</span>
@@ -1326,7 +1326,7 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                     Pool địa điểm gợi ý ({trip.destinationName || `Mã tỉnh #${trip.provinceCode}`})
                   </span>
                 </div>
-                <span className="text-xs font-semibold text-[#C84662]">
+                <span className="text-xs font-semibold text-[#5A5263]">
                   Bấm + để thêm vào Ngày {activeDayNum}
                 </span>
               </div>
@@ -1354,8 +1354,8 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                       onClick={() => setPoolCategory(cat.id)}
                       className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
                         isActive
-                          ? 'bg-[#C84662] text-white'
-                          : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
+                          ? 'bg-[#1F1A24] text-white'
+                          : 'bg-zinc-100 text-zinc-600 hover:bg-[#F4EFF0] hover:text-[#1F1A24]'
                       }`}
                     >
                       {cat.label}
@@ -1413,7 +1413,7 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                           inspectedPlace &&
                           Number(inspectedPlace.placeId) === Number(place.placeId)
                             ? 'border-[#C84662] bg-[#FDF2F4]/40 ring-1 ring-[#E3919F]/20'
-                            : 'border-zinc-200 bg-white hover:border-[#E3919F]'
+                            : 'border-zinc-200 bg-white hover:border-zinc-300 hover:shadow-md hover:-translate-y-0.5'
                         }`}
                       >
                         <img
@@ -1471,7 +1471,7 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                               handleAddPlaceToSelectedDay(place);
                             }}
                             title={`Thêm "${place.name}" vào Ngày ${activeDayNum}`}
-                            className="shrink-0 inline-flex items-center gap-1 rounded-xl bg-[#C84662] hover:bg-[#AD354F] px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                            className="shrink-0 inline-flex items-center gap-1 rounded-xl bg-[#F3F1F2] hover:bg-[#C84662] px-3.5 py-2 text-xs font-bold text-[#5A5263] hover:text-white shadow-2xs transition-colors active:scale-95 cursor-pointer disabled:opacity-50"
                           >
                             <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                             <span>Ngày {activeDayNum}</span>

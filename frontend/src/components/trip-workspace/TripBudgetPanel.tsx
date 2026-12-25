@@ -988,7 +988,7 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                                     {item.paidBy ? (
                                       <span>
                                         Trả bởi{" "}
-                                        <strong className="text-[#1F1A24]">
+                                        <strong className="text-[#2563eb]">
                                           @{item.paidBy}
                                         </strong>
                                       </span>
