@@ -3,7 +3,9 @@
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { authService } from '@/services/auth.service';
+import { clearClientSession } from '@/utils/sessionCleanup';
 import type { LoginRequest } from '@/types/auth';
 
 function resolveSafeRedirect(raw: string | null): string {
@@ -16,6 +18,7 @@ function resolveSafeRedirect(raw: string | null): string {
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
 
   const redirectParam = searchParams.get('redirect');
   const safeRedirect = resolveSafeRedirect(redirectParam);
@@ -46,6 +49,7 @@ function LoginForm() {
     setHideRegisteredBanner(true);
 
     try {
+      clearClientSession(queryClient);
       await authService.login(formData);
       router.push(safeRedirect);
     } catch (err: unknown) {

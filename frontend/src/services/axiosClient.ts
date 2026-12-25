@@ -1,4 +1,5 @@
 import axios, { type AxiosError } from 'axios';
+import { useAuthStore } from '@/store/useAuthStore';
 import {
   emitServerRecovered,
   emitServerWaking,
@@ -49,11 +50,10 @@ axiosClient.interceptors.response.use(
     // Chi redirect ve /login khi 401 neu khong phai dang goi chinh API /auth/login
     if (status === 401 && !requestUrl.includes('/auth/login')) {
       if (typeof window !== 'undefined') {
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('userInfo');
+        useAuthStore.getState().logout();
         const currentPath = `${window.location.pathname}${window.location.search}`;
         const loginUrl = new URL('/login', window.location.origin);
-        if (currentPath.startsWith('/trips/join')) {
+        if (currentPath.startsWith('/trips/join') || currentPath.startsWith('/my-trips') || currentPath.startsWith('/trips/')) {
           loginUrl.searchParams.set('redirect', currentPath);
         }
         window.location.replace(loginUrl.href);

@@ -3,6 +3,8 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
+import { clearClientSession } from '@/utils/sessionCleanup';
 import {
   Bell,
   CheckCheck,
@@ -96,6 +98,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const pathname = usePathname();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { user, isAuthenticated, logout, hydrateAuth } = useAuthStore();
   const setActiveWorkspaceTab = useTripUiStore((s) => s.setActiveTab);
   const setActiveCollabSection = useCollabUiStore((s) => s.setActiveSection);
@@ -228,8 +231,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   const handleLogout = () => {
+    setIsNotifOpen(false);
     logout();
-    router.push('/login');
+    clearClientSession(queryClient);
+    router.replace('/login');
   };
 
   const handleToggleNotifDropdown = () => {

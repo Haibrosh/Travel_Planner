@@ -13,6 +13,7 @@ interface TripUiState {
   setSelectedTripId: (id: string | null) => void;
   setSelectedDayNumber: (dayNumber: number) => void;
   setItineraryView: (view: TripUiState['itineraryView']) => void;
+  resetTripUi: () => void;
 }
 
 export const useTripUiStore = create<TripUiState>((set) => ({
@@ -31,4 +32,12 @@ export const useTripUiStore = create<TripUiState>((set) => ({
     })),
   setSelectedDayNumber: (dayNumber) => set({ selectedDayNumber: Math.max(1, dayNumber) }),
   setItineraryView: (itineraryView) => set({ itineraryView }),
+  resetTripUi: () =>
+    set({
+      activeTab: 'itinerary',
+      isSidebarOpen: true,
+      selectedTripId: null,
+      selectedDayNumber: 1,
+      itineraryView: 'list',
+    }),
 }));

@@ -1,4 +1,5 @@
 import axiosClient from './axiosClient';
+import { parseServerTimestamp } from '@/utils/dateTime';
 import type { TripTab } from '@/store/useTripUiStore';
 import type { CollabSectionTab } from '@/store/useCollabUiStore';
 
@@ -115,9 +116,9 @@ export function formatNotificationTimeLabel(
   nowMs: number = Date.now()
 ): string {
   if (!isoStr) return 'Vừa xong';
-  const parsed = new Date(isoStr);
+  const parsed = parseServerTimestamp(isoStr);
+  if (!parsed) return isoStr;
   const ts = parsed.getTime();
-  if (Number.isNaN(ts)) return isoStr;
 
   const diffSec = Math.max(0, Math.floor((nowMs - ts) / 1000));
   if (diffSec < 60) return 'Vừa xong';

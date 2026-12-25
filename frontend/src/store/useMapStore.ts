@@ -19,6 +19,7 @@ interface MapState {
   openModal: (place: PlaceDetailData) => void;
   closeModal: () => void;
   toggleVisited: (id: string | number) => void;
+  resetMapState: () => void;
 }
 
 export const useMapStore = create<MapState>((set) => ({
@@ -43,4 +44,12 @@ export const useMapStore = create<MapState>((set) => ({
           ? { ...state.selectedPlace, isVisited: !state.selectedPlace.isVisited }
           : state.selectedPlace,
     })),
+  resetMapState: () =>
+    set({
+      selectedPlaceId: null,
+      center: DEFAULT_CENTER,
+      zoom: 13,
+      selectedPlace: null,
+      isModalOpen: false,
+    }),
 }));

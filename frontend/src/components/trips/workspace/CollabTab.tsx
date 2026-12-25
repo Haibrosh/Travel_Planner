@@ -60,6 +60,7 @@ import {
 import { validateChatImageFile } from "@/services/collab.service";
 import { useAuthStore } from "@/store/useAuthStore";
 import DeleteConfirmModal from "@/components/modals/DeleteConfirmModal";
+import { parseServerTimestamp } from "@/utils/dateTime";
 
 export interface MemberItem {
   id: string | number;
@@ -166,8 +167,8 @@ function normalizeCollaborators(
 
 function formatChatTimestamp(isoStr?: string | null): string {
   if (!isoStr) return "Vừa xong";
-  const parsed = new Date(isoStr);
-  if (Number.isNaN(parsed.getTime())) return isoStr;
+  const parsed = parseServerTimestamp(isoStr);
+  if (!parsed) return isoStr;
 
   const now = new Date();
   const isSameDay =
@@ -424,7 +425,8 @@ export const CollabTab: React.FC<CollabTabProps> = ({
         ? 'bg-[#C84662] text-white'
         : matchedMember?.avatarBgColor || getAvatarTone(Number(dto.senderId));
       const isImageMsg = dto.messageType === 'IMAGE';
-      const parsedMs = Date.parse(dto.createdAt);
+      const parsedDate = parseServerTimestamp(dto.createdAt);
+      const parsedMs = parsedDate ? parsedDate.getTime() : Number.NaN;
 
       return {
         id: dto.messageId,

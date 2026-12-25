@@ -7,6 +7,7 @@ import { useCreateTrip } from '@/hooks/useTrips';
 import { useDestinations } from '@/hooks/usePlaces';
 import { DEFAULT_DESTINATIONS } from '@/mocks/exploreData';
 import type { TripResponse } from '@/types/trip';
+import { getLocalDateInputValue } from '@/utils/dateTime';
 
 interface CreateTripModalProps {
   isOpen: boolean;
@@ -24,11 +25,11 @@ export default function CreateTripModal({ isOpen, onClose, onCreated }: CreateTr
 
   const [name, setName] = useState('');
   const [provinceCode, setProvinceCode] = useState<string>('68');
-  const [startDate, setStartDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [startDate, setStartDate] = useState(() => getLocalDateInputValue());
   const [endDate, setEndDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() + 2);
-    return d.toISOString().split('T')[0];
+    return getLocalDateInputValue(d);
   });
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string>('');

@@ -72,6 +72,7 @@ import {
 } from '@/hooks/useItinerary';
 import { usePlaces } from '@/hooks/usePlaces';
 import { getDayColor } from '@/utils/dayColors';
+import { getLocalDateInputValue, parseLocalDateString } from '@/utils/dateTime';
 import {
   CATEGORY_LABEL_MAP,
   formatRatingLabel,
@@ -679,8 +680,8 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
   // Sinh danh sách các ngày trong chuyến đi
   const daysList = useMemo(() => {
     try {
-      const start = new Date(trip.startDate);
-      const end = new Date(trip.endDate);
+      const start = parseLocalDateString(trip.startDate);
+      const end = parseLocalDateString(trip.endDate);
       const days: { dayNum: number; dateLabel: string; rawDate: string }[] = [];
       const current = new Date(start);
 
@@ -697,7 +698,7 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
         days.push({
           dayNum,
           dateLabel: dStr,
-          rawDate: current.toISOString().split('T')[0],
+          rawDate: getLocalDateInputValue(current),
         });
         current.setDate(current.getDate() + 1);
         dayNum++;

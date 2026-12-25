@@ -38,6 +38,8 @@ spring:
         format_sql: true
         default_schema: app # Schema OLTP theo tài liệu kiến trúc
         hbm2ddl.create_namespaces: true
+        jdbc:
+          time_zone: UTC
 
 server:
   port: ${PORT:8080} # Render/Railway cấp cổng qua biến PORT; local mặc định 8080
