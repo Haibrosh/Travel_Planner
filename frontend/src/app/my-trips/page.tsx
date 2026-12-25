@@ -8,8 +8,9 @@ import { CreateTripDashedCard } from '@/components/cards/TripCard';
 import CreateTripModal from '@/components/trips/CreateTripModal';
 import EditTripModal from '@/components/trips/EditTripModal';
 import DeleteConfirmModal from '@/components/modals/DeleteConfirmModal';
-import { useDeleteTrip, useMyTrips } from '@/hooks/useTrips';
+import { useDeleteTrip, useMyTrips, useUpdateTripStatus } from '@/hooks/useTrips';
 import { useNotificationsQuery } from '@/hooks/useNotifications';
+import { useAuthStore } from '@/store/useAuthStore';
 import type { TripResponse } from '@/types/trip';
 
 type StatusFilter = 'ALL' | 'PLANNING' | 'COMPLETED';
@@ -23,7 +24,9 @@ export default function MyTripsPage() {
 
   const { data: trips, isLoading, isError, error, refetch } = useMyTrips();
   const { data: notifData } = useNotificationsQuery();
+  const currentUser = useAuthStore((s) => s.user);
   const deleteTripMutation = useDeleteTrip();
+  const updateTripStatusMutation = useUpdateTripStatus();
 
   const filteredTrips = useMemo(() => {
     if (!trips) return [];
@@ -49,22 +52,19 @@ export default function MyTripsPage() {
 
   return (
     <div
-      style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-      className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col"
+      style={{ fontFamily: "'Be Vietnam Pro', system-ui, sans-serif" }}
+      className="min-h-screen bg-bloom-page text-[#1F1A24] flex flex-col"
     >
-      <Navbar
-        activeTab="trips"
-        onOpenCreateTrip={() => setIsCreateModalOpen(true)}
-      />
+      <Navbar activeTab="trips" />
 
       <main className="flex-1 mx-auto w-full max-w-[1280px] px-6 sm:px-10 pt-10 pb-20 space-y-6">
         {/* Page Header đồng bộ với /explore */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-[28px] sm:text-[34px] font-extrabold tracking-tight text-[#0F172A]">
+            <h1 className="text-[28px] sm:text-[34px] font-extrabold tracking-tight text-[#1F1A24]">
               Chuyến đi của tôi
             </h1>
-            <p className="mt-1 text-sm text-[#64748B]">
+            <p className="mt-1 text-sm text-[#5A5263]">
               Quản lý lịch trình, tối ưu lộ trình bản đồ và ngân sách các hành trình của bạn.
             </p>
           </div>
@@ -72,7 +72,7 @@ export default function MyTripsPage() {
           <button
             type="button"
             onClick={() => setIsCreateModalOpen(true)}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#14B8A6] hover:bg-[#0D9488] px-5 text-xs font-bold text-white shadow-sm shadow-teal-500/20 transition-all cursor-pointer shrink-0"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#C84662] hover:bg-[#AD354F] px-5 text-xs font-bold text-white shadow-sm shadow-[#C84662]/20 transition-all cursor-pointer shrink-0"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>Tạo chuyến đi mới</span>
@@ -80,15 +80,15 @@ export default function MyTripsPage() {
         </div>
 
         {/* Bộ lọc & Tìm kiếm */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 rounded-2xl border border-[#EFE7E9] bg-white p-3">
           <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-[#14B8A6] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#C84662] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm kiếm theo tên chuyến đi hoặc tỉnh thành..."
-              className="w-full h-10 rounded-xl border border-slate-200 bg-[#F8FAFC] pl-10 pr-3.5 text-xs font-medium text-[#0F172A] placeholder:text-slate-400 focus:border-[#14B8A6] focus:bg-white focus:outline-none"
+              className="w-full h-10 rounded-xl border border-[#EFE7E9] bg-[#FCFBF9] pl-10 pr-3.5 text-xs font-medium text-[#1F1A24] placeholder:text-slate-400 focus:border-[#C84662] focus:bg-white focus:outline-none"
             />
           </div>
 
@@ -108,8 +108,8 @@ export default function MyTripsPage() {
                   onClick={() => setStatusFilter(opt.id)}
                   className={`h-9 px-3.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                     isActive
-                      ? 'bg-[#0F766E] text-white'
-                      : 'bg-slate-100 text-[#64748B] hover:bg-slate-200 hover:text-[#0F172A]'
+                      ? 'bg-[#C84662] text-white'
+                      : 'bg-slate-100 text-[#5A5263] hover:bg-slate-200 hover:text-[#1F1A24]'
                   }`}
                 >
                   {opt.label}
@@ -121,11 +121,11 @@ export default function MyTripsPage() {
 
         {/* Thống kê tổng số chuyến đi */}
         {!isLoading && !isError && trips && (
-          <div className="flex items-center gap-2 text-xs font-extrabold text-[#64748B] uppercase tracking-wider px-1">
-            <Ticket className="w-4 h-4 text-[#14B8A6]" />
+          <div className="flex items-center gap-2 text-xs font-extrabold text-[#5A5263] uppercase tracking-wider px-1">
+            <Ticket className="w-4 h-4 text-[#C84662]" />
             <span>
               Hiển thị{' '}
-              <span className="text-[#0F766E] font-black tabular-nums">
+              <span className="text-[#C84662] font-black tabular-nums">
                 {filteredTrips.length}
               </span>{' '}
               / {trips.length} chuyến đi
@@ -141,7 +141,7 @@ export default function MyTripsPage() {
               {[1, 2, 3].map((i) => (
                 <div
                   key={i}
-                  className="h-[340px] rounded-[22px] border border-[#E2E8F0] bg-white overflow-hidden animate-pulse flex flex-col"
+                  className="h-[340px] rounded-[22px] border border-[#EFE7E9] bg-white overflow-hidden animate-pulse flex flex-col"
                 >
                   <div className="h-[165px] bg-slate-200" />
                   <div className="p-5 flex-1 flex flex-col justify-between">
@@ -175,19 +175,19 @@ export default function MyTripsPage() {
           {/* Empty State (chưa có chuyến đi nào) */}
           {!isLoading && !isError && (!trips || trips.length === 0) && (
             <div className="flex flex-col items-center justify-center rounded-[22px] border border-dashed border-slate-300 py-16 px-6 text-center bg-white">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-50 text-[#14B8A6] mb-4">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FDF2F4] text-[#C84662] mb-4">
                 <Compass className="w-7 h-7" />
               </div>
-              <h3 className="text-base font-extrabold text-[#0F172A]">
+              <h3 className="text-base font-extrabold text-[#1F1A24]">
                 Chưa có chuyến đi nào
               </h3>
-              <p className="mt-1.5 max-w-sm text-xs text-[#64748B] leading-relaxed">
+              <p className="mt-1.5 max-w-sm text-xs text-[#5A5263] leading-relaxed">
                 Bắt đầu lên kế hoạch cho hành trình khám phá địa điểm mới bằng cách tạo chuyến đi đầu tiên.
               </p>
               <button
                 type="button"
                 onClick={() => setIsCreateModalOpen(true)}
-                className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-[#14B8A6] hover:bg-[#0D9488] px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-colors cursor-pointer"
+                className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-[#C84662] hover:bg-[#AD354F] px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-colors cursor-pointer"
               >
                 <Plus className="w-4 h-4 stroke-[2.5]" />
                 <span>Bắt đầu tạo chuyến đi</span>
@@ -201,8 +201,8 @@ export default function MyTripsPage() {
             trips &&
             trips.length > 0 &&
             filteredTrips.length === 0 && (
-              <div className="rounded-[22px] border border-[#E2E8F0] bg-white py-14 px-6 text-center space-y-3">
-                <p className="text-sm font-bold text-[#0F172A]">
+              <div className="rounded-[22px] border border-[#EFE7E9] bg-white py-14 px-6 text-center space-y-3">
+                <p className="text-sm font-bold text-[#1F1A24]">
                   Không có chuyến đi nào khớp bộ lọc hiện tại
                 </p>
                 <button
@@ -211,7 +211,7 @@ export default function MyTripsPage() {
                     setStatusFilter('ALL');
                     setSearchQuery('');
                   }}
-                  className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-[#0F766E] hover:bg-teal-50 cursor-pointer"
+                  className="inline-flex items-center rounded-xl border border-[#EFE7E9] bg-white px-4 py-2 text-xs font-bold text-[#C84662] hover:bg-[#FDF2F4] cursor-pointer"
                 >
                   Đặt lại bộ lọc
                 </button>
@@ -223,6 +223,12 @@ export default function MyTripsPage() {
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {filteredTrips.map((trip) => {
                 const tripKey = String(trip.tripId);
+                const isOwner = Boolean(
+                  currentUser &&
+                    ((currentUser.id !== undefined &&
+                      Number(currentUser.id) === Number(trip.ownerId)) ||
+                      currentUser.username === trip.ownerUsername)
+                );
                 return (
                   <TripCard
                     key={trip.tripId}
@@ -235,6 +241,21 @@ export default function MyTripsPage() {
                     }
                     onEdit={(target) => setEditingTrip(target)}
                     onDelete={(target) => setDeletingTrip(target)}
+                    onToggleStatus={
+                      isOwner
+                        ? (target, nextStatus) => {
+                            updateTripStatusMutation.mutate({
+                              tripId: target.tripId,
+                              status: nextStatus,
+                            });
+                          }
+                        : undefined
+                    }
+                    isTogglingStatus={
+                      updateTripStatusMutation.isPending &&
+                      Number(updateTripStatusMutation.variables?.tripId) ===
+                        Number(trip.tripId)
+                    }
                   />
                 );
               })}

@@ -77,8 +77,8 @@ export default function SortableItineraryCard({
         onMouseLeave={() => onHover(null)}
         className={`group relative flex min-w-0 flex-1 cursor-pointer items-start gap-3.5 rounded-2xl border p-3.5 transition-all ${
           isSelected
-            ? 'border-teal-600 bg-teal-50/40 shadow-sm dark:bg-teal-950/20'
-            : 'border-zinc-200 bg-white hover:border-teal-400 hover:shadow-xs dark:border-zinc-800 dark:bg-zinc-900'
+            ? 'border-[#C84662] bg-[#FDF2F4]/40 shadow-sm dark:bg-[#7A2036]/20'
+            : 'border-zinc-200 bg-white hover:border-[#E3919F] hover:shadow-xs dark:border-zinc-800 dark:bg-zinc-900'
         }`}
       >
         {/* Số thứ tự: màu theo ngày, khớp marker */}
@@ -121,7 +121,7 @@ export default function SortableItineraryCard({
           </div>
 
           <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
-            <span className="rounded-md bg-teal-50 px-2 py-0.5 font-bold text-teal-700 dark:bg-teal-950/40 dark:text-teal-300">
+            <span className="rounded-md bg-[#FDF2F4] px-2 py-0.5 font-bold text-[#C84662] dark:bg-[#7A2036]/40 dark:text-[#E3919F]">
               {CATEGORY_LABEL_MAP[place.category] || place.subcategory || 'Điểm tham quan'}
             </span>
             {hasRating ? (
@@ -136,7 +136,7 @@ export default function SortableItineraryCard({
 
           {place.address && (
             <p className="mt-1.5 flex items-center gap-1 truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-              <MapPin className="h-3 w-3 shrink-0 text-teal-600" />
+              <MapPin className="h-3 w-3 shrink-0 text-[#C84662]" />
               <span className="truncate">{place.address}</span>
             </p>
           )}

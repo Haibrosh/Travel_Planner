@@ -65,6 +65,57 @@ export function useUpdateTrip() {
   });
 }
 
+// Hook cập nhật nhanh trạng thái chuyến đi (PATCH /api/v1/trips/{id}/status)
+export function useUpdateTripStatus() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    TripResponse,
+    Error,
+    { tripId: number | string; status: 'PLANNING' | 'COMPLETED' },
+    { prevList?: TripResponse[]; prevDetail?: TripResponse }
+  >({
+    mutationFn: ({ tripId, status }) => tripService.updateTripStatus(tripId, status),
+    onMutate: async ({ tripId, status }) => {
+      await queryClient.cancelQueries({ queryKey: TRIP_KEYS.lists() });
+      await queryClient.cancelQueries({ queryKey: TRIP_KEYS.detail(tripId) });
+
+      const prevList = queryClient.getQueryData<TripResponse[]>(TRIP_KEYS.lists());
+      const prevDetail = queryClient.getQueryData<TripResponse>(TRIP_KEYS.detail(tripId));
+
+      if (prevList) {
+        queryClient.setQueryData<TripResponse[]>(
+          TRIP_KEYS.lists(),
+          prevList.map((trip) =>
+            String(trip.tripId) === String(tripId) ? { ...trip, status } : trip
+          )
+        );
+      }
+
+      if (prevDetail) {
+        queryClient.setQueryData<TripResponse>(TRIP_KEYS.detail(tripId), {
+          ...prevDetail,
+          status,
+        });
+      }
+
+      return { prevList, prevDetail };
+    },
+    onError: (_err, { tripId }, ctx) => {
+      if (ctx?.prevList) {
+        queryClient.setQueryData(TRIP_KEYS.lists(), ctx.prevList);
+      }
+      if (ctx?.prevDetail) {
+        queryClient.setQueryData(TRIP_KEYS.detail(tripId), ctx.prevDetail);
+      }
+    },
+    onSettled: (_data, _err, { tripId }) => {
+      queryClient.invalidateQueries({ queryKey: TRIP_KEYS.lists() });
+      queryClient.invalidateQueries({ queryKey: TRIP_KEYS.detail(tripId) });
+    },
+  });
+}
+
 // Hook xóa chuyến đi (DELETE /api/v1/trips/{id})
 export function useDeleteTrip() {
   const queryClient = useQueryClient();

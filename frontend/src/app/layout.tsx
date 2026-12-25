@@ -16,13 +16,17 @@ export default function RootLayout({
     <html lang="vi" className="h-full antialiased">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+          rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossOrigin="anonymous"
+        />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap"
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-full flex flex-col antialiased bg-[#F8FAFC] text-slate-800 font-sans">
+      <body className="min-h-full flex flex-col antialiased bg-bloom-page text-[#1F1A24] font-sans">
         <Providers>{children}</Providers>
       </body>
     </html>

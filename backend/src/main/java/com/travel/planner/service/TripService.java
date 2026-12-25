@@ -104,6 +104,9 @@ public class TripService {
         if (request.getBudget() != null) {
             trip.setBudget(normalizeBudget(request.getBudget()));
         }
+        if (request.getStatus() != null && !request.getStatus().isBlank()) {
+            trip.setStatus(normalizeStatus(request.getStatus()));
+        }
         tripRepository.saveAndFlush(trip);
 
         if (datesChanged) {
@@ -126,6 +129,22 @@ public class TripService {
                 NotificationService.TYPE_TRIP_UPDATED,
                 notifMessage
         );
+        return response;
+    }
+
+    // Cập nhật nhanh trạng thái chuyến đi ('PLANNING' hoặc 'COMPLETED') - chỉ chủ sở hữu
+    @Transactional
+    public TripResponse updateTripStatus(Long tripId, String status, User currentUser) {
+        Trip trip = tripSecurityService.getTripIfOwner(tripId, currentUser);
+        String normalizedStatus = normalizeStatus(status);
+        trip.setStatus(normalizedStatus);
+        tripRepository.saveAndFlush(trip);
+
+        Trip updated = tripRepository.findByIdWithDetails(tripId)
+                .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy chuyến đi với ID: " + tripId));
+        TripResponse response = TripResponse.fromEntity(updated);
+        tripEventPublisher.publish(tripId, TripEvent.TRIP_UPDATED, response,
+                TripEventPublisher.resolveActor(currentUser));
         return response;
     }
 
@@ -158,6 +177,18 @@ public class TripService {
     private Destination validateAndGetDestination(String provinceCode) {
         return destinationRepository.findById(provinceCode)
                 .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy điểm đến với mã tỉnh: " + provinceCode));
+    }
+
+    // Chuẩn hóa và kiểm tra trạng thái chuyến đi hợp lệ ('PLANNING' hoặc 'COMPLETED')
+    public static String normalizeStatus(String rawStatus) {
+        if (rawStatus == null || rawStatus.isBlank()) {
+            throw new IllegalArgumentException("Trạng thái chuyến đi không được để trống.");
+        }
+        String normalized = rawStatus.trim().toUpperCase();
+        if (!"PLANNING".equals(normalized) && !"COMPLETED".equals(normalized)) {
+            throw new IllegalArgumentException("Trạng thái chuyến đi chỉ chấp nhận PLANNING hoặc COMPLETED.");
+        }
+        return normalized;
     }
 
     // Chuẩn hóa ngân sách dự kiến (NUMERIC(15, 0), >= 0, cho phép null nếu chưa thiết lập)

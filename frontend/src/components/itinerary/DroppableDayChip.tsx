@@ -33,7 +33,7 @@ export default function DroppableDayChip({
         isSelected
           ? 'text-white shadow-xs'
           : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700'
-      } ${isOver ? 'ring-2 ring-offset-1 ring-teal-500 scale-105' : ''}`}
+      } ${isOver ? 'ring-2 ring-offset-1 ring-[#E3919F] scale-105' : ''}`}
     >
       {/* Chấm màu để nhận biết màu ngày */}
       {!isSelected && (

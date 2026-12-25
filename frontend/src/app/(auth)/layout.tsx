@@ -8,8 +8,7 @@ export const metadata: Metadata = {
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div
-      style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-      className="min-h-screen flex items-center justify-center bg-[#F8FAFC] px-4 py-10"
+      className="min-h-screen flex items-center justify-center bg-bloom-page px-4 py-10 font-sans"
     >
       <div className="w-full max-w-md">{children}</div>
     </div>

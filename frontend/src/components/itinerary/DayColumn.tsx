@@ -101,9 +101,9 @@ export default function DayColumn({
 
   return (
     <>
-      {isLoading && <p className="mb-3 text-xs text-slate-500">Đang tải lịch trình...</p>}
+      {isLoading && <p className="mb-3 text-xs text-[#5A5263]">Đang tải lịch trình...</p>}
       {!isLoading && items.length === 0 && (
-        <p className="mb-3 text-xs text-slate-500">Chưa có địa điểm nào trong ngày này.</p>
+        <p className="mb-3 text-xs text-[#5A5263]">Chưa có địa điểm nào trong ngày này.</p>
       )}
 
       {/* id cố định để tránh lỗi hydration của dnd-kit (aria-describedby) */}

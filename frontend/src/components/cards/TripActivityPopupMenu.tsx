@@ -32,7 +32,7 @@ export const TripActivityPopupMenu: React.FC<TripActivityPopupMenuProps> = ({
   return (
     <div
       ref={menuRef}
-      className="absolute right-0 top-8 z-50 w-[145px] bg-white rounded-2xl shadow-[0_4px_24px_rgba(0,0,0,0.12)] border border-slate-100 py-1.5 flex flex-col text-xs text-[#64748B] font-bold animate-in fade-in zoom-in-95 duration-150"
+      className="absolute right-0 top-8 z-50 w-[145px] bg-white rounded-2xl shadow-[0_4px_24px_rgba(0,0,0,0.12)] border border-[#EFE7E9]/70 py-1.5 flex flex-col text-xs text-[#5A5263] font-bold animate-in fade-in zoom-in-95 duration-150"
     >
       {/* Nút Thêm giờ / Sửa giờ */}
       <button
@@ -41,9 +41,9 @@ export const TripActivityPopupMenu: React.FC<TripActivityPopupMenuProps> = ({
           onAddTime?.();
           onClose();
         }}
-        className="w-full px-4 py-2.5 text-left hover:bg-slate-50 flex items-center gap-3 transition-colors cursor-pointer text-[#64748B]"
+        className="w-full px-4 py-2.5 text-left hover:bg-slate-50 flex items-center gap-3 transition-colors cursor-pointer text-[#5A5263]"
       >
-        <Clock className="w-4 h-4 text-[#64748B] flex-shrink-0" />
+        <Clock className="w-4 h-4 text-[#5A5263] flex-shrink-0" />
         <span>Thêm giờ</span>
       </button>
 
@@ -54,9 +54,9 @@ export const TripActivityPopupMenu: React.FC<TripActivityPopupMenuProps> = ({
           onAddNote?.();
           onClose();
         }}
-        className="w-full px-4 py-2.5 text-left hover:bg-slate-50 flex items-center gap-3 transition-colors cursor-pointer text-[#64748B]"
+        className="w-full px-4 py-2.5 text-left hover:bg-slate-50 flex items-center gap-3 transition-colors cursor-pointer text-[#5A5263]"
       >
-        <Pencil className="w-4 h-4 text-[#64748B] flex-shrink-0" />
+        <Pencil className="w-4 h-4 text-[#5A5263] flex-shrink-0" />
         <span>Thêm ghi chú</span>
       </button>
 
@@ -70,9 +70,9 @@ export const TripActivityPopupMenu: React.FC<TripActivityPopupMenuProps> = ({
           onDelete?.();
           onClose();
         }}
-        className="w-full px-4 py-2.5 text-left hover:bg-rose-50 flex items-center gap-3 transition-colors cursor-pointer text-[#64748B] hover:text-rose-600 group"
+        className="w-full px-4 py-2.5 text-left hover:bg-rose-50 flex items-center gap-3 transition-colors cursor-pointer text-[#5A5263] hover:text-rose-600 group"
       >
-        <Trash2 className="w-4 h-4 text-[#64748B] group-hover:text-rose-500 flex-shrink-0" />
+        <Trash2 className="w-4 h-4 text-[#5A5263] group-hover:text-rose-500 flex-shrink-0" />
         <span>Xóa địa điểm</span>
       </button>
     </div>

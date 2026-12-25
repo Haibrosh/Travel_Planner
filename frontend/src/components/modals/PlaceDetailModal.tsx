@@ -113,18 +113,18 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-3 sm:p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-[3px] p-0 sm:p-6 animate-in fade-in duration-150"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={displayTitle}
         onClick={(e) => e.stopPropagation()}
-        style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-        className="w-full max-w-[440px] max-h-[90dvh] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-slate-200 animate-in slide-in-from-bottom-4 duration-200"
+        style={{ fontFamily: "'Be Vietnam Pro', system-ui, sans-serif" }}
+        className="w-full max-w-2xl max-h-[90dvh] sm:max-h-[88dvh] flex flex-col overflow-hidden bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200/90 animate-in slide-in-from-bottom-4 duration-200"
       >
         {/* 1. Header ảnh & Nút đóng */}
-        <div className="relative w-full h-[180px] bg-slate-100">
+        <div className="relative w-full h-[230px] sm:h-[270px] shrink-0 bg-slate-100">
           <img
             src={resolvedImage}
             alt={displayTitle}
@@ -136,93 +136,142 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
             }}
             className="w-full h-full object-cover"
           />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-900/25 to-slate-900/10" />
 
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/40 hover:bg-black/60 backdrop-blur-xs flex items-center justify-center text-white transition-colors cursor-pointer"
-        >
-          <X className="w-4 h-4" />
-        </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng chi tiết địa điểm"
+            className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-[#1F1A24] shadow-md flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <X className="w-4.5 h-4.5 stroke-[2.4]" />
+          </button>
 
-        <div className="absolute bottom-3 left-4 right-4">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[10px] font-extrabold bg-teal-600 text-white px-2.5 py-0.5 rounded-md uppercase tracking-wide">
-              {displayCategory}
-            </span>
-            {displayPrice && (
-              <span className="text-[10px] font-bold bg-white/90 text-slate-800 px-2 py-0.5 rounded-md flex items-center gap-1">
-                <Tag className="w-3 h-3 text-teal-600" />
-                {displayPrice}
+          <div className="absolute bottom-4 left-5 right-5 sm:bottom-5 sm:left-6 sm:right-6">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-extrabold bg-[#C84662] text-white px-3 py-1 rounded-full uppercase tracking-wide shadow-xs">
+                {displayCategory}
               </span>
-            )}
-            {displayContent?.language === 'en' && (
-              <span className="text-[10px] font-bold bg-sky-500/90 text-white px-2 py-0.5 rounded-md">
-                Wikipedia EN
-              </span>
-            )}
+              {displayPrice && (
+                <span className="text-xs font-bold bg-white/95 text-[#1F1A24] px-3 py-1 rounded-full flex items-center gap-1 shadow-xs">
+                  <Tag className="w-3.5 h-3.5 text-[#C84662]" />
+                  {displayPrice}
+                </span>
+              )}
+              {displayContent?.language === 'en' && (
+                <span className="text-xs font-bold bg-sky-600/95 text-white px-3 py-1 rounded-full shadow-xs">
+                  Wikipedia EN
+                </span>
+              )}
+            </div>
+            <h3 className="text-xl sm:text-2xl font-extrabold text-white mt-2.5 leading-snug line-clamp-2 drop-shadow-sm">
+              {displayTitle}
+            </h3>
           </div>
-          <h3 className="text-base font-extrabold text-white mt-1.5 truncate drop-shadow-sm">
-            {displayTitle}
-          </h3>
         </div>
-      </div>
 
-      {showPhotoAttribution && (
-        <div className="px-4 py-1.5 bg-slate-50 border-b border-slate-100">
-          <p className="text-[11px] text-slate-500 leading-snug truncate" title={displayPhotoAttribution ?? undefined}>
-            {displayPhotoAttribution}
-          </p>
-        </div>
-      )}
-
-      {/* 2. Nội dung chi tiết */}
-      <div className="p-4 flex flex-col gap-3 max-h-[60vh] overflow-y-auto">
-        {isLoading && (
-          <div className="h-1 w-full bg-slate-100 overflow-hidden rounded-full">
-            <div className="h-full w-1/2 bg-teal-500 animate-pulse rounded-full" />
+        {showPhotoAttribution && (
+          <div className="shrink-0 px-5 sm:px-6 py-2 bg-slate-50 border-b border-[#EFE7E9]/70">
+            <p
+              className="text-xs text-[#5A5263] leading-snug truncate"
+              title={displayPhotoAttribution ?? undefined}
+            >
+              {displayPhotoAttribution}
+            </p>
           </div>
         )}
 
-        {/* Đánh giá & Mô tả */}
-        <div className="flex flex-col gap-2 text-xs">
-          <div className="flex items-center gap-1.5 font-bold text-slate-800">
+        {/* 2. Nội dung chi tiết (cuộn độc lập) */}
+        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+          {isLoading && (
+            <div className="h-1 w-full bg-slate-100 overflow-hidden rounded-full">
+              <div className="h-full w-1/2 bg-[#C84662] animate-pulse rounded-full" />
+            </div>
+          )}
+
+          {/* Đánh giá */}
+          <div className="flex items-center gap-2 text-sm font-bold text-[#1F1A24]">
             {hasValidRating ? (
               <>
-                <span className="text-amber-500 font-extrabold flex items-center gap-1">
-                  <Star className="w-3.5 h-3.5 fill-amber-500" />
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-amber-700 font-extrabold tabular-nums">
+                  <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
                   {Number(displayRating).toFixed(1)}
                 </span>
-                <span className="text-slate-400 font-medium">
+                <span className="text-[#5A5263] font-medium tabular-nums">
                   {displayReviews
-                    ? `(${displayReviews.toLocaleString('vi-VN')} đánh giá)`
+                    ? `${displayReviews.toLocaleString('vi-VN')} đánh giá`
                     : 'Google Maps Rating'}
                 </span>
               </>
             ) : (
-              <span className="inline-flex items-center gap-1 text-slate-500 font-semibold">
-                <Star className="w-3.5 h-3.5 text-slate-300" />
+              <span className="inline-flex items-center gap-1.5 text-[#5A5263] font-semibold">
+                <Star className="w-4 h-4 text-slate-300" />
                 Chưa có đánh giá
               </span>
             )}
           </div>
 
+          {/* Mô tả */}
           {displayDescription && (
-            <p className="text-slate-600 leading-relaxed line-clamp-4">
+            <p className="text-sm sm:text-[15px] text-[#5A5263] leading-relaxed">
               {displayDescription}
             </p>
           )}
 
-          {/* Attribution bản quyền Wikipedia / Wikidata theo chuẩn V2 */}
+          {/* Khối thông tin địa điểm (địa chỉ, giờ mở cửa, liên hệ) */}
+          <div className="rounded-2xl bg-slate-50 border border-[#EFE7E9] p-4 space-y-3 text-sm text-[#1F1A24]">
+            <div className="flex items-start gap-2.5">
+              <MapPin className="w-4.5 h-4.5 text-rose-500 shrink-0 mt-0.5" />
+              <span className="leading-snug font-medium">{displayAddress}</span>
+            </div>
+
+            {displayHours && (
+              <div className="flex items-start gap-2.5">
+                <Clock className="w-4.5 h-4.5 text-[#C84662] shrink-0 mt-0.5" />
+                <span className="leading-snug font-medium">{displayHours}</span>
+              </div>
+            )}
+
+            {(displayPhone || displayWebsite) && (
+              <div className="flex flex-wrap items-center gap-4 pt-1 border-t border-[#EFE7E9]">
+                {displayPhone && (
+                  <a
+                    href={`tel:${displayPhone}`}
+                    className="inline-flex items-center gap-1.5 font-semibold text-[#1F1A24] hover:text-[#AD354F] transition-colors"
+                  >
+                    <Phone className="w-4 h-4 text-[#C84662]" />
+                    <span>{displayPhone}</span>
+                  </a>
+                )}
+                {displayWebsite && (
+                  <a
+                    href={displayWebsite}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-[#C84662] hover:underline font-bold"
+                  >
+                    <Globe className="w-4 h-4" />
+                    <span>Trang web chính thức</span>
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Attribution bản quyền Wikipedia / Wikidata */}
           {displayContent && (
-            <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-2.5 text-[11px] text-slate-500 space-y-1">
-              <div className="flex items-center gap-1 font-semibold text-teal-700">
-                <BookOpen className="w-3 h-3 shrink-0" />
-                <span>Giới thiệu từ {displayContent.contentSource === 'wikidata' ? 'Wikidata' : 'Wikipedia'}</span>
+            <div className="rounded-2xl border border-[#F5D0D6] bg-[#FDF2F4]/40 p-4 text-xs text-[#5A5263] space-y-1.5">
+              <div className="flex items-center gap-1.5 font-bold text-[#AD354F]">
+                <BookOpen className="w-4 h-4 shrink-0" />
+                <span>
+                  Giới thiệu từ{' '}
+                  {displayContent.contentSource === 'wikidata'
+                    ? 'Wikidata'
+                    : 'Wikipedia'}
+                </span>
               </div>
               {displayContent.attribution && (
-                <p className="text-[10px] leading-snug text-slate-500 line-clamp-2">
+                <p className="leading-relaxed text-[#5A5263]">
                   {displayContent.attribution}
                 </p>
               )}
@@ -231,68 +280,41 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                   href={displayContent.sourceWikiUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-block text-[10px] font-bold text-teal-600 hover:underline"
+                  className="inline-block font-bold text-[#C84662] hover:underline pt-0.5"
                 >
                   Xem bài gốc ({displayContent.license}) →
                 </a>
               )}
             </div>
           )}
-
-          <div className="flex items-start gap-2 text-slate-600 font-medium pt-0.5">
-            <MapPin className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
-            <span className="leading-snug">{displayAddress}</span>
-          </div>
-
-          {displayHours && (
-            <div className="flex items-center gap-2 text-slate-600 font-medium">
-              <Clock className="w-4 h-4 text-teal-600 shrink-0" />
-              <span>{displayHours}</span>
-            </div>
-          )}
-
-          {(displayPhone || displayWebsite) && (
-            <div className="flex flex-wrap items-center gap-3 pt-0.5 text-slate-600">
-              {displayPhone && (
-                <a
-                  href={`tel:${displayPhone}`}
-                  className="inline-flex items-center gap-1 hover:text-teal-600 transition-colors"
-                >
-                  <Phone className="w-3.5 h-3.5 text-teal-600" />
-                  <span>{displayPhone}</span>
-                </a>
-              )}
-              {displayWebsite && (
-                <a
-                  href={displayWebsite}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-teal-600 hover:underline font-semibold"
-                >
-                  <Globe className="w-3.5 h-3.5" />
-                  <span>Website</span>
-                </a>
-              )}
-            </div>
-          )}
         </div>
 
-        {/* Nút hành động */}
-        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        {/* 3. Thanh hành động cố định phía dưới */}
+        <div className="shrink-0 px-5 sm:px-6 py-4 border-t border-[#EFE7E9]/70 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5">
           <button
             type="button"
             onClick={() => onToggleVisited?.(place.id)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+            className={`h-10 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
               place.isVisited
-                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                ? 'bg-[#E8F5F0] text-[#1F7A63] border border-[#BBDDCE]'
+                : 'bg-white border border-[#EFE7E9] hover:bg-slate-100 text-[#1F1A24]'
             }`}
           >
-            <Check className="w-3.5 h-3.5" />
+            <Check className="w-4 h-4" />
             <span>{place.isVisited ? 'Đã ghé thăm' : 'Đánh dấu đã ghé'}</span>
           </button>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2 ml-auto">
+            <a
+              href={`https://google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="h-10 px-4 bg-white border border-[#F5D0D6] hover:bg-[#FDF2F4] text-[#C84662] rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-colors"
+            >
+              <Navigation className="w-4 h-4" />
+              <span>Chỉ đường</span>
+            </a>
+
             {onAddToTrip && (
               <button
                 type="button"
@@ -308,25 +330,14 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                     longitude: lng,
                   })
                 }
-                className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                className="h-10 px-5 bg-[#C84662] hover:bg-[#AD354F] text-white rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-sm shadow-[#C84662]/20 transition-colors cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-4 h-4 stroke-[2.5]" />
                 <span>Thêm vào lịch</span>
               </button>
             )}
-
-            <a
-              href={`https://google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-3 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-700 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors"
-            >
-              <Navigation className="w-3.5 h-3.5" />
-              <span>Chỉ đường</span>
-            </a>
           </div>
         </div>
-      </div>
       </div>
     </div>
   );

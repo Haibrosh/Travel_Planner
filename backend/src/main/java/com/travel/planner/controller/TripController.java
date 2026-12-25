@@ -57,6 +57,16 @@ public class TripController {
         return ResponseEntity.ok(tripService.updateTrip(id, request, currentUser.getUser()));
     }
 
+    // API Cập nhật trạng thái chuyến đi (PLANNING / COMPLETED) - chỉ chủ sở hữu (PATCH /api/v1/trips/{id}/status)
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<TripResponse> updateTripStatus(
+            @PathVariable("id") Long id,
+            @RequestBody Map<String, String> body,
+            @AuthenticationPrincipal CustomUserDetails currentUser) {
+        String status = body != null ? body.get("status") : null;
+        return ResponseEntity.ok(tripService.updateTripStatus(id, status, currentUser.getUser()));
+    }
+
     // API Xóa một chuyến đi theo ID - chỉ chủ sở hữu mới xóa được (DELETE /api/v1/trips/{id})
     @DeleteMapping("/{id}")
     public ResponseEntity<Map<String, String>> deleteTrip(

@@ -28,8 +28,8 @@ export const TripTabsNav: React.FC<TripTabsNavProps> = ({ activeTab, onChangeTab
             onClick={() => onChangeTab(tab.id as TripTabType)}
             className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
               isActive
-                ? 'bg-[#14B8A6] text-white shadow-sm' // Tô xanh khi active
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
+                ? 'bg-[#C84662] text-white shadow-sm' // Tô xanh khi active
+                : 'text-[#5A5263] hover:text-[#1F1A24] hover:bg-slate-200/50'
             }`}
           >
             {tab.label}

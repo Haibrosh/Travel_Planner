@@ -10,7 +10,9 @@ export interface CreateTripRequest {
   budget?: number | null;
 }
 
-export type UpdateTripRequest = CreateTripRequest;
+export type UpdateTripRequest = CreateTripRequest & {
+  status?: 'PLANNING' | 'COMPLETED';
+};
 
 export interface TripResponse {
   tripId: number;

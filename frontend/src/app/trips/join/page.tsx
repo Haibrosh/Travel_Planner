@@ -140,38 +140,38 @@ function JoinTripContent() {
 
   return (
     <div
-      style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-      className="min-h-screen flex flex-col bg-[#F8FAFC]"
+      style={{ fontFamily: "'Be Vietnam Pro', system-ui, sans-serif" }}
+      className="min-h-screen flex flex-col bg-bloom-page"
     >
       <Navbar />
 
       <main className="flex-1 flex items-center justify-center px-4 py-12">
-        <div className="w-full max-w-lg rounded-[24px] border border-[#E2E8F0] bg-white p-7 sm:p-8 shadow-sm space-y-6">
+        <div className="w-full max-w-lg rounded-[24px] border border-[#EFE7E9] bg-white p-7 sm:p-8 shadow-sm space-y-6">
           {/* Header Badge */}
           <div className="flex flex-col items-center text-center space-y-3">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-50 border border-teal-100 text-[#0F766E]">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FDF2F4] border border-[#F5D0D6] text-[#C84662]">
               <Users className="h-7 w-7" />
             </div>
 
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 border border-teal-200/80 px-3 py-1 text-[11px] font-extrabold tracking-wide text-[#0F766E]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FDF2F4] border border-[#F5D0D6]/80 px-3 py-1 text-[11px] font-extrabold tracking-wide text-[#C84662]">
               <ShieldCheck className="h-3.5 w-3.5" />
               <span>LỜI MỜI CỘNG TÁC CHUYẾN ĐI</span>
             </span>
 
-            <h1 className="text-xl sm:text-2xl font-extrabold text-[#0F172A] tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-[#1F1A24] tracking-tight">
               Tham gia lên kế hoạch chuyến đi
             </h1>
 
             {preview.tripId && (
-              <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-semibold text-[#64748B]">
-                <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-bold text-slate-700 tabular-nums">
+              <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-semibold text-[#5A5263]">
+                <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-bold text-[#5A5263] tabular-nums">
                   Mã chuyến đi #{preview.tripId}
                 </span>
-                <span className="rounded-lg bg-teal-50 px-2.5 py-1 font-bold text-[#0F766E]">
+                <span className="rounded-lg bg-[#FDF2F4] px-2.5 py-1 font-bold text-[#C84662]">
                   Quyền cộng tác viên
                 </span>
                 {expDateLabel && (
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-slate-600 tabular-nums">
+                  <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-[#5A5263] tabular-nums">
                     <Clock className="h-3 w-3" />
                     <span>Hạn đến {expDateLabel}</span>
                   </span>
@@ -202,7 +202,7 @@ function JoinTripContent() {
               <div className="flex items-center justify-center gap-3">
                 <Link
                   href="/my-trips"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#14B8A6] hover:bg-[#0D9488] px-5 py-2.5 text-xs font-bold text-white transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C84662] hover:bg-[#AD354F] px-5 py-2.5 text-xs font-bold text-white transition-colors"
                 >
                   <span>Về danh sách chuyến đi</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -212,19 +212,19 @@ function JoinTripContent() {
           ) : !isHydrated ? (
             /* 2. Đang khởi tạo trạng thái đăng nhập */
             <div className="flex flex-col items-center justify-center py-6 text-center space-y-2">
-              <Loader2 className="h-6 w-6 animate-spin text-[#14B8A6]" />
-              <p className="text-xs font-semibold text-slate-500">
+              <Loader2 className="h-6 w-6 animate-spin text-[#C84662]" />
+              <p className="text-xs font-semibold text-[#5A5263]">
                 Đang kiểm tra thông tin tài khoản...
               </p>
             </div>
           ) : !hasStoredToken ? (
             /* 3. Người dùng chưa đăng nhập -> giữ nguyên link mời qua ?redirect=... */
             <div className="space-y-4">
-              <div className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-4 text-center space-y-1.5">
-                <p className="text-xs font-bold text-[#0F172A]">
+              <div className="rounded-2xl border border-[#EFE7E9] bg-[#FCFBF9] p-4 text-center space-y-1.5">
+                <p className="text-xs font-bold text-[#1F1A24]">
                   Bạn cần đăng nhập để tham gia vào chuyến đi chung
                 </p>
-                <p className="text-xs text-[#64748B] leading-relaxed">
+                <p className="text-xs text-[#5A5263] leading-relaxed">
                   Sau khi đăng nhập hoặc đăng ký tài khoản mới, hệ thống sẽ tự động xác nhận lời mời và chuyển bạn thẳng vào chuyến đi.
                 </p>
               </div>
@@ -232,16 +232,16 @@ function JoinTripContent() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Link
                   href={loginHref}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#14B8A6] hover:bg-[#0D9488] px-4 text-xs font-bold text-white shadow-xs transition-colors"
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#C84662] hover:bg-[#AD354F] px-4 text-xs font-bold text-white shadow-xs transition-colors"
                 >
                   <LogIn className="h-4 w-4" />
                   <span>Đăng nhập để tham gia</span>
                 </Link>
                 <Link
                   href={registerHref}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 text-xs font-bold text-[#0F172A] transition-colors"
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#EFE7E9] bg-white hover:bg-slate-50 px-4 text-xs font-bold text-[#1F1A24] transition-colors"
                 >
-                  <UserPlus className="h-4 w-4 text-[#0F766E]" />
+                  <UserPlus className="h-4 w-4 text-[#C84662]" />
                   <span>Tạo tài khoản mới</span>
                 </Link>
               </div>
@@ -249,12 +249,12 @@ function JoinTripContent() {
           ) : joinMutation.isPending ? (
             /* 4. Đang gọi POST /api/v1/trips/join */
             <div className="flex flex-col items-center justify-center py-6 text-center space-y-3">
-              <Loader2 className="h-7 w-7 animate-spin text-[#14B8A6]" />
+              <Loader2 className="h-7 w-7 animate-spin text-[#C84662]" />
               <div>
-                <p className="text-sm font-extrabold text-[#0F172A]">
+                <p className="text-sm font-extrabold text-[#1F1A24]">
                   Đang xác nhận lời mời tham gia chuyến đi...
                 </p>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-[#5A5263]">
                   Tài khoản hiện tại: @{user?.username || 'Thành viên'}
                 </p>
               </div>
@@ -278,14 +278,14 @@ function JoinTripContent() {
                 <button
                   type="button"
                   onClick={handleManualJoin}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#14B8A6] hover:bg-[#0D9488] px-4 py-2.5 text-xs font-bold text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#C84662] hover:bg-[#AD354F] px-4 py-2.5 text-xs font-bold text-white transition-colors cursor-pointer"
                 >
                   <span>Thử lại</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleSwitchAccount}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-700 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#EFE7E9] bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-bold text-[#5A5263] transition-colors cursor-pointer"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span>Đổi tài khoản khác</span>
@@ -295,15 +295,15 @@ function JoinTripContent() {
           ) : joinMutation.isSuccess && joinMutation.data ? (
             /* 6. Tham gia thành công -> chuyển hướng vào /trips/[id] */
             <div className="space-y-4">
-              <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-left">
-                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 mt-0.5" />
+              <div className="flex items-start gap-3 rounded-2xl border border-[#BBDDCE] bg-[#E8F5F0] p-4 text-left">
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-[#1F7A63] mt-0.5" />
                 <div>
-                  <p className="text-sm font-extrabold text-emerald-900">
+                  <p className="text-sm font-extrabold text-[#165E4C]">
                     {joinMutation.data.alreadyMember
                       ? `Bạn đã là thành viên của «${joinMutation.data.tripName || `Chuyến đi #${joinMutation.data.tripId}`}»`
                       : `Tham gia «${joinMutation.data.tripName || `Chuyến đi #${joinMutation.data.tripId}`}» thành công!`}
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-emerald-800">
+                  <p className="mt-1 text-xs leading-relaxed text-[#1F7A63]">
                     Đang tự động chuyển bạn vào không gian làm việc chung...
                   </p>
                 </div>
@@ -312,7 +312,7 @@ function JoinTripContent() {
               <div className="flex flex-wrap items-center justify-center gap-2.5">
                 <Link
                   href={`/trips/${joinMutation.data.tripId}`}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#14B8A6] hover:bg-[#0D9488] px-5 py-2.5 text-xs font-bold text-white transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#C84662] hover:bg-[#AD354F] px-5 py-2.5 text-xs font-bold text-white transition-colors"
                 >
                   <span>Mở chuyến đi ngay</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -320,7 +320,7 @@ function JoinTripContent() {
                 <button
                   type="button"
                   onClick={handleSwitchAccount}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-600 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#EFE7E9] bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-bold text-[#5A5263] transition-colors cursor-pointer"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span>Đổi sang tài khoản khác</span>
@@ -333,7 +333,7 @@ function JoinTripContent() {
               <button
                 type="button"
                 onClick={handleManualJoin}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#14B8A6] hover:bg-[#0D9488] px-5 text-sm font-bold text-white transition-colors cursor-pointer"
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#C84662] hover:bg-[#AD354F] px-5 text-sm font-bold text-white transition-colors cursor-pointer"
               >
                 <span>Xác nhận tham gia chuyến đi</span>
                 <ArrowRight className="h-4 w-4" />
@@ -350,8 +350,8 @@ export default function JoinTripPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]">
-          <Loader2 className="h-7 w-7 animate-spin text-[#14B8A6]" />
+        <div className="flex min-h-screen items-center justify-center bg-bloom-page">
+          <Loader2 className="h-7 w-7 animate-spin text-[#C84662]" />
         </div>
       }
     >

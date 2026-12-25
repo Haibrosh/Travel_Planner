@@ -35,9 +35,9 @@ export const TripCard: React.FC<TripCardProps> = ({
       onClick={() => onClick?.(id)}
       style={{
         boxShadow: '0px 10px 20px rgba(0, 0, 0, 0.06)',
-        fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
+        fontFamily: "'Be Vietnam Pro', system-ui, sans-serif",
       }}
-      className={`relative w-full rounded-[22px] border border-[#E2E8F0] bg-white overflow-hidden group cursor-pointer transition-all hover:-translate-y-1 hover:shadow-lg ${
+      className={`relative w-full rounded-[22px] border border-[#EFE7E9] bg-white overflow-hidden group cursor-pointer transition-all hover:-translate-y-1 hover:shadow-lg ${
         isArchived ? 'opacity-80 saturate-75' : ''
       }`}
     >
@@ -54,8 +54,8 @@ export const TripCard: React.FC<TripCardProps> = ({
           className="absolute inset-0 pointer-events-none"
           style={{
             background: isArchived
-              ? 'linear-gradient(180deg, rgba(100, 116, 139, 0) 45%, #475569 100%)'
-              : 'linear-gradient(180deg, rgba(100, 116, 139, 0) 45%, #0D9488 100%)',
+              ? 'linear-gradient(180deg, rgba(100, 116, 139, 0) 45%, #5A5263 100%)'
+              : 'linear-gradient(180deg, rgba(100, 116, 139, 0) 45%, #C84662 100%)',
           }}
         />
 
@@ -74,7 +74,7 @@ export const TripCard: React.FC<TripCardProps> = ({
               e.stopPropagation();
               onEdit?.(id);
             }}
-            className="w-8 h-8 rounded-full bg-[#0F766E] hover:bg-[#115E59] flex items-center justify-center text-white transition-all shadow-sm active:scale-90"
+            className="w-8 h-8 rounded-full bg-[#C84662] hover:bg-[#8E2840] flex items-center justify-center text-white transition-all shadow-sm active:scale-90"
             title="Sửa"
           >
             <Pencil className="w-3.5 h-3.5 stroke-[2.2]" />
@@ -90,7 +90,7 @@ export const TripCard: React.FC<TripCardProps> = ({
             className={`w-8 h-8 rounded-full flex items-center justify-center text-white transition-all shadow-sm active:scale-90 ${
               isArchived 
                 ? 'bg-amber-600 hover:bg-amber-700 ring-2 ring-white/50' 
-                : 'bg-[#0F766E] hover:bg-[#115E59]'
+                : 'bg-[#C84662] hover:bg-[#8E2840]'
             }`}
             title={isArchived ? 'Bỏ lưu trữ' : 'Lưu trữ'}
           >
@@ -103,7 +103,7 @@ export const TripCard: React.FC<TripCardProps> = ({
               e.stopPropagation();
               onDelete?.(id);
             }}
-            className="w-8 h-8 rounded-full bg-[#0F766E] hover:bg-[#115E59] flex items-center justify-center text-white transition-all shadow-sm active:scale-90"
+            className="w-8 h-8 rounded-full bg-[#C84662] hover:bg-[#8E2840] flex items-center justify-center text-white transition-all shadow-sm active:scale-90"
             title="Xóa"
           >
             <Trash2 className="w-3.5 h-3.5 stroke-[2.2]" />
@@ -119,37 +119,37 @@ export const TripCard: React.FC<TripCardProps> = ({
       </div>
 
       {/* 2. Phần thông số 3 cột phía dưới */}
-      <div className="h-[80px] bg-[#F8FAFC] flex items-center justify-around px-2 text-center">
+      <div className="h-[80px] bg-[#FCFBF9] flex items-center justify-around px-2 text-center">
         {/* Cột Thành viên */}
         <div className="flex flex-col items-center justify-center flex-1">
-          <span className="text-[17px] font-extrabold text-[#0F172A] leading-tight">
+          <span className="text-[17px] font-extrabold text-[#1F1A24] leading-tight">
             {memberCount}
           </span>
-          <span className="text-[11px] font-medium text-[#64748B] mt-0.5">
+          <span className="text-[11px] font-medium text-[#5A5263] mt-0.5">
             thành viên
           </span>
         </div>
 
-        <div className="h-7 w-[1px] bg-[#E2E8F0]" />
+        <div className="h-7 w-[1px] bg-[#EFE7E9]" />
 
         {/* Cột Ngày */}
         <div className="flex flex-col items-center justify-center flex-1">
-          <span className="text-[17px] font-extrabold text-[#0F172A] leading-tight">
+          <span className="text-[17px] font-extrabold text-[#1F1A24] leading-tight">
             {dayCount}
           </span>
-          <span className="text-[11px] font-medium text-[#64748B] mt-0.5">
+          <span className="text-[11px] font-medium text-[#5A5263] mt-0.5">
             Ngày
           </span>
         </div>
 
-        <div className="h-7 w-[1px] bg-[#E2E8F0]" />
+        <div className="h-7 w-[1px] bg-[#EFE7E9]" />
 
         {/* Cột Địa điểm */}
         <div className="flex flex-col items-center justify-center flex-1">
-          <span className="text-[17px] font-extrabold text-[#0F172A] leading-tight">
+          <span className="text-[17px] font-extrabold text-[#1F1A24] leading-tight">
             {placeCount}
           </span>
-          <span className="text-[11px] font-medium text-[#64748B] mt-0.5">
+          <span className="text-[11px] font-medium text-[#5A5263] mt-0.5">
             Địa điểm
           </span>
         </div>
@@ -169,17 +169,17 @@ export const CreateTripDashedCard: React.FC<CreateTripDashedCardProps> = ({
   return (
     <div
       onClick={onClick}
-      style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-      className="w-full min-h-[255px] h-full rounded-[20px] border-2 border-dashed border-[#94A3B8]/70 bg-[#F8FAFC] flex flex-col items-center justify-center p-6 text-center cursor-pointer transition-all hover:bg-slate-100 hover:border-[#14B8A6] group"
+      style={{ fontFamily: "'Be Vietnam Pro', system-ui, sans-serif" }}
+      className="w-full min-h-[255px] h-full rounded-[20px] border-2 border-dashed border-[#94A3B8]/70 bg-[#FCFBF9] flex flex-col items-center justify-center p-6 text-center cursor-pointer transition-all hover:bg-slate-100 hover:border-[#E3919F] group"
     >
-      <div className="w-[44px] h-[44px] rounded-full bg-[#14B8A6] flex items-center justify-center text-white mb-3.5 shadow-sm group-hover:scale-110 transition-transform">
+      <div className="w-[44px] h-[44px] rounded-full bg-[#C84662] flex items-center justify-center text-white mb-3.5 shadow-sm group-hover:scale-110 transition-transform">
         <Plus className="w-5 h-5 stroke-[2.5]" />
       </div>
 
-      <span className="text-[16px] font-bold text-[#0F172A] tracking-tight">
+      <span className="text-[16px] font-bold text-[#1F1A24] tracking-tight">
         Chuyến đi mới
       </span>
-      <span className="text-[12px] font-normal text-[#64748B] mt-1">
+      <span className="text-[12px] font-normal text-[#5A5263] mt-1">
         Lên kế hoạch cho 1 chuyến đi mới
       </span>
     </div>

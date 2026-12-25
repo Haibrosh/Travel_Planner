@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useTripUiStore, type TripTab } from '@/store/useTripUiStore';
+import { useCollabUiStore, type CollabSectionTab } from '@/store/useCollabUiStore';
 import {
   useMarkAllNotificationsReadMutation,
   useMarkNotificationReadMutation,
@@ -34,6 +35,7 @@ export interface NavbarNotificationItem {
   href?: string;
   type?: 'chat' | 'budget' | 'trip';
   targetTab?: TripTab;
+  targetCollabSection?: CollabSectionTab;
 }
 
 export interface NavbarProps {
@@ -57,6 +59,7 @@ const DEFAULT_PREVIEW_NOTIFICATIONS: NavbarNotificationItem[] = [
     unread: true,
     href: '/my-trips',
     type: 'chat',
+    targetCollabSection: 'chat',
   },
   {
     id: 'n-2',
@@ -95,6 +98,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const router = useRouter();
   const { user, isAuthenticated, logout, hydrateAuth } = useAuthStore();
   const setActiveWorkspaceTab = useTripUiStore((s) => s.setActiveTab);
+  const setActiveCollabSection = useCollabUiStore((s) => s.setActiveSection);
 
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [readPreviewIds, setReadPreviewIds] = useState<Record<string, boolean>>(
@@ -156,6 +160,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         item.tripId !== null ? `/trips/${item.tripId}` : '/my-trips',
       type: item.uiCategory,
       targetTab: item.targetTab,
+      targetCollabSection: item.targetCollabSection,
     }));
   }, [isRealNotifMode, realNotifsQuery.data?.items]);
 
@@ -198,7 +203,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         : undefined);
 
   const userName = user?.username || 'trivien';
-  const userAvatarBg = '#0D9488';
+  const userAvatarBg = '#C84662';
   const userInitial = userName.charAt(0).toUpperCase();
 
   const handleSelectTab = (tab: NavTabType) => {
@@ -257,6 +262,12 @@ export const Navbar: React.FC<NavbarProps> = ({
       setActiveWorkspaceTab(item.targetTab);
     }
 
+    if (item.targetTab === 'collab' || item.type === 'chat') {
+      setActiveCollabSection(
+        item.targetCollabSection ?? (item.type === 'chat' ? 'chat' : 'members')
+      );
+    }
+
     setIsNotifOpen(false);
     if (item.href) {
       router.push(item.href);
@@ -265,18 +276,18 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const renderNotifIcon = (type?: NavbarNotificationItem['type']) => {
     if (type === 'chat') {
-      return <MessageSquare className="w-3.5 h-3.5 text-[#0F766E]" />;
+      return <MessageSquare className="w-3.5 h-3.5 text-[#C84662]" />;
     }
     if (type === 'budget') {
       return <Wallet className="w-3.5 h-3.5 text-amber-600" />;
     }
-    return <Sparkles className="w-3.5 h-3.5 text-teal-600" />;
+    return <Sparkles className="w-3.5 h-3.5 text-[#C84662]" />;
   };
 
   return (
     <header
-      style={{ fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" }}
-      className="w-full bg-white border-b border-slate-200/80 sticky top-0 z-50 select-none"
+      style={{ fontFamily: "'Be Vietnam Pro', system-ui, -apple-system, sans-serif" }}
+      className="w-full bg-white border-b border-[#EFE7E9] sticky top-0 z-50 select-none"
     >
       <div className="relative w-full max-w-[1440px] h-[76px] mx-auto px-4 sm:px-8 lg:px-12 flex items-center justify-between gap-3">
         {/* Cụm 1: Logo & Tên TravelSync */}
@@ -285,7 +296,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           onClick={handleLogoClick}
           className="flex items-center gap-3 cursor-pointer z-10 text-left group"
         >
-          <div className="w-9 h-9 rounded-[10px] bg-[#14B8A6] group-hover:bg-[#0D9488] transition-colors flex items-center justify-center shadow-xs shrink-0">
+          <div className="w-9 h-9 rounded-[10px] bg-[#C84662] group-hover:bg-[#AD354F] transition-colors flex items-center justify-center shadow-xs shrink-0">
             <svg
               width="20"
               height="20"
@@ -303,7 +314,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               />
             </svg>
           </div>
-          <span className="text-[20px] font-extrabold tracking-tight text-[#0F172A]">
+          <span className="text-[20px] font-extrabold tracking-tight text-[#1F1A24]">
             TravelSync
           </span>
         </button>
@@ -311,7 +322,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Cụm 2: Navigation Switcher (Desktop - dùng flex thay cho absolute để không bao giờ bị nút Tạo chuyến đi che khuất) */}
         <nav
           aria-label="Điều hướng chính"
-          className="hidden md:flex shrink-0 items-center w-[250px] lg:w-[300px] h-[46px] p-1.5 bg-[#64748B]/[0.06] border border-slate-200 rounded-[14px]"
+          className="hidden md:flex shrink-0 items-center w-[250px] lg:w-[300px] h-[46px] p-1.5 bg-[#5A5263]/[0.06] border border-[#EFE7E9] rounded-[14px]"
         >
           <button
             type="button"
@@ -323,8 +334,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             }
             className={`flex-1 h-[36px] rounded-[11px] flex items-center justify-center gap-2 text-[14px] tracking-normal transition-all cursor-pointer ${
               resolvedActiveTab === 'trips'
-                ? 'bg-white text-[#0F172A] font-bold'
-                : 'text-[#64748B] font-semibold hover:text-[#0F172A]'
+                ? 'bg-white text-[#1F1A24] font-bold'
+                : 'text-[#5A5263] font-semibold hover:text-[#1F1A24]'
             }`}
           >
             <Ticket className="w-4 h-4 stroke-[2.2]" />
@@ -341,8 +352,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             }
             className={`flex-1 h-[36px] rounded-[11px] flex items-center justify-center gap-2 text-[14px] tracking-normal transition-all cursor-pointer ${
               resolvedActiveTab === 'explore'
-                ? 'bg-white text-[#0F172A] font-bold'
-                : 'text-[#64748B] font-semibold hover:text-[#0F172A]'
+                ? 'bg-white text-[#1F1A24] font-bold'
+                : 'text-[#5A5263] font-semibold hover:text-[#1F1A24]'
             }`}
           >
             <Compass className="w-4 h-4 stroke-[2.2]" />
@@ -356,7 +367,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={onOpenCreateTrip}
-              className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#14B8A6] hover:bg-[#0D9488] text-xs font-bold text-white shadow-xs transition-colors cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#C84662] hover:bg-[#AD354F] text-xs font-bold text-white shadow-xs transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>Tạo chuyến đi</span>
@@ -372,8 +383,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onClick={handleToggleNotifDropdown}
                   className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                     isNotifOpen
-                      ? 'bg-teal-50 text-[#0F766E]'
-                      : 'text-[#64748B] hover:text-[#0F172A] hover:bg-slate-100'
+                      ? 'bg-[#FDF2F4] text-[#C84662]'
+                      : 'text-[#5A5263] hover:text-[#1F1A24] hover:bg-slate-100'
                   }`}
                   title="Thông báo"
                   aria-label="Thông báo"
@@ -388,10 +399,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </button>
 
                 {isNotifOpen && (
-                  <div className="fixed left-3 right-3 top-[76px] w-auto sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96 rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-150">
-                    <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 bg-slate-50/60">
+                  <div className="fixed left-3 right-3 top-[76px] w-auto sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96 rounded-2xl border border-[#EFE7E9] bg-white shadow-xl overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="flex items-center justify-between gap-2 border-b border-[#EFE7E9]/70 px-4 py-3 bg-slate-50/60">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-extrabold text-[#0F172A]">
+                        <span className="text-xs font-extrabold text-[#1F1A24]">
                           Thông báo
                         </span>
                         {computedUnread > 0 && (
@@ -405,7 +416,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         <button
                           type="button"
                           onClick={handleMarkAllRead}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0F766E] hover:text-[#115E59] cursor-pointer"
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#C84662] hover:text-[#AD354F] cursor-pointer"
                         >
                           <CheckCheck className="w-3.5 h-3.5" />
                           <span>Đọc tất cả</span>
@@ -413,10 +424,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                       )}
                     </div>
 
-                    <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                    <div className="max-h-80 overflow-y-auto divide-y divide-[#EFE7E9]/70">
                       {activeNotifs.length === 0 ? (
                         <div className="py-8 px-4 text-center">
-                          <p className="text-xs font-bold text-slate-700">
+                          <p className="text-xs font-bold text-[#5A5263]">
                             Chưa có thông báo mới
                           </p>
                           <p className="mt-1 text-[11px] text-slate-400">
@@ -431,7 +442,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                             onClick={() => handleClickNotifItem(item)}
                             className={`w-full text-left px-4 py-3 flex items-start gap-3 transition-colors cursor-pointer ${
                               item.unread
-                                ? 'bg-teal-50/40 hover:bg-teal-50/80'
+                                ? 'bg-[#FDF2F4]/40 hover:bg-[#FDF2F4]/80'
                                 : 'bg-white hover:bg-slate-50'
                             }`}
                           >
@@ -441,14 +452,14 @@ export const Navbar: React.FC<NavbarProps> = ({
 
                             <div className="min-w-0 flex-1">
                               <div className="flex items-start justify-between gap-2">
-                                <p className="text-xs font-extrabold text-[#0F172A] leading-snug">
+                                <p className="text-xs font-extrabold text-[#1F1A24] leading-snug">
                                   {item.title}
                                 </p>
                                 {item.unread && (
-                                  <span className="mt-1 h-2 w-2 rounded-full bg-[#14B8A6] shrink-0" />
+                                  <span className="mt-1 h-2 w-2 rounded-full bg-[#C84662] shrink-0" />
                                 )}
                               </div>
-                              <p className="mt-0.5 text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
+                              <p className="mt-0.5 text-[11px] text-[#5A5263] line-clamp-2 leading-relaxed">
                                 {item.description}
                               </p>
                               <p className="mt-1 text-[10px] font-semibold text-slate-400">
@@ -458,16 +469,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                           </button>
                         ))
                       )}
-                    </div>
-
-                    <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 text-center">
-                      <Link
-                        href="/my-trips"
-                        onClick={() => setIsNotifOpen(false)}
-                        className="text-xs font-bold text-[#0F766E] hover:text-[#115E59]"
-                      >
-                        Xem tất cả chuyến đi →
-                      </Link>
                     </div>
                   </div>
                 )}
@@ -487,7 +488,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   {userInitial}
                 </div>
-                <span className="text-[14px] font-bold text-[#0F172A] hidden sm:inline-block max-w-[140px] truncate">
+                <span className="text-[14px] font-bold text-[#1F1A24] hidden sm:inline-block max-w-[140px] truncate">
                   {userName}
                 </span>
               </button>
@@ -495,7 +496,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-rose-600 hover:border-rose-200 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#EFE7E9] bg-white px-2.5 py-2 text-xs font-semibold text-[#5A5263] hover:bg-slate-50 hover:text-rose-600 hover:border-rose-200 transition-colors cursor-pointer"
                 title="Đăng xuất"
                 aria-label="Đăng xuất"
               >
@@ -507,13 +508,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="flex items-center gap-2">
               <Link
                 href="/login"
-                className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-[#0F172A] hover:bg-slate-50 transition-colors"
+                className="inline-flex h-9 items-center justify-center rounded-xl border border-[#EFE7E9] bg-white px-3.5 text-xs font-bold text-[#1F1A24] hover:bg-slate-50 transition-colors"
               >
                 Đăng nhập
               </Link>
               <Link
                 href="/register"
-                className="hidden sm:inline-flex h-9 items-center justify-center rounded-xl bg-[#14B8A6] hover:bg-[#0D9488] px-3.5 text-xs font-bold text-white shadow-xs transition-colors"
+                className="hidden sm:inline-flex h-9 items-center justify-center rounded-xl bg-[#C84662] hover:bg-[#AD354F] px-3.5 text-xs font-bold text-white shadow-xs transition-colors"
               >
                 Đăng ký
               </Link>
@@ -523,14 +524,14 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {/* Thanh chuyển nhanh trên Mobile (< md) */}
-      <div className="flex md:hidden border-t border-slate-200/80 bg-[#F8FAFC] px-4 py-1.5 gap-2">
+      <div className="flex md:hidden border-t border-[#EFE7E9] bg-[#FCFBF9] px-4 py-1.5 gap-2">
         <button
           type="button"
           onClick={() => handleSelectTab('trips')}
           className={`flex-1 h-9 rounded-lg flex items-center justify-center gap-1.5 text-xs font-bold transition-colors cursor-pointer ${
             resolvedActiveTab === 'trips'
-              ? 'bg-white text-[#0F172A] shadow-xs'
-              : 'text-[#64748B]'
+              ? 'bg-white text-[#1F1A24] shadow-xs'
+              : 'text-[#5A5263]'
           }`}
         >
           <Ticket className="w-3.5 h-3.5" />
@@ -541,8 +542,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           onClick={() => handleSelectTab('explore')}
           className={`flex-1 h-9 rounded-lg flex items-center justify-center gap-1.5 text-xs font-bold transition-colors cursor-pointer ${
             resolvedActiveTab === 'explore'
-              ? 'bg-white text-[#0F172A] shadow-xs'
-              : 'text-[#64748B]'
+              ? 'bg-white text-[#1F1A24] shadow-xs'
+              : 'text-[#5A5263]'
           }`}
         >
           <Compass className="w-3.5 h-3.5" />

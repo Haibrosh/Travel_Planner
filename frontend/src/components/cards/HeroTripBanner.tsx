@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import React from 'react';
-import { Pencil, Archive, Trash2, ArrowRight } from 'lucide-react';
+import React from "react";
+import { Pencil, Archive, Trash2, ArrowRight } from "lucide-react";
 
 export interface TripMember {
   id?: string;
@@ -31,19 +31,19 @@ export interface HeroTripBannerProps {
 
 export const HeroTripBanner: React.FC<HeroTripBannerProps> = ({
   id,
-  tag = 'TIẾP THEO',
-  title = 'ĐÀ LẠT MỘNG MƠ',
-  imageUrl = 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=80',
+  tag = "TIẾP THEO",
+  title = "ĐÀ LẠT MỘNG MƠ",
+  imageUrl = "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=80",
   members = [
-    { label: 'L', bgColor: '#99F6E4' },
-    { label: 'M', bgColor: '#2DD4BF' },
-    { label: 'U', bgColor: '#0D9488' },
+    { label: "L", bgColor: "#F5D0D6" },
+    { label: "M", bgColor: "#E3919F" },
+    { label: "U", bgColor: "#C84662" },
   ],
   totalMembersCount = 3,
   startDay = 7,
   endDay = 10,
-  startMonthText = 'tháng 11',
-  endMonthText = 'tháng 11',
+  startMonthText = "tháng 11",
+  endMonthText = "tháng 11",
   totalPlacesCount = 15,
   isArchived = false, // Mặc định là chưa lưu trữ
   onEdit,
@@ -55,11 +55,11 @@ export const HeroTripBanner: React.FC<HeroTripBannerProps> = ({
     <div
       onClick={() => onClick?.(id)}
       style={{
-        boxShadow: '0px 12px 30px rgba(0, 0, 0, 0.16)',
-        fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
+        boxShadow: "0px 12px 30px rgba(0, 0, 0, 0.16)",
+        fontFamily: "'Be Vietnam Pro', system-ui, sans-serif",
       }}
       className={`relative w-full h-[320px] lg:h-[340px] rounded-[26px] overflow-hidden text-white select-none cursor-pointer group transition-all ${
-        isArchived ? 'opacity-85 saturate-75' : ''
+        isArchived ? "opacity-85 saturate-75" : ""
       }`}
     >
       {/* 1. Lớp ảnh bìa */}
@@ -69,26 +69,27 @@ export const HeroTripBanner: React.FC<HeroTripBannerProps> = ({
         className="absolute inset-0 w-full h-full object-cover group-hover:scale-102 transition-transform duration-700 ease-out"
       />
 
-      {/* 2. Lớp chuyển màu Teal sang trong suốt (hoặc đậm hơn chút nếu đã lưu trữ) */}
+      {/* 2. Lớp chuyển màu Berry sang trong suốt */}
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
           background: isArchived
-            ? 'linear-gradient(90deg, rgba(71, 85, 105, 0.96) 18%, rgba(71, 85, 105, 0.8) 45%, rgba(100, 116, 139, 0) 95%)'
-            : 'linear-gradient(90deg, rgba(20, 184, 166, 0.96) 18%, rgba(20, 184, 166, 0.8) 45%, rgba(100, 116, 139, 0) 95%)',
+            ? "linear-gradient(90deg, rgba(71, 85, 105, 0.96) 18%, rgba(71, 85, 105, 0.8) 45%, rgba(100, 116, 139, 0) 95%)"
+            : "linear-gradient(90deg, rgba(200, 70, 98, 0.94) 18%, rgba(173, 53, 79, 0.78) 45%, rgba(227, 145, 159, 0) 95%)",
         }}
       />
 
       {/* 3. Nội dung bên trong */}
       <div className="relative z-10 w-full h-full px-8 lg:px-12 py-8 flex flex-col justify-between">
-        
         {/* Hàng 1: Tag & Cụm 3 nút tròn */}
         <div className="flex items-center justify-between">
-          <div className={`px-6 py-2 rounded-full flex items-center justify-center shadow-md ${
-            isArchived ? 'bg-slate-700' : 'bg-[#0F766E]'
-          }`}>
+          <div
+            className={`px-6 py-2 rounded-full flex items-center justify-center shadow-md ${
+              isArchived ? "bg-slate-700" : "bg-[#C84662]"
+            }`}
+          >
             <span className="text-[13px] font-extrabold text-white tracking-widest uppercase">
-              {isArchived ? 'ĐÃ LƯU TRỮ' : tag}
+              {isArchived ? "ĐÃ LƯU TRỮ" : tag}
             </span>
           </div>
 
@@ -99,7 +100,7 @@ export const HeroTripBanner: React.FC<HeroTripBannerProps> = ({
                 e.stopPropagation();
                 onEdit?.(id);
               }}
-              className="w-11 h-11 rounded-full bg-[#0F766E] hover:bg-[#115E59] flex items-center justify-center text-white transition-all shadow-md active:scale-95"
+              className="w-11 h-11 rounded-full bg-[#C84662] hover:bg-[#8E2840] flex items-center justify-center text-white transition-all shadow-md active:scale-95"
               title="Chỉnh sửa"
             >
               <Pencil className="w-[19px] h-[19px] stroke-[2.2]" />
@@ -113,11 +114,11 @@ export const HeroTripBanner: React.FC<HeroTripBannerProps> = ({
                 onArchive?.(id);
               }}
               className={`w-11 h-11 rounded-full flex items-center justify-center text-white transition-all shadow-md active:scale-95 ${
-                isArchived 
-                  ? 'bg-amber-600 hover:bg-amber-700 ring-2 ring-white/50' 
-                  : 'bg-[#0F766E] hover:bg-[#115E59]'
+                isArchived
+                  ? "bg-amber-600 hover:bg-amber-700 ring-2 ring-white/50"
+                  : "bg-[#C84662] hover:bg-[#8E2840]"
               }`}
-              title={isArchived ? 'Bỏ lưu trữ' : 'Lưu trữ'}
+              title={isArchived ? "Bỏ lưu trữ" : "Lưu trữ"}
             >
               <Archive className="w-[19px] h-[19px] stroke-[2.2]" />
             </button>
@@ -128,7 +129,7 @@ export const HeroTripBanner: React.FC<HeroTripBannerProps> = ({
                 e.stopPropagation();
                 onDelete?.(id);
               }}
-              className="w-11 h-11 rounded-full bg-[#0F766E] hover:bg-[#115E59] flex items-center justify-center text-white transition-all shadow-md active:scale-95"
+              className="w-11 h-11 rounded-full bg-[#C84662] hover:bg-[#8E2840] flex items-center justify-center text-white transition-all shadow-md active:scale-95"
               title="Xóa"
             >
               <Trash2 className="w-[19px] h-[19px] stroke-[2.2]" />
@@ -145,7 +146,6 @@ export const HeroTripBanner: React.FC<HeroTripBannerProps> = ({
 
         {/* Hàng 3: Khung thông số 3 cột kính mờ */}
         <div className="w-[530px] max-w-full h-[96px] rounded-[22px] bg-slate-200/20 border border-white/80 backdrop-blur-md flex items-center justify-between px-6 shadow-sm">
-          
           <div className="flex flex-col items-center justify-center flex-1">
             <span className="text-[12px] text-white font-medium mb-1.5 opacity-90">
               Bạn đồng hành
@@ -154,8 +154,8 @@ export const HeroTripBanner: React.FC<HeroTripBannerProps> = ({
               {members.slice(0, 3).map((m, idx) => (
                 <span
                   key={idx}
-                  style={{ backgroundColor: m.bgColor || '#2DD4BF' }}
-                  className="w-[26px] h-[26px] rounded-full border-2 border-white flex items-center justify-center text-[11px] font-bold text-slate-900 shadow-xs"
+                  style={{ backgroundColor: m.bgColor || "#E3919F" }}
+                  className="w-[26px] h-[26px] rounded-full border-2 border-white flex items-center justify-center text-[11px] font-bold text-[#1F1A24] shadow-xs"
                 >
                   {m.label}
                 </span>
@@ -172,9 +172,9 @@ export const HeroTripBanner: React.FC<HeroTripBannerProps> = ({
             <span className="text-[12px] text-white font-medium mb-1 opacity-90">
               Thời gian
             </span>
-            <div className="flex items-center gap-2 text-[20px] font-extrabold text-slate-900 leading-none">
+            <div className="flex items-center gap-2 text-[20px] font-extrabold text-[#1F1A24] leading-none">
               <span>{startDay}</span>
-              <ArrowRight className="w-4 h-4 text-slate-900 stroke-[3]" />
+              <ArrowRight className="w-4 h-4 text-[#1F1A24] stroke-[3]" />
               <span>{endDay}</span>
             </div>
             <div className="flex items-center gap-3 text-[11px] text-white font-medium mt-1">
@@ -190,10 +190,10 @@ export const HeroTripBanner: React.FC<HeroTripBannerProps> = ({
               Địa điểm
             </span>
             <div className="flex items-center -space-x-1.5 mb-1">
-              <span className="w-[26px] h-[26px] rounded-full bg-[#99F6E4] border-2 border-white" />
-              <span className="w-[26px] h-[26px] rounded-full bg-[#99F6E4] border-2 border-white" />
-              <span className="w-[26px] h-[26px] rounded-full bg-[#2DD4BF] border-2 border-white" />
-              <span className="w-[26px] h-[26px] rounded-full bg-[#E2E8F0] border-2 border-white flex items-center justify-center text-[10px] font-extrabold text-slate-900">
+              <span className="w-[26px] h-[26px] rounded-full bg-[#F5D0D6] border-2 border-white" />
+              <span className="w-[26px] h-[26px] rounded-full bg-[#F5D0D6] border-2 border-white" />
+              <span className="w-[26px] h-[26px] rounded-full bg-[#E3919F] border-2 border-white" />
+              <span className="w-[26px] h-[26px] rounded-full bg-[#EFE7E9] border-2 border-white flex items-center justify-center text-[10px] font-extrabold text-[#1F1A24]">
                 +{Math.max(0, (totalPlacesCount ?? 0) - 3)}
               </span>
             </div>
@@ -201,9 +201,7 @@ export const HeroTripBanner: React.FC<HeroTripBannerProps> = ({
               {totalPlacesCount} địa điểm
             </span>
           </div>
-
         </div>
-
       </div>
     </div>
   );

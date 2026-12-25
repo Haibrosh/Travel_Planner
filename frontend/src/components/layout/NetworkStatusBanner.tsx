@@ -136,8 +136,8 @@ export default function NetworkStatusBanner() {
         aria-live="polite"
         className="pointer-events-none fixed inset-x-0 top-3 z-[90] flex justify-center px-3"
       >
-        <div className="pointer-events-auto flex max-w-xl items-center gap-2.5 rounded-2xl border border-teal-200 bg-[#0F766E] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-lg">
-          <Wifi className="h-4 w-4 shrink-0 text-teal-200" />
+        <div className="pointer-events-auto flex max-w-xl items-center gap-2.5 rounded-2xl border border-[#F5D0D6] bg-[#C84662] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-lg">
+          <Wifi className="h-4 w-4 shrink-0 text-[#F5D0D6]" />
           <span>Đã khôi phục kết nối mạng. Đang đồng bộ dữ liệu mới nhất...</span>
         </div>
       </div>

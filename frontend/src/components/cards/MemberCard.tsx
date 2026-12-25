@@ -17,7 +17,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
   id,
   name,
   email,
-  avatarBgColor = 'bg-teal-600',
+  avatarBgColor = 'bg-[#C84662]',
   isLeader = false,
   onUpdate,
   onDelete,
@@ -41,7 +41,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
   const initial = tempName ? tempName.charAt(0).toUpperCase() : 'U';
 
   return (
-    <div className="w-full bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex items-center justify-between transition-all hover:shadow-sm">
+    <div className="w-full bg-white rounded-2xl border border-[#EFE7E9] p-4 shadow-xs flex items-center justify-between transition-all hover:shadow-sm">
       
       {/* Thông tin bên trái: Avatar + Tên & Email (Hoặc Input khi đang sửa) */}
       <div className="flex items-center gap-3.5 min-w-0 flex-1 mr-4">
@@ -51,7 +51,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
 
         {!isEditing ? (
           <div className="flex flex-col min-w-0">
-            <h4 className="text-sm font-extrabold text-slate-900 truncate">
+            <h4 className="text-sm font-extrabold text-[#1F1A24] truncate">
               {name}
             </h4>
             <p className="text-xs font-medium text-slate-400 truncate">
@@ -65,7 +65,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
               value={tempName}
               onChange={(e) => setTempName(e.target.value)}
               placeholder="Tên thành viên..."
-              className="bg-slate-50 border border-teal-500 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 outline-none w-full"
+              className="bg-slate-50 border border-[#C84662] rounded-xl px-3 py-1.5 text-xs font-bold text-[#1F1A24] outline-none w-full"
               autoFocus
             />
             <input
@@ -73,7 +73,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
               value={tempEmail}
               onChange={(e) => setTempEmail(e.target.value)}
               placeholder="Email..."
-              className="bg-slate-50 border border-teal-500 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 outline-none w-full"
+              className="bg-slate-50 border border-[#C84662] rounded-xl px-3 py-1.5 text-xs font-bold text-[#1F1A24] outline-none w-full"
             />
           </div>
         )}
@@ -82,7 +82,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
       {/* Hành động bên phải: Trưởng nhóm hoặc các nút Sửa/Xóa / Lưu/Hủy */}
       <div className="flex items-center gap-2 flex-shrink-0">
         {isLeader ? (
-          <span className="px-3.5 py-1.5 rounded-full bg-[#14B8A6] text-white text-[11px] font-extrabold shadow-xs">
+          <span className="px-3.5 py-1.5 rounded-full bg-[#C84662] text-white text-[11px] font-extrabold shadow-xs">
             Trưởng nhóm
           </span>
         ) : !isEditing ? (
@@ -90,7 +90,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
             <button
               type="button"
               onClick={() => setIsEditing(true)}
-              className="p-2 text-slate-400 hover:text-teal-600 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
+              className="p-2 text-slate-400 hover:text-[#AD354F] hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
               title="Sửa trực tiếp"
             >
               <Pencil className="w-4 h-4" />
@@ -109,7 +109,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
             <button
               type="button"
               onClick={handleSave}
-              className="p-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl shadow-xs transition-all cursor-pointer"
+              className="p-2 bg-[#C84662] hover:bg-[#AD354F] text-white rounded-xl shadow-xs transition-all cursor-pointer"
               title="Lưu"
             >
               <Check className="w-4 h-4" />
@@ -117,7 +117,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
             <button
               type="button"
               onClick={handleCancel}
-              className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl transition-all cursor-pointer"
+              className="p-2 bg-slate-100 hover:bg-slate-200 text-[#5A5263] rounded-xl transition-all cursor-pointer"
               title="Hủy"
             >
               <X className="w-4 h-4" />

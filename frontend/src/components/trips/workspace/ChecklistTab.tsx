@@ -1,12 +1,18 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { TripResponse } from '@/types/trip';
 import {
   ChecklistTab as ChecklistPanel,
   type ChecklistItem,
 } from '@/components/trip-workspace/ChecklistTab';
 import {
+  checklistService,
+  type ChecklistItemDto,
+} from '@/services/checklist.service';
+import {
+  CHECKLIST_KEYS,
   useChecklistQuery,
   useCreateChecklistItemMutation,
   useDeleteChecklistItemMutation,
@@ -27,6 +33,7 @@ function extractChecklistError(err: unknown, fallback: string): string {
 }
 
 export default function ChecklistTab({ trip }: WorkspaceChecklistTabProps) {
+  const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
   const [isSeeding, setIsSeeding] = useState<boolean>(false);
 
@@ -103,21 +110,48 @@ export default function ChecklistTab({ trip }: WorkspaceChecklistTabProps) {
   };
 
   const handleSeedDefaults = async (names: string[]) => {
+    if (isSeeding) return;
     setActionError(null);
+    const existingNames = new Set(
+      (checklistQuery.data ?? []).map((item) => item.name.trim().toLowerCase())
+    );
+    const missingNames = names
+      .map((name) => name.trim())
+      .filter((name) => name.length > 0 && !existingNames.has(name.toLowerCase()));
+
+    if (missingNames.length === 0) return;
+
     setIsSeeding(true);
     try {
-      for (const name of names) {
-        await createMutation.mutateAsync({
+      for (const name of missingNames) {
+        const created = await checklistService.createChecklistItem(trip.tripId, {
           name,
           category: 'Cơ bản',
           isCompleted: false,
         });
+        queryClient.setQueryData<ChecklistItemDto[]>(
+          CHECKLIST_KEYS.list(trip.tripId),
+          (prev) => {
+            const current = prev ?? [];
+            const exists = current.some(
+              (item) => Number(item.itemId) === Number(created.itemId)
+            );
+            return exists
+              ? current.map((item) =>
+                  Number(item.itemId) === Number(created.itemId) ? created : item
+                )
+              : [...current, created];
+          }
+        );
       }
     } catch (err) {
       setActionError(
         extractChecklistError(err, 'Không thể khởi tạo danh sách hành lý gợi ý.')
       );
     } finally {
+      await queryClient.invalidateQueries({
+        queryKey: CHECKLIST_KEYS.list(trip.tripId),
+      });
       setIsSeeding(false);
     }
   };
@@ -130,7 +164,7 @@ export default function ChecklistTab({ trip }: WorkspaceChecklistTabProps) {
     : null;
 
   return (
-    <div className="mx-auto max-w-4xl p-6 sm:p-8">
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
       <ChecklistPanel
         items={mappedItems}
         isLoading={checklistQuery.isLoading}
