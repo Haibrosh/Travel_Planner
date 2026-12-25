@@ -31,7 +31,7 @@ const SCENES = [
   },
 ] as const;
 
-const AUTO_PLAY_MS = 4000;
+const AUTO_PLAY_MS = 3000;
 
 function resolveSafeRedirect(raw: string | null): string {
   if (raw && raw.startsWith('/') && !raw.startsWith('//')) {
