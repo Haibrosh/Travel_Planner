@@ -233,3 +233,60 @@ body {
     transform: scale(1.07) translateY(2.5%);
   }
 }
+
+/* --- Landing Page Photo Glow --- */
+@property --glow-a {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #6FC2A0;
+}
+
+@property --glow-b {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #CBE88A;
+}
+
+.photo-glow {
+  position: relative;
+  isolation: isolate;
+  transition:
+    --glow-a 600ms var(--ease-out),
+    --glow-b 600ms var(--ease-out);
+}
+
+.photo-glow::before {
+  content: "";
+  position: absolute;
+  inset: -24% -28%;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.56;
+  filter: blur(40px);
+  background-image:
+    radial-gradient(closest-side at 35% 42%, var(--glow-a), transparent 100%),
+    radial-gradient(closest-side at 68% 58%, var(--glow-b), transparent 100%);
+}
+
+/* Hero: vầng chính lệch hẳn về góc trên phải tỏa gần mép màn hình, góc trái chỉ vầng phụ nhẹ */
+.photo-glow-hero::before {
+  inset: -38% -44% -30% -28%;
+  background-image:
+    radial-gradient(closest-side at 76% 32%, var(--glow-a), transparent 100%),
+    radial-gradient(closest-side at 58% 66%, var(--glow-b), transparent 100%),
+    radial-gradient(closest-side at 12% 48%, color-mix(in srgb, var(--glow-b) 30%, transparent), transparent 100%);
+}
+
+/* Banner Vịnh Hạ Long: ánh sáng giữ lệch về góc trái */
+.photo-glow-left::before {
+  inset: -18% -8% -20% -26%;
+  background-image:
+    radial-gradient(closest-side at 24% 48%, var(--glow-a), transparent 100%),
+    radial-gradient(closest-side at 46% 64%, var(--glow-b), transparent 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-glow {
+    transition: none;
+  }
+}
