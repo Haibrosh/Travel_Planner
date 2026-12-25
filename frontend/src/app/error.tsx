@@ -11,7 +11,7 @@ interface ErrorPageProps {
 
 export default function ErrorPage({ error, reset }: ErrorPageProps) {
   useEffect(() => {
-    console.error('[TravelSync ErrorBoundary]', error);
+    console.error('[TravelPlanner ErrorBoundary]', error);
   }, [error]);
 
   return (
@@ -25,7 +25,7 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
         </div>
 
         <p className="text-xs font-bold uppercase tracking-wider text-[#C84662]">
-          TravelSync
+          Travel Planner
         </p>
         <h1 className="mt-1.5 text-xl sm:text-2xl font-extrabold tracking-tight text-[#1F1A24]">
           Đã xảy ra sự cố không mong muốn

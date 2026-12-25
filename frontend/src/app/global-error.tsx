@@ -11,7 +11,7 @@ interface GlobalErrorProps {
 
 export default function GlobalError({ error, reset }: GlobalErrorProps) {
   useEffect(() => {
-    console.error('[TravelSync GlobalError]', error);
+    console.error('[TravelPlanner GlobalError]', error);
   }, [error]);
 
   const handleHardReload = () => {
@@ -23,7 +23,7 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
   return (
     <html lang="vi" className="h-full antialiased">
       <head>
-        <title>Sự cố hệ thống | TravelSync</title>
+        <title>Sự cố hệ thống | Travel Planner</title>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
           rel="preconnect"
@@ -45,7 +45,7 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
           </div>
 
           <p className="text-xs font-bold uppercase tracking-wider text-[#C84662]">
-            TravelSync
+            Travel Planner
           </p>
           <h1 className="mt-1.5 text-xl sm:text-2xl font-extrabold tracking-tight text-[#1F1A24]">
             Ứng dụng cần được tải lại

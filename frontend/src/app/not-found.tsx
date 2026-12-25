@@ -49,7 +49,7 @@ export default function NotFoundPage() {
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5A5263] transition-colors hover:text-[#AD354F]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Quay lại trang chủ TravelSync
+            Quay lại trang chủ Travel Planner
           </Link>
         </div>
       </div>

@@ -3,8 +3,12 @@ import "./globals.css";
 import Providers from "./providers";
 
 export const metadata: Metadata = {
-  title: "TravelSync - Travel Planner",
-  description: "Nền tảng lập kế hoạch du lịch thông minh",
+  title: {
+    default: "Travel Planner — Lập kế hoạch du lịch & chia sẻ hành trình",
+    template: "%s | Travel Planner",
+  },
+  description:
+    "Nền tảng lập kế hoạch du lịch nhóm, tối ưu lộ trình bản đồ 34 tỉnh thành và chia chi phí minh bạch.",
 };
 
 export default function RootLayout({

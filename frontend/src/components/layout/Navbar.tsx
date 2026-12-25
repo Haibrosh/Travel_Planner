@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { clearClientSession } from '@/utils/sessionCleanup';
+import BrandLogo from '@/components/layout/BrandLogo';
 import {
   Bell,
   CheckCheck,
@@ -291,43 +292,24 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header
+      data-ui="app-navbar"
       style={{ fontFamily: "'Be Vietnam Pro', system-ui, -apple-system, sans-serif" }}
-      className="w-full bg-white border-b border-[#EFE7E9] sticky top-0 z-50 select-none"
+      className="w-full bg-white/95 backdrop-blur-xs sticky top-0 z-50 select-none"
     >
-      <div className="relative w-full max-w-[1440px] h-[76px] mx-auto px-4 sm:px-8 lg:px-12 flex items-center justify-between gap-3">
-        {/* Cụm 1: Logo & Tên TravelSync */}
+      <div className="relative w-full max-w-[1440px] h-[76px] mx-auto px-4 sm:px-8 lg:px-12 flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] gap-3">
+        {/* Cụm 1: Logo & Tên Travel Planner */}
         <button
           type="button"
           onClick={handleLogoClick}
-          className="flex items-center gap-3 cursor-pointer z-10 text-left group"
+          className="flex items-center justify-self-start cursor-pointer z-10 text-left group"
         >
-          <div className="w-9 h-9 rounded-[10px] bg-[#C84662] group-hover:bg-[#AD354F] transition-colors flex items-center justify-center shadow-xs shrink-0">
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 20 20"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              className="text-white"
-            >
-              <path
-                d="M3.5 10.5L16.5 4.5L10.5 16.5L9.2 11.8L3.5 10.5Z"
-                stroke="currentColor"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </div>
-          <span className="text-[20px] font-extrabold tracking-tight text-[#1F1A24]">
-            TravelSync
-          </span>
+          <BrandLogo size="md" />
         </button>
 
-        {/* Cụm 2: Navigation Switcher (Desktop - dùng flex thay cho absolute để không bao giờ bị nút Tạo chuyến đi che khuất) */}
+        {/* Cụm 2: Navigation Switcher (Desktop - căn chính giữa bằng CSS Grid 1fr auto 1fr, không lệch và không đè nút bên phải) */}
         <nav
           aria-label="Điều hướng chính"
-          className="hidden md:flex shrink-0 items-center w-[250px] lg:w-[300px] h-[46px] p-1.5 bg-[#5A5263]/[0.06] border border-[#EFE7E9] rounded-[14px]"
+          className="hidden md:flex justify-self-center shrink-0 items-center w-[260px] lg:w-[300px] h-[46px] p-1.5 bg-[#F4EFF1] rounded-[14px]"
         >
           <button
             type="button"
@@ -367,12 +349,12 @@ export const Navbar: React.FC<NavbarProps> = ({
         </nav>
 
         {/* Cụm 3: Hành động + Chuông thông báo + Profile / Auth */}
-        <div className="flex items-center gap-2 sm:gap-3.5 z-10">
+        <div className="flex items-center justify-self-end gap-2 sm:gap-3.5 z-10">
           {onOpenCreateTrip && (
             <button
               type="button"
               onClick={onOpenCreateTrip}
-              className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#C84662] hover:bg-[#AD354F] text-xs font-bold text-white shadow-xs transition-colors cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#C84662] hover:bg-[#AD354F] text-[13px] font-bold text-white transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>Tạo chuyến đi</span>
@@ -513,13 +495,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="flex items-center gap-2">
               <Link
                 href="/login"
-                className="inline-flex h-9 items-center justify-center rounded-xl border border-[#EFE7E9] bg-white px-3.5 text-xs font-bold text-[#1F1A24] hover:bg-slate-50 transition-colors"
+                className="inline-flex h-9 items-center justify-center rounded-xl bg-[#F4EFF1] hover:bg-[#EAE2E5] px-3.5 text-[13px] font-bold text-[#1F1A24] transition-colors"
               >
                 Đăng nhập
               </Link>
               <Link
                 href="/register"
-                className="hidden sm:inline-flex h-9 items-center justify-center rounded-xl bg-[#C84662] hover:bg-[#AD354F] px-3.5 text-xs font-bold text-white shadow-xs transition-colors"
+                className="hidden sm:inline-flex h-9 items-center justify-center rounded-xl bg-[#C84662] hover:bg-[#AD354F] px-3.5 text-[13px] font-bold text-white transition-colors"
               >
                 Đăng ký
               </Link>
@@ -529,13 +511,13 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {/* Thanh chuyển nhanh trên Mobile (< md) */}
-      <div className="flex md:hidden border-t border-[#EFE7E9] bg-[#FCFBF9] px-4 py-1.5 gap-2">
+      <div className="flex md:hidden bg-[#F7F5F3] px-4 py-1.5 gap-2">
         <button
           type="button"
           onClick={() => handleSelectTab('trips')}
-          className={`flex-1 h-9 rounded-lg flex items-center justify-center gap-1.5 text-xs font-bold transition-colors cursor-pointer ${
+          className={`flex-1 h-9 rounded-lg flex items-center justify-center gap-1.5 text-[13px] font-bold transition-colors cursor-pointer ${
             resolvedActiveTab === 'trips'
-              ? 'bg-white text-[#1F1A24] shadow-xs'
+              ? 'bg-white text-[#1F1A24]'
               : 'text-[#5A5263]'
           }`}
         >
@@ -545,9 +527,9 @@ export const Navbar: React.FC<NavbarProps> = ({
         <button
           type="button"
           onClick={() => handleSelectTab('explore')}
-          className={`flex-1 h-9 rounded-lg flex items-center justify-center gap-1.5 text-xs font-bold transition-colors cursor-pointer ${
+          className={`flex-1 h-9 rounded-lg flex items-center justify-center gap-1.5 text-[13px] font-bold transition-colors cursor-pointer ${
             resolvedActiveTab === 'explore'
-              ? 'bg-white text-[#1F1A24] shadow-xs'
+              ? 'bg-white text-[#1F1A24]'
               : 'text-[#5A5263]'
           }`}
         >
