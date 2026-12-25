@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   AlertCircle,
   Bell,
@@ -95,6 +95,9 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
   const [displayName, setDisplayName] = useState(user?.username ?? '');
   const [username, setUsername] = useState(user?.username ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
+  const [prevUserKey, setPrevUserKey] = useState(
+    `${user?.username ?? ''}|${user?.email ?? ''}`
+  );
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -117,11 +120,13 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  useEffect(() => {
+  const currentUserKey = `${user?.username ?? ''}|${user?.email ?? ''}`;
+  if (currentUserKey !== prevUserKey) {
+    setPrevUserKey(currentUserKey);
     setDisplayName(user?.username ?? '');
     setUsername(user?.username ?? '');
     setEmail(user?.email ?? '');
-  }, [user?.username, user?.email]);
+  }
 
   const initialLetter = (displayName || username || 'U')
     .trim()
