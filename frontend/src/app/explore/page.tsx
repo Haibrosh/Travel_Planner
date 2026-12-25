@@ -329,10 +329,9 @@ function ExplorePageContent() {
                 className="rounded-2xl border border-[#EFE7E9] bg-white overflow-hidden animate-pulse flex flex-col min-w-0 pastel-shadow"
               >
                 <div className="aspect-[16/10] w-full bg-[#F2C0BD]/25" />
-                <div className="p-4 flex flex-1 flex-col gap-2.5">
+                <div className="px-3.5 py-3 flex flex-1 flex-col gap-2">
                   <div className="h-4 w-3/4 bg-[#EFE7E9] rounded" />
-                  <div className="h-3.5 w-full bg-[#F7F1F3] rounded" />
-                  <div className="mt-1 h-9 w-full bg-[#FDF2F4] rounded-xl" />
+                  <div className="h-3.5 w-2/3 bg-[#F7F1F3] rounded" />
                 </div>
               </div>
             ))}

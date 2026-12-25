@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Tài khoản | TravelSync',
-  description: 'Đăng nhập hoặc đăng ký tài khoản TravelSync để lên kế hoạch chuyến đi',
+  title: 'Tài khoản',
+  description: 'Đăng nhập hoặc đăng ký tài khoản Travel Planner để lên kế hoạch chuyến đi',
 };
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {

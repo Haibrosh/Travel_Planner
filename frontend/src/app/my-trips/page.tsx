@@ -1,7 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useRouter } from 'next/navigation';
 import { Compass, Plus, Search, Ticket } from 'lucide-react';
+import { authService } from '@/services/auth.service';
 import Navbar from '@/components/layout/Navbar';
 import TripCard from '@/components/trips/TripCard';
 import { CreateTripDashedCard } from '@/components/cards/TripCard';
@@ -15,16 +17,44 @@ import type { TripResponse } from '@/types/trip';
 
 type StatusFilter = 'ALL' | 'PLANNING' | 'COMPLETED';
 
+const emptySubscribe = () => () => {};
+
 export default function MyTripsPage() {
+  const router = useRouter();
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingTrip, setEditingTrip] = useState<TripResponse | null>(null);
   const [deletingTrip, setDeletingTrip] = useState<TripResponse | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const { data: trips, isLoading, isError, error, refetch } = useMyTrips();
-  const { data: notifData } = useNotificationsQuery();
   const currentUser = useAuthStore((s) => s.user);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const hydrateAuth = useAuthStore((s) => s.hydrateAuth);
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
+  useEffect(() => {
+    hydrateAuth();
+  }, [hydrateAuth]);
+
+  const hasSession =
+    isHydrated && (isAuthenticated || Boolean(authService.getToken()));
+
+  useEffect(() => {
+    if (isHydrated && !hasSession) {
+      router.replace('/login?redirect=/my-trips');
+    }
+  }, [isHydrated, hasSession, router]);
+
+  const { data: trips, isLoading, isError, error, refetch } = useMyTrips({
+    enabled: hasSession,
+  });
+  const { data: notifData } = useNotificationsQuery({
+    enabled: hasSession,
+  });
   const deleteTripMutation = useDeleteTrip();
   const updateTripStatusMutation = useUpdateTripStatus();
 
@@ -49,6 +79,22 @@ export default function MyTripsPage() {
       setDeletingTrip(null);
     }
   };
+
+  if (!isHydrated || !hasSession) {
+    return (
+      <div
+        style={{ fontFamily: "'Be Vietnam Pro', system-ui, sans-serif" }}
+        className="min-h-screen bg-bloom-page text-[#1F1A24] flex flex-col"
+      >
+        <Navbar activeTab="trips" />
+        <main className="flex-1 flex items-center justify-center px-6 py-20 text-sm font-medium text-[#5A5263]">
+          {isHydrated
+            ? 'Đang chuyển tới trang đăng nhập...'
+            : 'Đang kiểm tra phiên đăng nhập...'}
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -141,15 +187,12 @@ export default function MyTripsPage() {
               {[1, 2, 3].map((i) => (
                 <div
                   key={i}
-                  className="h-[340px] rounded-[22px] border border-[#EFE7E9] bg-white overflow-hidden animate-pulse flex flex-col"
+                  className="h-[252px] rounded-2xl border border-[#EFE7E9] bg-white overflow-hidden animate-pulse flex flex-col"
                 >
-                  <div className="h-[165px] bg-slate-200" />
-                  <div className="p-5 flex-1 flex flex-col justify-between">
-                    <div className="space-y-3">
-                      <div className="h-4 w-3/4 bg-slate-200 rounded" />
-                      <div className="h-3 w-1/2 bg-slate-100 rounded" />
-                    </div>
-                    <div className="h-10 w-full bg-slate-200 rounded-xl" />
+                  <div className="h-[168px] bg-slate-200" />
+                  <div className="px-4 py-3.5 flex-1 flex flex-col justify-between">
+                    <div className="h-3.5 w-3/4 bg-slate-200 rounded" />
+                    <div className="h-3 w-1/2 bg-slate-100 rounded" />
                   </div>
                 </div>
               ))}

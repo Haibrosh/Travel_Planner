@@ -66,35 +66,34 @@ export const TripCard: React.FC<TripCardProps> = ({
           </div>
         )}
 
-        {/* Cụm 3 nút icon góc trên phải */}
-        <div className="absolute top-3.5 right-3.5 flex items-center gap-2 z-10">
+        {/* Cụm 3 nút icon góc trên phải — ẩn khi nghỉ, hiện mượt khi hover */}
+        <div className="absolute top-3 right-3 flex items-center gap-1.5 z-10 transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:-translate-y-1 [@media(hover:hover)]:pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:translate-y-0 group-focus-within:pointer-events-auto">
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               onEdit?.(id);
             }}
-            className="w-8 h-8 rounded-full bg-[#C84662] hover:bg-[#8E2840] flex items-center justify-center text-white transition-all shadow-sm active:scale-90"
+            className="w-7 h-7 rounded-full bg-white/95 text-[#1F1A24] hover:bg-[#1F1A24] hover:text-white flex items-center justify-center transition-all shadow-sm active:scale-95 cursor-pointer"
             title="Sửa"
           >
-            <Pencil className="w-3.5 h-3.5 stroke-[2.2]" />
+            <Pencil className="w-3 h-3 stroke-[2.2]" />
           </button>
 
-          {/* Nút Archive đổi màu trực quan khi đã lưu trữ */}
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               onArchive?.(id);
             }}
-            className={`w-8 h-8 rounded-full flex items-center justify-center text-white transition-all shadow-sm active:scale-90 ${
-              isArchived 
-                ? 'bg-amber-600 hover:bg-amber-700 ring-2 ring-white/50' 
-                : 'bg-[#C84662] hover:bg-[#8E2840]'
+            className={`w-7 h-7 rounded-full flex items-center justify-center transition-all shadow-sm active:scale-95 cursor-pointer ${
+              isArchived
+                ? 'bg-amber-600 text-white hover:bg-amber-700'
+                : 'bg-white/95 text-[#1F1A24] hover:bg-[#1F1A24] hover:text-white'
             }`}
             title={isArchived ? 'Bỏ lưu trữ' : 'Lưu trữ'}
           >
-            <Archive className="w-3.5 h-3.5 stroke-[2.2]" />
+            <Archive className="w-3 h-3 stroke-[2.2]" />
           </button>
 
           <button
@@ -103,10 +102,10 @@ export const TripCard: React.FC<TripCardProps> = ({
               e.stopPropagation();
               onDelete?.(id);
             }}
-            className="w-8 h-8 rounded-full bg-[#C84662] hover:bg-[#8E2840] flex items-center justify-center text-white transition-all shadow-sm active:scale-90"
+            className="w-7 h-7 rounded-full bg-white/95 text-[#5A5263] hover:bg-rose-600 hover:text-white flex items-center justify-center transition-all shadow-sm active:scale-95 cursor-pointer"
             title="Xóa"
           >
-            <Trash2 className="w-3.5 h-3.5 stroke-[2.2]" />
+            <Trash2 className="w-3 h-3 stroke-[2.2]" />
           </button>
         </div>
 
@@ -170,10 +169,10 @@ export const CreateTripDashedCard: React.FC<CreateTripDashedCardProps> = ({
     <div
       onClick={onClick}
       style={{ fontFamily: "'Be Vietnam Pro', system-ui, sans-serif" }}
-      className="w-full min-h-[255px] h-full rounded-[20px] border-2 border-dashed border-[#94A3B8]/70 bg-[#FCFBF9] flex flex-col items-center justify-center p-6 text-center cursor-pointer transition-all hover:bg-slate-100 hover:border-[#E3919F] group"
+      className="w-full min-h-[246px] h-full rounded-2xl border border-dashed border-[#D6C7CC] bg-white/70 flex flex-col items-center justify-center p-6 text-center cursor-pointer transition-all duration-200 hover:bg-white hover:border-[#C84662] group"
     >
-      <div className="w-[44px] h-[44px] rounded-full bg-[#C84662] flex items-center justify-center text-white mb-3.5 shadow-sm group-hover:scale-110 transition-transform">
-        <Plus className="w-5 h-5 stroke-[2.5]" />
+      <div className="w-10 h-10 rounded-full bg-[#FDF2F4] text-[#C84662] group-hover:bg-[#C84662] group-hover:text-white flex items-center justify-center mb-3 transition-colors duration-200">
+        <Plus className="w-5 h-5 stroke-[2.3]" />
       </div>
 
       <span className="text-[16px] font-bold text-[#1F1A24] tracking-tight">

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { getLocalDateInputValue } from '@/utils/dateTime';
 import {
   AlertCircle,
   Car,
@@ -181,7 +182,7 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
   isSubmitting = false,
 }) => {
   const isEditMode = Boolean(initialExpense);
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getLocalDateInputValue();
 
   const roster: ExpenseMemberOption[] = useMemo(() => {
     if (members && members.length > 0) return members;

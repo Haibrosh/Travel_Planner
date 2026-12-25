@@ -1,4 +1,5 @@
 import axiosClient from './axiosClient';
+import { getLocalDateInputValue } from '@/utils/dateTime';
 
 export type BackendExpenseCategory =
   | 'FOOD'
@@ -187,7 +188,7 @@ export function normalizeExpenseDto(raw: Record<string, unknown>): ExpenseRespon
     splitMethod: String(raw.splitMethod ?? 'EQUAL'),
     expenseDate: raw.expenseDate
       ? String(raw.expenseDate)
-      : new Date().toISOString().split('T')[0],
+      : getLocalDateInputValue(),
     notes: raw.notes !== undefined && raw.notes !== null ? String(raw.notes) : null,
     splits: rawSplits.map((s) => ({
       splitId: s.splitId !== undefined ? Number(s.splitId) : undefined,

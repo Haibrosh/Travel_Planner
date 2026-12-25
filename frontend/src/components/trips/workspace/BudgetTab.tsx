@@ -24,6 +24,7 @@ import {
 } from '@/hooks/useBudget';
 import { useCollaboratorsQuery } from '@/hooks/useCollaborators';
 import { useAuthStore } from '@/store/useAuthStore';
+import { parseServerTimestamp } from '@/utils/dateTime';
 
 interface BudgetTabProps {
   trip: TripResponse;
@@ -39,8 +40,8 @@ function extractErrorMessage(err: unknown, fallback: string): string {
 
 function formatSettledAt(isoStr?: string | null): string {
   if (!isoStr) return 'Vừa xong';
-  const parsed = new Date(isoStr);
-  if (Number.isNaN(parsed.getTime())) return isoStr;
+  const parsed = parseServerTimestamp(isoStr);
+  if (!parsed) return isoStr;
   return parsed.toLocaleString('vi-VN', {
     hour: '2-digit',
     minute: '2-digit',

@@ -4,6 +4,7 @@ import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { authService } from '@/services/auth.service';
+import BrandLogo from '@/components/layout/BrandLogo';
 import type { RegisterRequest } from '@/types/auth';
 
 interface RegisterFormData extends RegisterRequest {
@@ -74,30 +75,10 @@ function RegisterForm() {
 
   return (
     <div className="bg-white rounded-[22px] border border-[#EFE7E9] shadow-sm p-8">
-      {/* Header với Logo TravelSync */}
+      {/* Header với Logo Travel Planner */}
       <div className="text-center mb-7">
-        <Link href="/" className="inline-flex items-center gap-2.5 group">
-          <div className="w-10 h-10 rounded-[11px] bg-[#C84662] group-hover:bg-[#AD354F] transition-colors flex items-center justify-center shadow-xs">
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 20 20"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              className="text-white"
-            >
-              <path
-                d="M3.5 10.5L16.5 4.5L10.5 16.5L9.2 11.8L3.5 10.5Z"
-                stroke="currentColor"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </div>
-          <span className="text-2xl font-extrabold tracking-tight text-[#1F1A24]">
-            TravelSync
-          </span>
+        <Link href="/" className="inline-flex items-center group">
+          <BrandLogo size="lg" />
         </Link>
         <h1 className="mt-4 text-xl font-extrabold text-[#1F1A24]">
           Tạo tài khoản mới

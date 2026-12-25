@@ -1040,48 +1040,60 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
             )}
           </div>
 
-          {/* Chi tiêu theo danh mục */}
-          <div className="pastel-shadow rounded-2xl border border-[#EFE7E9] bg-white p-4 sm:p-5 space-y-3.5">
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#5A5263]">
-              Chi tiêu theo danh mục
-            </h3>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {CATEGORIES.map((cat) => {
-                const catTotal = categoryTotals[cat];
-                const ratio =
-                  totalSpent > 0
-                    ? Math.round((catTotal / totalSpent) * 100)
-                    : 0;
-                return (
-                  <div
-                    key={cat}
-                    className="rounded-xl border border-[#EFE7E9] bg-[#FCF8F9]/60 p-3 space-y-2 min-w-0"
-                  >
-                    <div className="flex items-center justify-between gap-2 text-sm">
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#1F1A24] truncate">
-                        <span className="text-[#5A5263]">
-                          {CATEGORY_META[cat].icon}
-                        </span>
-                        <span className="truncate">{cat}</span>
-                      </span>
-                      <span className="font-extrabold text-[#1F1A24] tabular-nums shrink-0">
-                        {formatVND(catTotal)}
-                      </span>
-                    </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#F2C0BD]/30">
-                      <div
-                        className={`h-full rounded-full ${CATEGORY_META[cat].bar} transition-all duration-300`}
-                        style={{ width: `${ratio}%` }}
-                      />
-                    </div>
-                    <p className="text-xs text-[#5A5263] tabular-nums">
-                      {ratio}% tổng chi
-                    </p>
-                  </div>
-                );
-              })}
+          {/* Lịch sử thanh toán (đưa sang cột rộng để hiển thị đầy đủ tên thành viên) */}
+          <div className="pastel-shadow rounded-2xl border border-[#EFE7E9] bg-white p-4 sm:p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <History className="w-4 h-4 text-[#5A5263]" />
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#1F1A24]">
+                  Lịch sử thanh toán ({activeSettlements.length})
+                </h3>
+              </div>
             </div>
+
+            {activeSettlements.length === 0 ? (
+              <p className="text-sm text-[#5A5263] py-4 text-center">
+                Chưa có giao dịch xác nhận thanh toán nào.
+              </p>
+            ) : (
+              <div className="space-y-2 max-h-80 overflow-y-auto custom-scrollbar">
+                {activeSettlements.map((s) => (
+                  <div
+                    key={s.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-[#EFE7E9] bg-[#FCF8F9] px-4 py-3 text-sm"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-[#1F1A24] break-words leading-snug">
+                        <span className="text-[#BE123C]">@{s.from}</span>
+                        <span className="mx-1.5 text-[#5A5263]">→</span>
+                        <span className="text-[#1F7A63]">@{s.to}</span>
+                      </p>
+                      <p className="text-xs text-[#5A5263] flex items-center gap-1 mt-1 tabular-nums">
+                        <Clock className="w-3 h-3 shrink-0" />
+                        <span>{s.settledAt}</span>
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-1.5 sm:pt-0 border-t sm:border-t-0 border-[#EFE7E9]/70">
+                      <span className="font-extrabold text-[#1F7A63] tabular-nums">
+                        {formatVND(s.amount)}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={isSubmittingSettlement}
+                        onClick={() => {
+                          void handleRemoveSettlement(s.id);
+                        }}
+                        title="Hoàn tác xác nhận thanh toán"
+                        aria-label="Hoàn tác xác nhận thanh toán"
+                        className="rounded-md p-1.5 text-[#5A5263] hover:bg-rose-50 hover:text-[#BE123C] cursor-pointer disabled:opacity-50"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -1120,24 +1132,27 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                       key={`${t.from}-${t.to}-${idx}`}
                       className="rounded-xl border border-[#EFE7E9] bg-[#FCF8F9] p-3 space-y-2.5"
                     >
-                      <div className="flex items-center justify-between gap-2 text-sm">
-                        <div className="flex items-center gap-1.5 font-bold min-w-0">
+                      <div className="space-y-1.5">
+                        <div className="flex items-start gap-2 text-sm font-bold min-w-0">
                           <span
-                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${getAvatarClass(fromIdx)}`}
+                            className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${getAvatarClass(fromIdx)}`}
                           >
                             {getInitials(t.from)}
                           </span>
-                          <span className="truncate text-[#BE123C]">
-                            @{t.from}
+                          <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug break-words">
+                            <span className="text-[#BE123C]">@{t.from}</span>
+                            <ArrowRight className="w-3.5 h-3.5 text-[#5A5263] shrink-0" />
+                            <span className="text-[#1F7A63]">@{t.to}</span>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between pl-8">
+                          <span className="text-xs font-medium text-[#5A5263]">
+                            Cần chuyển
                           </span>
-                          <ArrowRight className="w-3.5 h-3.5 text-[#5A5263] shrink-0" />
-                          <span className="truncate text-[#1F7A63]">
-                            @{t.to}
+                          <span className="text-sm font-extrabold text-[#1F1A24] tabular-nums">
+                            {formatVND(t.amount)}
                           </span>
                         </div>
-                        <span className="font-extrabold text-[#1F1A24] tabular-nums shrink-0">
-                          {formatVND(t.amount)}
-                        </span>
                       </div>
 
                       <button
@@ -1206,55 +1221,48 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
             </div>
           </div>
 
-          {/* Lịch sử thanh toán */}
-          <div className="pastel-shadow rounded-2xl border border-[#EFE7E9] bg-white p-4 sm:p-5 space-y-3">
-            <div className="flex items-center gap-2">
-              <History className="w-4 h-4 text-[#5A5263]" />
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#1F1A24]">
-                Lịch sử thanh toán ({activeSettlements.length})
-              </h3>
-            </div>
+          {/* Chi tiêu theo danh mục (đưa sang cột phải, xếp dọc gọn gàng dễ so sánh) */}
+          <div className="pastel-shadow rounded-2xl border border-[#EFE7E9] bg-white p-4 sm:p-5 space-y-3.5">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#5A5263]">
+              Chi tiêu theo danh mục
+            </h3>
 
-            {activeSettlements.length === 0 ? (
-              <p className="text-sm text-[#5A5263] py-3 text-center">
-                Chưa có giao dịch xác nhận thanh toán nào.
-              </p>
-            ) : (
-              <div className="space-y-2 max-h-64 overflow-y-auto custom-scrollbar">
-                {activeSettlements.map((s) => (
+            <div className="space-y-2.5">
+              {CATEGORIES.map((cat) => {
+                const catTotal = categoryTotals[cat];
+                const ratio =
+                  totalSpent > 0
+                    ? Math.round((catTotal / totalSpent) * 100)
+                    : 0;
+                return (
                   <div
-                    key={s.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-[#EFE7E9] bg-[#FCF8F9] px-3 py-2.5 text-sm"
+                    key={cat}
+                    className="rounded-xl border border-[#EFE7E9] bg-[#FCF8F9]/60 p-3 space-y-2 min-w-0"
                   >
-                    <div className="min-w-0">
-                      <p className="font-semibold text-[#1F1A24] truncate">
-                        @{s.from} → @{s.to}
-                      </p>
-                      <p className="text-xs text-[#5A5263] flex items-center gap-1 mt-0.5">
-                        <Clock className="w-3 h-3" />
-                        <span>{s.settledAt}</span>
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="font-extrabold text-[#1F7A63] tabular-nums">
-                        {formatVND(s.amount)}
+                    <div className="flex items-center justify-between gap-2 text-sm">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#1F1A24] truncate">
+                        <span className="text-[#5A5263]">
+                          {CATEGORY_META[cat].icon}
+                        </span>
+                        <span className="truncate">{cat}</span>
                       </span>
-                      <button
-                        type="button"
-                        disabled={isSubmittingSettlement}
-                        onClick={() => {
-                          void handleRemoveSettlement(s.id);
-                        }}
-                        title="Hoàn tác xác nhận thanh toán"
-                        className="rounded-md p-1 text-[#5A5263] hover:bg-rose-50 hover:text-[#BE123C] cursor-pointer disabled:opacity-50"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
+                      <span className="font-extrabold text-[#1F1A24] tabular-nums shrink-0">
+                        {formatVND(catTotal)}
+                      </span>
                     </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#F2C0BD]/30">
+                      <div
+                        className={`h-full rounded-full ${CATEGORY_META[cat].bar} transition-all duration-300`}
+                        style={{ width: `${ratio}%` }}
+                      />
+                    </div>
+                    <p className="text-xs text-[#5A5263] tabular-nums">
+                      {ratio}% tổng chi
+                    </p>
                   </div>
-                ))}
-              </div>
-            )}
+                );
+              })}
+            </div>
           </div>
         </aside>
       </div>

@@ -16,6 +16,10 @@
   --soft-mint: #BBDDCE;
   --card-border: #EFE7E9;
   --font-be-vietnam: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.76, 0, 0.24, 1);
+  --ease-soft: cubic-bezier(0.33, 1, 0.68, 1);
 }
 
 @theme inline {
@@ -134,4 +138,98 @@ body {
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* --- Landing Page Scroll & Entrance Choreography (respects prefers-reduced-motion) --- */
+.tp-line-mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.1em;
+  margin-bottom: -0.1em;
+}
+
+.tp-line-inner {
+  display: block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tp-hero-ready .tp-line-inner {
+    transform: translateY(108%);
+    animation: tp-line-rise 820ms var(--ease-expo) forwards;
+    animation-delay: calc(80ms + var(--line-idx, 0) * 95ms);
+  }
+
+  .tp-hero-ready .tp-hero-enter {
+    opacity: 0;
+    transform: translateY(16px);
+    animation: tp-fade-rise 640ms var(--ease-out) forwards;
+    animation-delay: var(--enter-delay, 260ms);
+  }
+
+  .tp-reveal-armed[data-reveal="pending"] {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+
+  .tp-reveal-armed[data-reveal="visible"] {
+    opacity: 1;
+    transform: translateY(0);
+    transition:
+      opacity 720ms var(--ease-out) var(--reveal-delay, 0ms),
+      transform 880ms var(--ease-expo) var(--reveal-delay, 0ms);
+  }
+
+  .tp-shutter-armed[data-reveal="pending"] {
+    clip-path: inset(8% 4% 8% 4% round 20px);
+    opacity: 0.75;
+  }
+
+  .tp-shutter-armed[data-reveal="visible"] {
+    clip-path: inset(0% 0% 0% 0% round 20px);
+    opacity: 1;
+    transition:
+      clip-path 1050ms var(--ease-in-out),
+      opacity 650ms var(--ease-out);
+  }
+
+  .tp-shutter-armed[data-reveal="pending"] .tp-shutter-img {
+    transform: scale(1.09);
+  }
+
+  .tp-shutter-armed[data-reveal="visible"] .tp-shutter-img {
+    transform: scale(1);
+    transition: transform 1350ms var(--ease-soft);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .tp-scroll-drift {
+      animation: tp-parallax-drift linear both;
+      animation-timeline: view();
+      animation-range: entry 0% exit 100%;
+    }
+  }
+}
+
+@keyframes tp-line-rise {
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes tp-fade-rise {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tp-parallax-drift {
+  from {
+    transform: scale(1.07) translateY(-2.5%);
+  }
+  to {
+    transform: scale(1.07) translateY(2.5%);
+  }
 }
