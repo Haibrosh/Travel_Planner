@@ -33,4 +33,7 @@ public class TripRequest {
 
     @DecimalMin(value = "0", message = "Ngân sách dự kiến không được âm")
     private BigDecimal budget;
+
+    // Trạng thái chuyến đi (tùy chọn): 'PLANNING' hoặc 'COMPLETED'
+    private String status;
 }
