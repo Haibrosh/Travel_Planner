@@ -76,7 +76,7 @@ export const ExplorePagination: React.FC<ExplorePaginationProps> = ({
           type="button"
           disabled={safeCurrentPage === 1}
           onClick={() => handleSelectPage(safeCurrentPage - 1)}
-          className="px-3.5 h-9 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1 cursor-pointer shadow-xs"
+          className="px-3.5 h-9 rounded-xl border border-[#EFE7E9] text-xs font-bold text-[#5A5263] bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1 cursor-pointer shadow-xs"
         >
           <ChevronLeft className="w-4 h-4" />
           <span>Trước</span>
@@ -104,8 +104,8 @@ export const ExplorePagination: React.FC<ExplorePaginationProps> = ({
               aria-current={isActive ? 'page' : undefined}
               className={`min-w-9 h-9 px-2.5 rounded-xl text-xs font-extrabold tabular-nums transition-all cursor-pointer shadow-xs ${
                 isActive
-                  ? 'bg-[#0F766E] text-white border border-[#0F766E]'
-                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 hover:border-teal-400'
+                  ? 'bg-[#C84662] text-white border border-[#C84662]'
+                  : 'bg-white border border-[#EFE7E9] text-[#5A5263] hover:bg-slate-100 hover:border-[#E3919F]'
               }`}
             >
               {token.toLocaleString('vi-VN')}
@@ -117,16 +117,16 @@ export const ExplorePagination: React.FC<ExplorePaginationProps> = ({
           type="button"
           disabled={safeCurrentPage === safeTotalPages}
           onClick={() => handleSelectPage(safeCurrentPage + 1)}
-          className="px-3.5 h-9 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1 cursor-pointer shadow-xs"
+          className="px-3.5 h-9 rounded-xl border border-[#EFE7E9] text-xs font-bold text-[#5A5263] bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1 cursor-pointer shadow-xs"
         >
           <span>Sau</span>
           <ChevronRight className="w-4 h-4" />
         </button>
       </div>
 
-      <p className="text-xs font-semibold text-slate-500 tabular-nums">
+      <p className="text-xs font-semibold text-[#5A5263] tabular-nums">
         Trang{' '}
-        <span className="font-extrabold text-[#0F172A]">
+        <span className="font-extrabold text-[#1F1A24]">
           {safeCurrentPage.toLocaleString('vi-VN')}
         </span>{' '}
         / {safeTotalPages.toLocaleString('vi-VN')}

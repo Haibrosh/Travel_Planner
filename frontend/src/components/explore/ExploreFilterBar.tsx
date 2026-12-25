@@ -24,11 +24,11 @@ export const ExploreFilterBar: React.FC<ExploreFilterBarProps> = ({
   const [isProvinceOpen, setIsProvinceOpen] = useState<boolean>(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-const [prevSelectedProvince, setPrevSelectedProvince] = useState(selectedProvince);
-if (selectedProvince !== prevSelectedProvince) {
-  setPrevSelectedProvince(selectedProvince);
-  setProvinceInput(selectedProvince === '' ? '' : selectedProvince);
-}
+  const [prevSelectedProvince, setPrevSelectedProvince] = useState(selectedProvince);
+  if (selectedProvince !== prevSelectedProvince) {
+    setPrevSelectedProvince(selectedProvince);
+    setProvinceInput(selectedProvince === '' ? '' : selectedProvince);
+  }
 
   const filteredProvinces = provincesList.filter((p: string) =>
     p.toLowerCase().includes(provinceInput.toLowerCase())
@@ -45,17 +45,14 @@ if (selectedProvince !== prevSelectedProvince) {
   }, []);
 
   return (
-    <div
-      style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-      className="w-full max-w-[800px] min-w-0 mx-auto bg-white border border-[#64748B]/30 rounded-[12px] p-1.5 sm:p-2 flex flex-col md:flex-row items-center gap-1 shadow-2xs relative"
-    >
+    <div className="relative flex w-full max-w-3xl min-w-0 mx-auto flex-col rounded-xl border border-[#EFE7E9] bg-white/95 p-1.5 shadow-sm transition focus-within:border-[#E3919F] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#C84662]/15 md:flex-row md:items-center md:gap-1">
       {/* 1. Phần chọn/tìm Tỉnh Thành */}
       <div
-        className="relative w-full md:w-[40%] min-w-0 h-[42px] px-3 flex items-center justify-between"
+        className="relative flex h-11 w-full min-w-0 items-center justify-between px-3 md:w-[38%]"
         ref={dropdownRef}
       >
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <MapPin className="w-4 h-4 text-[#14B8A6] shrink-0 stroke-[2]" />
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <MapPin className="w-4 h-4 text-[#C84662] shrink-0 stroke-[2]" />
           <input
             type="text"
             value={provinceInput}
@@ -65,48 +62,64 @@ if (selectedProvince !== prevSelectedProvince) {
             }}
             onClick={() => setIsProvinceOpen(true)}
             placeholder="Chọn tỉnh thành"
-            style={{ fontSize: '15px', fontWeight: 400 }}
-            className="w-full min-w-0 text-[#0F172A] bg-transparent outline-none truncate placeholder-[#64748B] cursor-pointer"
+            className="w-full min-w-0 text-sm font-medium text-[#1F1A24] bg-transparent outline-none truncate placeholder:text-[#5A5263] cursor-pointer"
           />
         </div>
-        <div className="flex items-center gap-1 shrink-0 text-[#64748B] ml-1">
+        <div className="ml-1 flex shrink-0 items-center gap-1 text-[#5A5263]">
           {provinceInput && (
-            <X
-              className="w-3.5 h-3.5 hover:text-[#0F172A] cursor-pointer"
+            <button
+              type="button"
+              aria-label="Xóa tỉnh thành"
               onClick={(e: React.MouseEvent) => {
                 e.stopPropagation();
                 setProvinceInput('');
                 onSelectProvince('');
               }}
-            />
+              className="rounded p-0.5 hover:bg-[#FDF2F4] hover:text-[#C84662] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           )}
-          <ChevronDown
-            className="w-4 h-4 cursor-pointer stroke-[2]"
+          <button
+            type="button"
+            aria-label="Mở danh sách tỉnh thành"
             onClick={() => setIsProvinceOpen(!isProvinceOpen)}
-          />
+            className="rounded p-0.5 hover:text-[#1F1A24] cursor-pointer"
+          >
+            <ChevronDown className="w-4 h-4 stroke-[2]" />
+          </button>
         </div>
 
         {/* Dropdown danh sách tỉnh thành xổ xuống */}
         {isProvinceOpen && (
-          <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-xl shadow-xl border border-slate-200 max-h-60 overflow-y-auto z-50 p-1 custom-scrollbar">
+          <div className="custom-scrollbar absolute top-full left-0 right-0 mt-2 bg-white rounded-xl shadow-xl border border-[#EFE7E9] max-h-60 overflow-y-auto z-50 p-1.5">
             {filteredProvinces.length > 0 ? (
-              filteredProvinces.map((prov: string, idx: number) => (
-                <div
-                  key={idx}
-                  onClick={() => {
-                    const val = prov === 'Tất cả tỉnh thành' ? '' : prov;
-                    setProvinceInput(val);
-                    onSelectProvince(val);
-                    setIsProvinceOpen(false);
-                  }}
-                  style={{ fontSize: '14px', fontWeight: 400 }}
-                  className="px-3.5 py-2.5 text-[#0F172A] hover:bg-teal-50 hover:text-teal-700 rounded-lg cursor-pointer transition-colors"
-                >
-                  {prov}
-                </div>
-              ))
+              filteredProvinces.map((prov: string, idx: number) => {
+                const isAll = prov === 'Tất cả tỉnh thành';
+                const active = isAll
+                  ? selectedProvince === ''
+                  : selectedProvince.toLowerCase() === prov.toLowerCase();
+                return (
+                  <div
+                    key={idx}
+                    onClick={() => {
+                      const val = isAll ? '' : prov;
+                      setProvinceInput(val);
+                      onSelectProvince(val);
+                      setIsProvinceOpen(false);
+                    }}
+                    className={`px-3 py-2 text-sm rounded-lg cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[#FDF2F4] font-semibold text-[#C84662]'
+                        : 'text-[#1F1A24] hover:bg-[#F2C0BD]/25'
+                    }`}
+                  >
+                    {prov}
+                  </div>
+                );
+              })
             ) : (
-              <div className="px-3 py-3 text-sm text-slate-400 text-center font-medium">
+              <div className="px-3 py-3 text-sm text-[#5A5263] text-center font-medium">
                 Không tìm thấy tỉnh thành phù hợp
               </div>
             )}
@@ -115,18 +128,17 @@ if (selectedProvince !== prevSelectedProvince) {
       </div>
 
       {/* Đường phân cách giữa 2 phần */}
-      <div className="hidden md:block w-[1px] h-6 bg-[#64748B]/20 my-auto" />
+      <div className="hidden md:block w-px h-6 bg-[#EFE7E9] my-auto" />
 
-      {/* 2. Phần tìm kiếm từ khóa địa điểm (~60%) */}
-      <div className="relative w-full md:w-[60%] min-w-0 h-[42px] px-3 flex items-center">
-        <Search className="w-4 h-4 text-[#64748B] shrink-0 mr-2.5 stroke-[2]" />
+      {/* 2. Phần tìm kiếm từ khóa địa điểm (~62%) */}
+      <div className="relative flex h-11 w-full min-w-0 items-center px-3 md:w-[62%]">
+        <Search className="w-4 h-4 text-[#5A5263] shrink-0 mr-2.5 stroke-[2]" />
         <input
           type="text"
           value={searchQuery}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => onSearchChange(e.target.value)}
           placeholder="Tìm kiếm địa điểm, quán ăn, khách sạn..."
-          style={{ fontSize: '14px', fontWeight: 400 }}
-          className="w-full min-w-0 text-[#0F172A] bg-transparent outline-none truncate placeholder-[#64748B]"
+          className="w-full min-w-0 text-sm text-[#1F1A24] bg-transparent outline-none truncate placeholder:text-[#5A5263]"
         />
       </div>
     </div>

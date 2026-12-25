@@ -3,11 +3,15 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
-  ImagePlus,
+  Car,
+  Hotel,
+  Minus,
+  Plus,
   Receipt,
-  Trash2,
-  Users,
-  User,
+  ShoppingBag,
+  Sparkles,
+  Ticket,
+  Utensils,
   X,
 } from 'lucide-react';
 import type { ExpenseItem } from '@/components/cards/TotalExpenseCard';
@@ -70,14 +74,47 @@ export interface AddExpenseModalProps {
   isSubmitting?: boolean;
 }
 
-const CATEGORIES: ExpenseCategory[] = [
-  'Ăn uống',
-  'Di chuyển',
-  'Vé tham quan',
-  'Khách sạn',
-  'Mua sắm',
-  'Hoạt động khác',
+const CATEGORY_OPTIONS: {
+  id: ExpenseCategory;
+  icon: React.FC<{ className?: string }>;
+}[] = [
+  { id: 'Ăn uống', icon: Utensils },
+  { id: 'Di chuyển', icon: Car },
+  { id: 'Vé tham quan', icon: Ticket },
+  { id: 'Khách sạn', icon: Hotel },
+  { id: 'Mua sắm', icon: ShoppingBag },
+  { id: 'Hoạt động khác', icon: Sparkles },
 ];
+
+const PASTEL_AVATARS = [
+  'bg-[#C84662] text-white',
+  'bg-[#1F7A63] text-white',
+  'bg-[#F2C0BD] text-[#7A2334] ring-1 ring-[#E3919F]/60',
+  'bg-[#E9F6CE] text-[#3F6212] ring-1 ring-[#C6DD94]',
+];
+
+function getAvatarClass(index: number): string {
+  return PASTEL_AVATARS[Math.abs(index) % PASTEL_AVATARS.length];
+}
+
+function getInitials(name: string): string {
+  const cleaned = name.trim().replace(/^@/, '');
+  if (!cleaned) return '?';
+  const parts = cleaned.split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[parts.length - 2][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function formatDots(num: number): string {
+  return Math.max(0, Math.round(num))
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+function parseDigits(raw: string): string {
+  const digits = raw.replace(/[^\d]/g, '');
+  return digits ? String(parseInt(digits, 10)) : '';
+}
 
 function normalizeModalCategory(raw?: string): ExpenseCategory {
   if (!raw) return 'Ăn uống';
@@ -192,8 +229,11 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
     initialExpense?.expenseDate ?? todayStr
   );
   const [notes, setNotes] = useState<string>(initialExpense?.notes ?? '');
+  const [showNote, setShowNote] = useState<boolean>(
+    Boolean(initialExpense?.notes && initialExpense.notes.trim())
+  );
 
-  // Người trả: 1 người hoặc nhiều người hoặc chưa trả
+  // Người trả: 1 người / nhiều người / chưa trả
   const hasMultipleInitialPayers = Boolean(
     initialExpense?.payers && initialExpense.payers.length > 1
   );
@@ -224,7 +264,7 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
     return map;
   });
 
-  // Chia tiền: EQUAL hoặc CUSTOM
+  // Chia tiền: EQUAL / CUSTOM
   const [splitMode, setSplitMode] = useState<SplitMode>(
     initialExpense?.splitMethod === 'CUSTOM' ? 'CUSTOM' : 'EQUAL'
   );
@@ -252,14 +292,6 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
     });
     return map;
   });
-
-  // Đính kèm ảnh hóa đơn
-  const [receiptUrl, setReceiptUrl] = useState<string | null>(
-    initialExpense?.receiptUrl ?? null
-  );
-  const [receiptName, setReceiptName] = useState<string | null>(
-    initialExpense?.receiptName ?? null
-  );
 
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [localPending, setLocalPending] = useState<boolean>(false);
@@ -297,25 +329,6 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
       }
       return [...prev, username];
     });
-  };
-
-  const handleReceiptChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setSubmitError('Vui lòng chọn file ảnh hóa đơn hợp lệ (JPG, PNG, WEBP).');
-      e.target.value = '';
-      return;
-    }
-    setSubmitError(null);
-    setReceiptUrl(URL.createObjectURL(file));
-    setReceiptName(file.name);
-    e.target.value = '';
-  };
-
-  const handleRemoveReceipt = () => {
-    setReceiptUrl(null);
-    setReceiptName(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -361,7 +374,7 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
       }
       if (multiPayerSum !== numericAmount) {
         setSubmitError(
-          `Tổng số tiền các người trả (${multiPayerSum.toLocaleString('vi-VN')}đ) chưa khớp tổng khoản chi (${numericAmount.toLocaleString('vi-VN')}đ).`
+          `Tổng số tiền các người trả (${formatDots(multiPayerSum)} đ) chưa khớp tổng khoản chi (${formatDots(numericAmount)} đ).`
         );
         return;
       }
@@ -386,7 +399,7 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
     if (splitMode === 'CUSTOM') {
       if (customSplitSum !== numericAmount) {
         setSubmitError(
-          `Tổng tiền chia tùy chỉnh (${customSplitSum.toLocaleString('vi-VN')}đ) chưa khớp tổng khoản chi (${numericAmount.toLocaleString('vi-VN')}đ).`
+          `Tổng tiền chia tùy chỉnh (${formatDots(customSplitSum)} đ) chưa khớp tổng khoản chi (${formatDots(numericAmount)} đ).`
         );
         return;
       }
@@ -421,8 +434,6 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
       splitMethod: splitMode,
       payers: payersList,
       splits: splitsDetail,
-      receiptUrl,
-      receiptName,
       unpaid: isUnpaid,
       expenseDate: expenseDate || todayStr,
       notes: notes.trim() ? notes.trim() : null,
@@ -451,42 +462,74 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
     }
   };
 
+  const splitDiff = numericAmount - customSplitSum;
+
   return (
     <div
-      style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-      className="w-full max-w-xl max-h-[90vh] overflow-y-auto custom-scrollbar rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150"
+      onClick={(e) => e.stopPropagation()}
+      className="relative flex w-full max-w-xl max-h-[92vh] flex-col overflow-hidden rounded-2xl border border-[#EFE7E9] bg-white shadow-2xl animate-in zoom-in-95 duration-150"
     >
-      <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+      {/* Mesh Pastel Header */}
+      <div className="mesh-modal-head flex items-center justify-between border-b border-[#EFE7E9] px-5 py-3.5">
         <div>
-          <h3 className="text-base font-extrabold text-[#0F172A]">
+          <h3 className="text-base font-extrabold text-[#1F1A24]">
             {isEditMode ? 'Chỉnh sửa khoản chi' : 'Thêm khoản chi mới'}
           </h3>
-          <p className="text-[11px] text-slate-500 mt-0.5">
-            Chọn người trả, cách chia tiền và đính kèm ảnh hóa đơn
+          <p className="text-xs text-[#5A5263] mt-0.5">
+            Chọn người trả, cách chia tiền và ghi chú cho khoản chi
           </p>
         </div>
         <button
           type="button"
           onClick={onClose}
           disabled={busy}
-          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer disabled:opacity-50"
+          aria-label="Đóng"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-[#5A5263] transition hover:bg-white/80 hover:text-[#C84662] cursor-pointer disabled:opacity-50"
         >
-          <X className="w-4 h-4" />
+          <X className="w-5 h-5" />
         </button>
       </div>
 
-      {submitError && (
-        <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-semibold text-rose-700">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>{submitError}</span>
-        </div>
-      )}
+      {/* Scrollable Body */}
+      <form
+        id="add-expense-modal-form"
+        onSubmit={handleSubmit}
+        className="custom-scrollbar flex-1 space-y-4 overflow-y-auto px-5 py-4"
+      >
+        {submitError && (
+          <div className="flex items-start gap-2 rounded-xl border border-[#E3919F]/60 bg-[#F2C0BD]/30 px-3.5 py-2.5 text-sm font-medium text-[#9F1239]">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{submitError}</span>
+          </div>
+        )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Tên khoản chi & Danh mục */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="sm:col-span-2 space-y-1">
-            <label className="text-xs font-bold text-slate-700">
+        {/* Hero Amount Input */}
+        <div className="rounded-2xl border border-[#EFE7E9] bg-[#FCF8F9] px-4 py-3.5 text-center">
+          <label
+            htmlFor="expense-hero-amount"
+            className="block text-xs font-bold uppercase tracking-wider text-[#5A5263]"
+          >
+            Tổng số tiền
+          </label>
+          <div className="mt-1 flex items-baseline justify-center gap-2">
+            <input
+              id="expense-hero-amount"
+              type="text"
+              inputMode="numeric"
+              disabled={busy}
+              value={numericAmount > 0 ? formatDots(numericAmount) : ''}
+              onChange={(e) => setAmount(parseDigits(e.target.value))}
+              placeholder="200.000"
+              className="w-48 bg-transparent text-center text-[28px] font-extrabold tracking-tight text-[#1F1A24] tabular-nums outline-none placeholder:text-slate-300"
+            />
+            <span className="text-base font-extrabold text-[#C84662]">VNĐ</span>
+          </div>
+        </div>
+
+        {/* Tên khoản chi & Ngày chi tiêu */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="sm:col-span-2">
+            <label className="mb-1.5 block text-sm font-semibold text-[#1F1A24]">
               Tên khoản chi
             </label>
             <input
@@ -495,49 +538,13 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
               disabled={busy}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="VD: Ăn tối hải sản, Vé cáp treo, Mua quà..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-900 focus:border-[#14B8A6] focus:bg-white focus:outline-none"
+              placeholder="VD: Ăn tối hải sản, Vé cáp treo..."
+              className="w-full rounded-xl bg-[#FCF8F9] px-3.5 py-2.5 text-[15px] text-[#1F1A24] placeholder:text-[#5A5263]/80 outline-none ring-1 ring-[#EFE7E9] transition focus:bg-white focus:ring-2 focus:ring-[#C84662]/30"
             />
           </div>
 
-          <div className="space-y-1">
-            <label className="text-xs font-bold text-slate-700">Danh mục</label>
-            <select
-              disabled={busy}
-              value={category}
-              onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900 focus:border-[#14B8A6] focus:bg-white focus:outline-none"
-            >
-              {CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {/* Số tiền & Ngày chi tiêu */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <label className="text-xs font-bold text-slate-700">
-              Tổng số tiền (VND)
-            </label>
-            <input
-              type="number"
-              min={1}
-              step={1}
-              required
-              disabled={busy}
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="200000"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900 tabular-nums focus:border-[#14B8A6] focus:bg-white focus:outline-none"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-xs font-bold text-slate-700">
+          <div>
+            <label className="mb-1.5 block text-sm font-semibold text-[#1F1A24]">
               Ngày chi tiêu
             </label>
             <input
@@ -545,33 +552,61 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
               disabled={busy}
               value={expenseDate}
               onChange={(e) => setExpenseDate(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-900 tabular-nums focus:border-[#14B8A6] focus:bg-white focus:outline-none"
+              className="w-full rounded-xl bg-[#FCF8F9] px-3 py-2.5 text-sm font-medium text-[#1F1A24] tabular-nums outline-none ring-1 ring-[#EFE7E9] transition focus:bg-white focus:ring-2 focus:ring-[#C84662]/30"
             />
           </div>
         </div>
 
-        {/* WHO PAID: 1 người trả / Nhiều người trả */}
-        <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5 space-y-2.5">
+        {/* Danh mục dạng Icon Chips */}
+        <div>
+          <span className="mb-2 block text-sm font-semibold text-[#1F1A24]">
+            Danh mục
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {CATEGORY_OPTIONS.map((opt) => {
+              const Icon = opt.icon;
+              const active = category === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setCategory(opt.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition cursor-pointer ${
+                    active
+                      ? 'bg-[#C84662] text-white shadow-sm'
+                      : 'bg-[#FCF8F9] text-[#1F1A24] ring-1 ring-[#EFE7E9] hover:bg-[#FDF2F4] hover:text-[#C84662]'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  <span>{opt.id}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* WHO PAID: 1 người trả / Nhiều người trả / Chưa trả */}
+        <div className="space-y-3 rounded-xl border border-[#EFE7E9]/80 bg-[#FCF8F9] p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-extrabold text-slate-800">
+            <span className="text-sm font-bold text-[#1F1A24]">
               Ai là người trả?
             </span>
 
-            <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-[11px] font-bold">
+            <div className="inline-flex rounded-lg bg-white p-0.5 text-xs font-semibold ring-1 ring-[#EFE7E9]">
               <button
                 type="button"
                 onClick={() => {
                   setIsUnpaid(false);
                   setMultiPayerMode(false);
                 }}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 cursor-pointer transition-colors ${
+                className={`rounded-md px-2.5 py-1 cursor-pointer transition-colors ${
                   !multiPayerMode && !isUnpaid
-                    ? 'bg-[#0D9488] text-white'
-                    : 'text-slate-600 hover:bg-slate-100'
+                    ? 'bg-[#C84662] text-white'
+                    : 'text-[#5A5263] hover:text-[#1F1A24]'
                 }`}
               >
-                <User className="w-3 h-3" />
-                <span>1 người trả</span>
+                1 người trả
               </button>
               <button
                 type="button"
@@ -579,22 +614,21 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
                   setIsUnpaid(false);
                   setMultiPayerMode(true);
                 }}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 cursor-pointer transition-colors ${
+                className={`rounded-md px-2.5 py-1 cursor-pointer transition-colors ${
                   multiPayerMode && !isUnpaid
-                    ? 'bg-[#0D9488] text-white'
-                    : 'text-slate-600 hover:bg-slate-100'
+                    ? 'bg-[#C84662] text-white'
+                    : 'text-[#5A5263] hover:text-[#1F1A24]'
                 }`}
               >
-                <Users className="w-3 h-3" />
-                <span>Nhiều người trả</span>
+                Nhiều người trả
               </button>
               <button
                 type="button"
                 onClick={() => setIsUnpaid((prev) => !prev)}
-                className={`rounded-md px-2 py-1 cursor-pointer transition-colors ${
+                className={`rounded-md px-2.5 py-1 cursor-pointer transition-colors ${
                   isUnpaid
-                    ? 'bg-amber-600 text-white'
-                    : 'text-slate-500 hover:bg-slate-100'
+                    ? 'bg-[#E9F6CE] text-[#3F6212]'
+                    : 'text-[#5A5263] hover:text-[#1F1A24]'
                 }`}
               >
                 Chưa trả
@@ -602,22 +636,34 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
             </div>
           </div>
 
+          {isUnpaid && (
+            <p className="rounded-lg border border-[#D5E8A8] bg-[#E9F6CE]/55 px-3 py-2 text-sm font-medium text-[#3F6212]">
+              Khoản chi này sẽ được ghi nhận vào mục{' '}
+              <strong>Chưa rõ người trả</strong> cho đến khi cập nhật.
+            </p>
+          )}
+
           {!isUnpaid && !multiPayerMode && (
-            <div className="flex flex-wrap gap-1.5">
-              {roster.map((m) => {
+            <div className="flex flex-wrap gap-2">
+              {roster.map((m, idx) => {
                 const active = String(m.userId) === singlePayerUserId;
                 return (
                   <button
                     key={m.userId}
                     type="button"
                     onClick={() => setSinglePayerUserId(String(m.userId))}
-                    className={`rounded-full border px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm font-semibold transition cursor-pointer ${
                       active
-                        ? 'border-[#0D9488] bg-[#0D9488] text-white'
-                        : 'border-slate-200 bg-white text-slate-700 hover:border-teal-300'
+                        ? 'bg-[#C84662] text-white shadow-sm'
+                        : 'bg-white text-[#1F1A24] ring-1 ring-[#EFE7E9] hover:bg-[#FDF2F4] hover:text-[#C84662]'
                     }`}
                   >
-                    @{m.username}
+                    <span
+                      className={`flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ${getAvatarClass(idx)}`}
+                    >
+                      {getInitials(m.username)}
+                    </span>
+                    <span>@{m.username}</span>
                   </button>
                 );
               })}
@@ -626,40 +672,59 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
 
           {!isUnpaid && multiPayerMode && (
             <div className="space-y-2">
-              {roster.map((m) => (
-                <div
-                  key={m.userId}
-                  className="flex items-center justify-between gap-2 rounded-lg bg-white border border-slate-200/80 px-3 py-1.5"
-                >
-                  <span className="text-xs font-bold text-slate-800 truncate">
-                    @{m.username}
-                  </span>
-                  <input
-                    type="number"
-                    min={0}
-                    step={1}
-                    value={customPayerAmounts[m.username] ?? '0'}
-                    onChange={(e) =>
-                      setCustomPayerAmounts((prev) => ({
-                        ...prev,
-                        [m.username]: e.target.value,
-                      }))
-                    }
-                    className="w-24 sm:w-32 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-right text-xs font-bold text-slate-900 tabular-nums focus:border-[#14B8A6] focus:bg-white focus:outline-none"
-                  />
-                </div>
-              ))}
-              <div className="flex items-center justify-between text-[11px] font-bold px-1">
-                <span className="text-slate-500">Tổng đã nhập người trả:</span>
+              <div className="divide-y divide-[#EFE7E9]/80">
+                {roster.map((m, idx) => {
+                  const val = Math.max(
+                    0,
+                    Math.round(Number(customPayerAmounts[m.username]) || 0)
+                  );
+                  return (
+                    <div
+                      key={m.userId}
+                      className="flex items-center justify-between gap-2 py-2"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${getAvatarClass(idx)}`}
+                        >
+                          {getInitials(m.username)}
+                        </span>
+                        <span className="text-sm font-semibold text-[#1F1A24] truncate">
+                          @{m.username}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-[#EFE7E9] focus-within:ring-2 focus-within:ring-[#C84662]/30">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={val > 0 ? formatDots(val) : ''}
+                          placeholder="0"
+                          onChange={(e) =>
+                            setCustomPayerAmounts((prev) => ({
+                              ...prev,
+                              [m.username]: parseDigits(e.target.value) || '0',
+                            }))
+                          }
+                          className="w-24 bg-transparent text-right text-sm font-bold text-[#1F1A24] tabular-nums outline-none"
+                        />
+                        <span className="text-xs font-semibold text-[#5A5263]">
+                          đ
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="flex items-center justify-between border-t border-[#EFE7E9]/80 pt-2 text-xs font-bold">
+                <span className="text-[#5A5263]">Tổng đã nhập người trả:</span>
                 <span
-                  className={
+                  className={`tabular-nums ${
                     multiPayerSum === numericAmount
-                      ? 'text-emerald-700 tabular-nums'
-                      : 'text-amber-700 tabular-nums'
-                  }
+                      ? 'text-[#1F7A63]'
+                      : 'text-[#C84662]'
+                  }`}
                 >
-                  {multiPayerSum.toLocaleString('vi-VN')}đ /{' '}
-                  {numericAmount.toLocaleString('vi-VN')}đ
+                  {formatDots(multiPayerSum)} đ / {formatDots(numericAmount)} đ
                 </span>
               </div>
             </div>
@@ -667,20 +732,20 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
         </div>
 
         {/* SPLIT: Chia đều / Tùy chỉnh */}
-        <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5 space-y-2.5">
+        <div className="space-y-2.5 rounded-xl border border-[#EFE7E9]/80 bg-[#FCF8F9] p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-extrabold text-slate-800">
+            <span className="text-sm font-bold text-[#1F1A24]">
               Chia khoản chi cho ai?
             </span>
 
-            <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-[11px] font-bold">
+            <div className="inline-flex rounded-lg bg-white p-0.5 text-xs font-semibold ring-1 ring-[#EFE7E9]">
               <button
                 type="button"
                 onClick={() => setSplitMode('EQUAL')}
-                className={`rounded-md px-2.5 py-1 cursor-pointer transition-colors ${
+                className={`rounded-md px-3 py-1 cursor-pointer transition-colors ${
                   splitMode === 'EQUAL'
-                    ? 'bg-[#0D9488] text-white'
-                    : 'text-slate-600 hover:bg-slate-100'
+                    ? 'bg-[#C84662] text-white'
+                    : 'text-[#5A5263] hover:text-[#1F1A24]'
                 }`}
               >
                 Chia đều
@@ -699,10 +764,10 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
                   }
                   setSplitMode('CUSTOM');
                 }}
-                className={`rounded-md px-2.5 py-1 cursor-pointer transition-colors ${
+                className={`rounded-md px-3 py-1 cursor-pointer transition-colors ${
                   splitMode === 'CUSTOM'
-                    ? 'bg-[#0D9488] text-white'
-                    : 'text-slate-600 hover:bg-slate-100'
+                    ? 'bg-[#C84662] text-white'
+                    : 'text-[#5A5263] hover:text-[#1F1A24]'
                 }`}
               >
                 Tùy chỉnh
@@ -710,8 +775,8 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            {roster.map((m) => {
+          <div className="divide-y divide-[#EFE7E9]/80">
+            {roster.map((m, idx) => {
               const checked = selectedSplitUsernames.includes(m.username);
               const shareVal =
                 splitMode === 'EQUAL'
@@ -726,42 +791,57 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
               return (
                 <div
                   key={m.userId}
-                  onClick={() => handleToggleSplitMember(m.username)}
-                  className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 transition-colors cursor-pointer ${
-                    checked
-                      ? 'border-[#14B8A6] bg-teal-50/40'
-                      : 'border-slate-200/70 bg-white/60 opacity-65'
-                  }`}
+                  className="flex items-center justify-between gap-3 py-2.5"
                 >
-                  <div className="flex items-center gap-2.5 text-xs font-bold text-slate-800 select-none">
+                  <label className="flex flex-1 cursor-pointer items-center gap-2.5 min-w-0 select-none">
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => handleToggleSplitMember(m.username)}
-                      onClick={(e) => e.stopPropagation()}
-                      className="h-4 w-4 rounded border-slate-300 accent-[#0D9488] focus:ring-[#14B8A6] cursor-pointer"
+                      className="h-[18px] w-[18px] cursor-pointer rounded accent-[#C84662]"
                     />
-                    <span>@{m.username}</span>
-                  </div>
+                    <span
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${getAvatarClass(idx)}`}
+                    >
+                      {getInitials(m.username)}
+                    </span>
+                    <div className="min-w-0">
+                      <div
+                        className={`text-sm font-semibold leading-tight truncate ${
+                          checked ? 'text-[#1F1A24]' : 'text-[#5A5263]'
+                        }`}
+                      >
+                        @{m.username}
+                      </div>
+                    </div>
+                  </label>
 
                   {splitMode === 'CUSTOM' && checked ? (
-                    <input
-                      type="number"
-                      min={0}
-                      step={1}
-                      value={customSplitAmounts[m.username] ?? '0'}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) =>
-                        setCustomSplitAmounts((prev) => ({
-                          ...prev,
-                          [m.username]: e.target.value,
-                        }))
-                      }
-                      className="w-32 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-right text-xs font-bold text-slate-900 tabular-nums focus:border-[#14B8A6] focus:outline-none"
-                    />
+                    <div className="flex items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-[#EFE7E9] focus-within:ring-2 focus-within:ring-[#C84662]/30">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={shareVal > 0 ? formatDots(shareVal) : ''}
+                        placeholder="0"
+                        onChange={(e) =>
+                          setCustomSplitAmounts((prev) => ({
+                            ...prev,
+                            [m.username]: parseDigits(e.target.value) || '0',
+                          }))
+                        }
+                        className="w-24 bg-transparent text-right text-sm font-bold text-[#1F1A24] tabular-nums outline-none"
+                      />
+                      <span className="text-xs font-semibold text-[#5A5263]">
+                        đ
+                      </span>
+                    </div>
                   ) : (
-                    <span className="text-xs font-extrabold text-[#0F766E] tabular-nums">
-                      {shareVal.toLocaleString('vi-VN')}đ
+                    <span
+                      className={`text-sm font-bold tabular-nums shrink-0 ${
+                        checked ? 'text-[#1F1A24]' : 'text-slate-400'
+                      }`}
+                    >
+                      {formatDots(shareVal)} đ
                     </span>
                   )}
                 </div>
@@ -769,104 +849,103 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
             })}
           </div>
 
-          {splitMode === 'CUSTOM' && (
-            <div className="flex items-center justify-between text-[11px] font-bold px-1">
-              <span className="text-slate-500">Tổng phần chia tùy chỉnh:</span>
-              <span
-                className={
-                  customSplitSum === numericAmount
-                    ? 'text-emerald-700 tabular-nums'
-                    : 'text-amber-700 tabular-nums'
-                }
-              >
-                {customSplitSum.toLocaleString('vi-VN')}đ /{' '}
-                {numericAmount.toLocaleString('vi-VN')}đ
-              </span>
+          <div className="flex items-center justify-between border-t border-[#EFE7E9]/80 pt-2.5 text-sm">
+            {splitMode === 'EQUAL' ? (
+              <>
+                <span className="text-[#5A5263]">
+                  Chia đều cho{' '}
+                  <strong className="text-[#1F1A24]">
+                    {selectedSplitUsernames.length} người
+                  </strong>
+                </span>
+                <span className="font-bold text-[#1F7A63] tabular-nums">
+                  {selectedSplitUsernames.length > 0
+                    ? `${formatDots(numericAmount / selectedSplitUsernames.length)} đ / người`
+                    : '0 đ'}
+                </span>
+              </>
+            ) : splitDiff === 0 ? (
+              <>
+                <span className="text-[#5A5263]">Tổng đã chia</span>
+                <span className="font-bold text-[#1F7A63] tabular-nums">
+                  Khớp {formatDots(customSplitSum)} đ
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="text-[#5A5263]">
+                  Tổng đã chia:{' '}
+                  <strong className="text-[#1F1A24]">
+                    {formatDots(customSplitSum)} đ
+                  </strong>
+                </span>
+                <span className="font-bold text-[#C84662] tabular-nums">
+                  {splitDiff > 0
+                    ? `Còn thiếu ${formatDots(splitDiff)} đ`
+                    : `Dư ${formatDots(Math.abs(splitDiff))} đ`}
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Ghi chú thu gọn */}
+        <div>
+          <button
+            type="button"
+            onClick={() => setShowNote((prev) => !prev)}
+            className="inline-flex items-center gap-1 text-sm font-semibold text-[#1F7A63] transition hover:underline cursor-pointer"
+          >
+            {showNote ? (
+              <Minus className="h-4 w-4" />
+            ) : (
+              <Plus className="h-4 w-4" />
+            )}
+            <span>{showNote ? 'Ẩn ghi chú' : 'Thêm ghi chú'}</span>
+          </button>
+
+          {showNote && (
+            <div className="mt-2">
+              <input
+                type="text"
+                disabled={busy}
+                autoFocus
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="VD: Hóa đơn quán cơm trưa, mã đặt vé..."
+                className="w-full rounded-xl bg-[#FCF8F9] px-3.5 py-2.5 text-sm text-[#1F1A24] placeholder:text-[#5A5263]/80 outline-none ring-1 ring-[#EFE7E9] transition focus:bg-white focus:ring-2 focus:ring-[#C84662]/30"
+              />
             </div>
           )}
         </div>
-
-        {/* Đính kèm ảnh hóa đơn & Ghi chú */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <label className="text-xs font-bold text-slate-700">
-              Ảnh hóa đơn (tùy chọn)
-            </label>
-            {receiptUrl ? (
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50/50 p-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <img
-                    src={receiptUrl}
-                    alt={receiptName || 'Hóa đơn'}
-                    className="h-9 w-9 rounded-lg object-cover border border-teal-200 shrink-0"
-                  />
-                  <span className="text-[11px] font-bold text-slate-800 truncate">
-                    {receiptName || 'Ảnh hóa đơn'}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleRemoveReceipt}
-                  title="Gỡ ảnh hóa đơn"
-                  className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ) : (
-              <label className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 hover:bg-teal-50/50 hover:border-teal-400 px-3 py-2 text-xs font-bold text-slate-600 hover:text-teal-700 transition-colors cursor-pointer">
-                <ImagePlus className="w-4 h-4" />
-                <span>Chọn ảnh hóa đơn</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleReceiptChange}
-                  className="hidden"
-                />
-              </label>
-            )}
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-xs font-bold text-slate-700">
-              Ghi chú (tùy chọn)
-            </label>
-            <input
-              type="text"
-              disabled={busy}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="VD: Hóa đơn quán cơm trưa..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-900 focus:border-[#14B8A6] focus:bg-white focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onClose}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
-          >
-            Hủy
-          </button>
-          <button
-            type="submit"
-            disabled={busy}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D9488] hover:bg-teal-700 px-4 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-60"
-          >
-            <Receipt className="w-3.5 h-3.5" />
-            <span>
-              {busy
-                ? 'Đang lưu...'
-                : isEditMode
-                  ? 'Lưu thay đổi'
-                  : 'Lưu khoản chi'}
-            </span>
-          </button>
-        </div>
       </form>
+
+      {/* Footer */}
+      <div className="flex items-center justify-end gap-2.5 border-t border-[#EFE7E9] bg-white px-5 py-3.5">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onClose}
+          className="rounded-xl px-4 py-2.5 text-sm font-semibold text-[#5A5263] transition hover:bg-[#FDF2F4] hover:text-[#C84662] cursor-pointer disabled:opacity-50"
+        >
+          Hủy
+        </button>
+        <button
+          type="submit"
+          form="add-expense-modal-form"
+          disabled={busy}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#C84662] hover:bg-[#AD354F] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition cursor-pointer disabled:opacity-60"
+        >
+          <Receipt className="w-4 h-4" />
+          <span>
+            {busy
+              ? 'Đang lưu...'
+              : isEditMode
+                ? 'Lưu thay đổi'
+                : 'Lưu khoản chi'}
+          </span>
+        </button>
+      </div>
     </div>
   );
 };
@@ -876,18 +955,23 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
   onClose,
   onAddExpense,
   onEditExpense,
-  initialExpense = null,
-  defaultPaidBy = 'Trưởng nhóm',
+  initialExpense,
+  defaultPaidBy = 'Bạn',
   defaultPaidByUserId = null,
   members,
   isSubmitting = false,
 }) => {
   if (!isOpen) return null;
 
+  const formKey = initialExpense ? `edit-${initialExpense.id}` : 'create-new';
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs animate-in fade-in duration-150">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F1A24]/45 p-4 backdrop-blur-sm animate-in fade-in duration-150"
+      onClick={onClose}
+    >
       <ExpenseModalForm
-        key={initialExpense ? `edit-${initialExpense.id}` : 'create-expense'}
+        key={formKey}
         onClose={onClose}
         onAddExpense={onAddExpense}
         onEditExpense={onEditExpense}

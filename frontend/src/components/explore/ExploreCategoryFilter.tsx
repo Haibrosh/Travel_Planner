@@ -29,7 +29,7 @@ export const ExploreCategoryFilter: React.FC<ExploreCategoryFilterProps> = ({
   onSelectCategory,
 }) => {
   return (
-    <div className="flex items-center justify-start sm:justify-center gap-2 sm:gap-3 overflow-x-auto py-2 px-1 sm:px-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+    <div className="flex w-full items-center justify-start sm:justify-center gap-2 overflow-x-auto pb-0.5 no-scrollbar">
       {categories.map((cat) => {
         const isActive = activeCategory === cat.id;
         return (
@@ -37,11 +37,10 @@ export const ExploreCategoryFilter: React.FC<ExploreCategoryFilterProps> = ({
             key={cat.id}
             type="button"
             onClick={() => onSelectCategory(cat.id)}
-            style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-            className={`px-4 py-2 sm:px-5 sm:py-2.5 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 shadow-xs flex-shrink-0 cursor-pointer ${
+            className={`shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold transition-all duration-200 cursor-pointer ${
               isActive
-                ? 'bg-[#14B8A6] text-white shadow-md shadow-teal-500/20'
-                : 'bg-[#E2E8F0]/60 text-[#334155] hover:bg-[#E2E8F0]'
+                ? 'bg-[#C84662] text-white shadow-sm'
+                : 'border border-[#EFE7E9] bg-white/90 text-[#1F1A24] hover:border-[#E3919F] hover:bg-[#FDF2F4] hover:text-[#C84662]'
             }`}
           >
             {cat.label}
