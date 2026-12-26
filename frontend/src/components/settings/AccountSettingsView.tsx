@@ -27,6 +27,7 @@ export interface ProfileUpdatePayload {
   username: string;
   email: string;
   avatarUrl?: string | null;
+  clearAvatar?: boolean;
 }
 
 export interface PasswordChangePayload {
@@ -80,6 +81,25 @@ const NAV_ITEMS: {
   },
 ];
 
+function extractApiErrorMessage(err: unknown, fallback: string): string {
+  if (err && typeof err === 'object') {
+    const maybeErr = err as {
+      userMessage?: string;
+      response?: { data?: { message?: string; errors?: Record<string, string> } };
+      message?: string;
+    };
+    if (maybeErr.userMessage) return maybeErr.userMessage;
+    const serverMsg = maybeErr.response?.data?.message;
+    if (serverMsg && typeof serverMsg === 'string') return serverMsg;
+    const fieldErrors = maybeErr.response?.data?.errors;
+    if (fieldErrors && typeof fieldErrors === 'object') {
+      const firstErr = Object.values(fieldErrors)[0];
+      if (firstErr) return firstErr;
+    }
+  }
+  return fallback;
+}
+
 export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
   user,
   initialSection = 'account',
@@ -92,23 +112,32 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
   const [activeSection, setActiveSection] =
     useState<SettingsSectionKey>(initialSection);
 
-  const [displayName, setDisplayName] = useState(user?.username ?? '');
+  const [displayName, setDisplayName] = useState(
+    user?.displayName || user?.username || ''
+  );
   const [username, setUsername] = useState(user?.username ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
-  const [prevUserKey, setPrevUserKey] = useState(
-    `${user?.username ?? ''}|${user?.email ?? ''}`
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(
+    user?.avatarUrl ?? null
   );
-  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  const [notifPrefs, setNotifPrefs] = useState<NotificationPrefsPayload>({
-    chatMessages: true,
-    budgetUpdates: true,
-    tripActivity: true,
-  });
+  const [notifPrefs, setNotifPrefs] = useState<NotificationPrefsPayload>(
+    user?.notificationPrefs ?? {
+      chatMessages: true,
+      budgetUpdates: true,
+      tripActivity: true,
+    }
+  );
+
+  const prefsKey = user?.notificationPrefs
+    ? `${user.notificationPrefs.chatMessages}-${user.notificationPrefs.budgetUpdates}-${user.notificationPrefs.tripActivity}`
+    : 'default';
+  const currentUserKey = `${user?.username ?? ''}|${user?.displayName ?? ''}|${user?.email ?? ''}|${user?.avatarUrl ?? ''}|${prefsKey}`;
+  const [prevUserKey, setPrevUserKey] = useState(currentUserKey);
 
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -120,12 +149,15 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const currentUserKey = `${user?.username ?? ''}|${user?.email ?? ''}`;
   if (currentUserKey !== prevUserKey) {
     setPrevUserKey(currentUserKey);
-    setDisplayName(user?.username ?? '');
+    setDisplayName(user?.displayName || user?.username || '');
     setUsername(user?.username ?? '');
     setEmail(user?.email ?? '');
+    setAvatarPreview(user?.avatarUrl ?? null);
+    if (user?.notificationPrefs) {
+      setNotifPrefs(user.notificationPrefs);
+    }
   }
 
   const initialLetter = (displayName || username || 'U')
@@ -149,10 +181,14 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
           setAvatarPreview(uploadedUrl.trim());
         }
         setFeedback({ type: 'success', text: 'Đã cập nhật ảnh đại diện.' });
-      } catch {
+      } catch (err) {
+        setAvatarPreview(user?.avatarUrl ?? null);
         setFeedback({
           type: 'error',
-          text: 'Không thể tải ảnh đại diện lên máy chủ.',
+          text: extractApiErrorMessage(
+            err,
+            'Không thể tải ảnh đại diện lên máy chủ.'
+          ),
         });
       } finally {
         setIsSaving(false);
@@ -180,16 +216,20 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
           username: username.trim(),
           email: email.trim(),
           avatarUrl: avatarPreview,
+          clearAvatar: avatarPreview === null && Boolean(user?.avatarUrl),
         });
       }
       setFeedback({
         type: 'success',
         text: 'Đã lưu thông tin tài khoản.',
       });
-    } catch {
+    } catch (err) {
       setFeedback({
         type: 'error',
-        text: 'Không thể lưu thông tin tài khoản.',
+        text: extractApiErrorMessage(
+          err,
+          'Không thể lưu thông tin tài khoản.'
+        ),
       });
     } finally {
       setIsSaving(false);
@@ -224,10 +264,13 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
       setNewPassword('');
       setConfirmPassword('');
       setFeedback({ type: 'success', text: 'Đã đổi mật khẩu thành công.' });
-    } catch {
+    } catch (err) {
       setFeedback({
         type: 'error',
-        text: 'Không thể đổi mật khẩu. Kiểm tra lại mật khẩu hiện tại.',
+        text: extractApiErrorMessage(
+          err,
+          'Không thể đổi mật khẩu. Kiểm tra lại mật khẩu hiện tại.'
+        ),
       });
     } finally {
       setIsSaving(false);
@@ -243,7 +286,15 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
       }
       setFeedback({
         type: 'success',
-        text: 'Đã lưu tùy chọn thông báo trên thiết bị.',
+        text: 'Đã lưu tùy chọn thông báo cho tài khoản.',
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: extractApiErrorMessage(
+          err,
+          'Không thể lưu tùy chọn thông báo.'
+        ),
       });
     } finally {
       setIsSaving(false);
@@ -251,11 +302,21 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
   };
 
   const handleConfirmDeleteAccount = async () => {
+    setFeedback(null);
     try {
       setIsDeleting(true);
       if (onDeleteAccount) {
         await onDeleteAccount();
       }
+    } catch (err) {
+      setIsDeleteModalOpen(false);
+      setFeedback({
+        type: 'error',
+        text: extractApiErrorMessage(
+          err,
+          'Không thể xóa tài khoản lúc này. Vui lòng thử lại.'
+        ),
+      });
     } finally {
       setIsDeleting(false);
     }
@@ -438,7 +499,7 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
                   Đổi mật khẩu
                 </h2>
                 <p className="text-xs text-[#5A5263] mt-0.5">
-                  Sẵn sàng nối API đổi mật khẩu khi Backend bổ sung endpoint.
+                  Sử dụng mật khẩu tối thiểu 6 ký tự để bảo vệ tài khoản của bạn.
                 </p>
               </div>
 

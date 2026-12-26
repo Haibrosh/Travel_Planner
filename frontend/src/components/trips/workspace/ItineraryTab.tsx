@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   DndContext,
   DragOverlay,
@@ -26,7 +26,9 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import {
   AlertCircle,
+  AlertTriangle,
   CalendarDays,
+  Car,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -52,7 +54,21 @@ import {
 } from '@/services/itinerary.service';
 import TripMapLoader from '@/components/map/TripMapLoader';
 import type { MapRouteGroup } from '@/components/map/TripRoute';
-import { isRoutePoint } from '@/utils/osrmRoute';
+import { isRoutePoint, type RoutePoint } from '@/utils/osrmRoute';
+import { buildGoogleMapsDayUrl } from '@/utils/googleMaps';
+import { useOsrmRoadLegs } from '@/hooks/useRoadLegs';
+import {
+  analyzeDaySchedule,
+  formatDurationVietnamese,
+  type ItineraryLegAnalysis,
+} from '@/utils/itinerarySchedule';
+import { useDayWeatherForecasts } from '@/hooks/useWeather';
+import {
+  buildWeatherGridKey,
+  resolveStopWeather,
+  type StopWeatherSnapshot,
+} from '@/services/weather.service';
+import { StopWeatherBadge } from '@/components/trip-workspace/WeatherBadge';
 import { ItineraryDayHeader } from '@/components/trip-workspace/ItineraryDayHeader';
 import {
   MapPlaceInfoCard,
@@ -190,6 +206,7 @@ interface SortableItineraryCardProps {
   daysList: { dayNum: number; dateLabel: string; rawDate: string }[];
   isSelected: boolean;
   isSavingUpdate: boolean;
+  stopWeather?: StopWeatherSnapshot | null;
   isPhotoFailed?: boolean;
   onPhotoError?: (url?: string | null) => void;
   onSelectPlace: (placeId: string) => void;
@@ -211,6 +228,7 @@ function SortableItineraryCard({
   daysList,
   isSelected,
   isSavingUpdate,
+  stopWeather = null,
   isPhotoFailed = false,
   onPhotoError,
   onSelectPlace,
@@ -482,6 +500,8 @@ function SortableItineraryCard({
               </button>
             )
           )}
+
+          <StopWeatherBadge snapshot={stopWeather} />
         </div>
 
         {place.address && (
@@ -635,6 +655,9 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
   const [poolSearch, setPoolSearch] = useState('');
   const [debouncedPoolSearch, setDebouncedPoolSearch] = useState('');
   const [poolCategory, setPoolCategory] = useState<string>('all');
+  const [poolProvince, setPoolProvince] = useState<string>(
+    () => trip.provinceCode || 'ALL'
+  );
   const [activeDragItemId, setActiveDragItemId] = useState<number | null>(null);
   const [failedPhotoUrls, setFailedPhotoUrls] = useState<Record<string, boolean>>({});
   const [isFilteredByMap, setIsFilteredByMap] = useState<boolean>(true);
@@ -739,9 +762,37 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
   const reorderMutation = useReorderItineraryMutation(trip.tripId);
   const optimizeRouteMutation = useOptimizeDayRouteMutation(trip.tripId);
 
-  // 2. Lấy danh sách địa điểm gợi ý từ places_v2 theo tỉnh của chuyến đi cho Pool
+  // Danh sách các tỉnh trong hành trình (hỗ trợ cả đơn tỉnh & liên tỉnh)
+  const tripProvinceTabs = useMemo(() => {
+    if (trip.destinations && trip.destinations.length > 0) {
+      return trip.destinations.map((d) => ({
+        provinceCode: d.provinceCode,
+        name: d.name,
+      }));
+    }
+    if (trip.provinceCode) {
+      return [
+        {
+          provinceCode: trip.provinceCode,
+          name: trip.destinationName || `Mã tỉnh #${trip.provinceCode}`,
+        },
+      ];
+    }
+    return [];
+  }, [trip.destinations, trip.provinceCode, trip.destinationName]);
+
+  const effectivePoolProvince = useMemo(() => {
+    if (poolProvince === 'ALL') return 'ALL';
+    if (tripProvinceTabs.some((p) => p.provinceCode === poolProvince)) {
+      return poolProvince;
+    }
+    return tripProvinceTabs[0]?.provinceCode ?? 'ALL';
+  }, [poolProvince, tripProvinceTabs]);
+
+  // 2. Lấy danh sách địa điểm gợi ý từ places_v2 theo tỉnh đang lọc (hoặc toàn bộ 34 tỉnh thành) cho Pool
   const { data: poolPlacesPage, isLoading: isPoolLoading } = usePlaces({
-    destinationId: trip.provinceCode,
+    destinationId:
+      effectivePoolProvince === 'ALL' ? undefined : effectivePoolProvince,
     q: debouncedPoolSearch,
     category: poolCategory,
     sort: 'popular',
@@ -759,6 +810,41 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
         .sort((a, b) => a.positionIndex - b.positionIndex),
     [itineraryItems, activeDayNum]
   );
+
+  // Dữ liệu dẫn đường Google Maps 1 chạm cho ngày đang chọn
+  const googleMapsRoute = useMemo(
+    () => buildGoogleMapsDayUrl(dayItems),
+    [dayItems]
+  );
+
+  // Dùng chung cache React Query ['osrm-driving', points] với bản đồ để tính thời gian di chuyển từng chặng
+  const activeDayCoords = useMemo<RoutePoint[]>(() => {
+    const pts: RoutePoint[] = [];
+    for (const item of dayItems) {
+      const coord = [item.place.latitude, item.place.longitude];
+      if (isRoutePoint(coord)) pts.push(coord);
+    }
+    return pts;
+  }, [dayItems]);
+
+  const { data: activeDayRoadLegs } = useOsrmRoadLegs(activeDayCoords, {
+    enabled: active && activeDayCoords.length >= 2,
+  });
+
+  // Phân tích xung đột giờ & thời gian di chuyển giữa các địa điểm liên tiếp trong ngày
+  const daySchedule = useMemo(
+    () => analyzeDaySchedule(dayItems, activeDayRoadLegs),
+    [dayItems, activeDayRoadLegs]
+  );
+
+  // Dự báo thời tiết theo tọa độ từng địa điểm và ngày đang chọn (Open-Meteo, gom ô lưới 0.01 độ)
+  const {
+    forecastByGridKey: dayWeatherByGrid,
+    primaryForecast: activeDayPrimaryWeather,
+    isLoading: isDayWeatherLoading,
+  } = useDayWeatherForecasts(dayItems, activeDay.rawDate, {
+    enabled: active && dayItems.length > 0,
+  });
 
   const activeDragEntry = useMemo(() => {
     if (activeDragItemId === null) return null;
@@ -1154,6 +1240,13 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
               isOptimizing={optimizeRouteMutation.isPending}
               onOptimizeRoute={handleOptimizeRoute}
               exploreHref="/explore"
+              googleMapsRoute={googleMapsRoute}
+              totalDistanceKm={daySchedule.totalDistanceKm}
+              totalTravelMinutes={daySchedule.totalTravelMinutes}
+              conflictErrorCount={daySchedule.errorCount}
+              conflictWarningCount={daySchedule.warningCount}
+              dayWeather={activeDayPrimaryWeather}
+              isWeatherLoading={isDayWeatherLoading}
             />
 
             {/* 1. Danh sách các địa điểm trong ngày đang chọn (Sortable + Optimistic Reorder + Inline Note/Time Edit) */}
@@ -1194,28 +1287,142 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                     const isSelected =
                       selectedPlaceId !== null &&
                       String(selectedPlaceId) === String(item.place.placeId);
+                    const leg: ItineraryLegAnalysis | undefined =
+                      daySchedule.legs[idx];
+                    const nextItem = dayItems[idx + 1];
+                    const stopCoords = [item.place.latitude, item.place.longitude];
+                    const stopForecast = isRoutePoint(stopCoords)
+                      ? dayWeatherByGrid[
+                          buildWeatherGridKey(stopCoords[0], stopCoords[1])
+                        ]
+                      : null;
+                    const stopWeather = resolveStopWeather(
+                      stopForecast,
+                      item.startTime,
+                      item.endTime
+                    );
 
                     return (
-                      <SortableItineraryCard
-                        key={item.itemId}
-                        item={item}
-                        idx={idx}
-                        color={activeDayColor}
-                        activeDayNum={activeDayNum}
-                        daysList={daysList}
-                        isSelected={isSelected}
-                        isSavingUpdate={updateItemMutation.isPending}
-                        isPhotoFailed={Boolean(
-                          item.place.photoUrl && failedPhotoUrls[item.place.photoUrl.trim()]
+                      <Fragment key={item.itemId}>
+                        <SortableItineraryCard
+                          item={item}
+                          idx={idx}
+                          color={activeDayColor}
+                          activeDayNum={activeDayNum}
+                          daysList={daysList}
+                          isSelected={isSelected}
+                          isSavingUpdate={updateItemMutation.isPending}
+                          stopWeather={stopWeather}
+                          isPhotoFailed={Boolean(
+                            item.place.photoUrl && failedPhotoUrls[item.place.photoUrl.trim()]
+                          )}
+                          onPhotoError={handlePhotoError}
+                          onSelectPlace={setSelectedPlaceId}
+                          onInspectPlace={setInspectedPlace}
+                          onHoverPlace={setHoveredPlaceId}
+                          onDelete={handleRequestDeletePlace}
+                          onSaveMeta={handleSaveCardMeta}
+                          onMoveToDay={handleMoveItemToDay}
+                        />
+
+                        {leg && nextItem && activeDragItemId === null && (
+                          <div className="px-2">
+                            {leg.severity === 'ok' ? (
+                              leg.hasCoordinates &&
+                              leg.distanceKm !== null &&
+                              leg.travelMinutes !== null ? (
+                                <div className="flex items-center gap-2 pl-6 py-0.5 text-[11px] font-medium text-zinc-500 tabular-nums">
+                                  <span className="h-4 w-px bg-zinc-200" />
+                                  <span
+                                    title={
+                                      leg.isEstimated
+                                        ? 'Ước tính đường chim bay (30 km/h)'
+                                        : 'Thời gian chạy xe thực tế theo OSRM'
+                                    }
+                                    className="inline-flex items-center gap-1.5 rounded-full bg-zinc-50 border border-zinc-200/80 px-2.5 py-0.5 text-[11px] text-zinc-600"
+                                  >
+                                    <Car className="h-3 w-3 text-zinc-400 shrink-0" />
+                                    <span>
+                                      {leg.isEstimated ? '≈ ' : ''}
+                                      {leg.distanceKm.toLocaleString('vi-VN', {
+                                        maximumFractionDigits: 1,
+                                      })}{' '}
+                                      km · {formatDurationVietnamese(leg.travelMinutes)}
+                                    </span>
+                                    {leg.gapMinutes !== null &&
+                                      leg.gapMinutes >= leg.travelMinutes && (
+                                        <span className="text-[#1F7A63] font-semibold">
+                                          · dư {leg.gapMinutes - leg.travelMinutes} phút
+                                        </span>
+                                      )}
+                                  </span>
+                                </div>
+                              ) : null
+                            ) : (
+                              <div
+                                role="alert"
+                                className={`ml-3 flex flex-col gap-1.5 rounded-xl border px-3 py-2 text-[11px] ${
+                                  leg.severity === 'error'
+                                    ? 'border-rose-200 bg-rose-50/90 text-rose-900'
+                                    : 'border-amber-200 bg-amber-50/90 text-amber-950'
+                                }`}
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="inline-flex items-center gap-1.5 font-extrabold">
+                                    {leg.severity === 'error' ? (
+                                      <AlertCircle className="h-3.5 w-3.5 text-rose-600 shrink-0" />
+                                    ) : (
+                                      <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                                    )}
+                                    <span>{leg.headline}</span>
+                                    {leg.distanceKm !== null &&
+                                      leg.travelMinutes !== null && (
+                                        <span className="font-semibold opacity-80 tabular-nums">
+                                          ({leg.isEstimated ? '≈ ' : ''}
+                                          {leg.distanceKm.toLocaleString('vi-VN', {
+                                            maximumFractionDigits: 1,
+                                          })}{' '}
+                                          km · {formatDurationVietnamese(leg.travelMinutes)})
+                                        </span>
+                                      )}
+                                  </span>
+
+                                  {leg.suggestedShift && (
+                                    <button
+                                      type="button"
+                                      disabled={updateItemMutation.isPending}
+                                      onClick={() => {
+                                        if (!leg.suggestedShift) return;
+                                        handleSaveCardMeta(nextItem.itemId, {
+                                          startTime: leg.suggestedShift.nextStartTime,
+                                          endTime:
+                                            leg.suggestedShift.nextEndTime ??
+                                            nextItem.endTime ??
+                                            null,
+                                          note: nextItem.note ?? '',
+                                        });
+                                      }}
+                                      className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50 tabular-nums ${
+                                        leg.severity === 'error'
+                                          ? 'bg-rose-600 text-white hover:bg-rose-700'
+                                          : 'bg-amber-600 text-white hover:bg-amber-700'
+                                      }`}
+                                    >
+                                      Dời điểm kế sang {leg.suggestedShift.nextStartTime}
+                                    </button>
+                                  )}
+                                </div>
+
+                                {leg.detail && (
+                                  <p className="leading-relaxed opacity-90">
+                                    {leg.detail}
+                                  </p>
+                                )}
+                              </div>
+                            )}
+                          </div>
                         )}
-                        onPhotoError={handlePhotoError}
-                        onSelectPlace={setSelectedPlaceId}
-                        onInspectPlace={setInspectedPlace}
-                        onHoverPlace={setHoveredPlaceId}
-                        onDelete={handleRequestDeletePlace}
-                        onSaveMeta={handleSaveCardMeta}
-                        onMoveToDay={handleMoveItemToDay}
-                      />
+                      </Fragment>
                     );
                   })}
                 </div>
@@ -1323,12 +1530,59 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[#C84662] shrink-0" />
                   <span className="text-sm font-extrabold text-zinc-800 uppercase tracking-wide">
-                    Pool địa điểm gợi ý ({trip.destinationName || `Mã tỉnh #${trip.provinceCode}`})
+                    Pool địa điểm gợi ý (
+                    {effectivePoolProvince === 'ALL'
+                      ? 'Toàn quốc · 34 tỉnh thành'
+                      : tripProvinceTabs.find(
+                          (p) => p.provinceCode === effectivePoolProvince
+                        )?.name ||
+                        trip.destinationName ||
+                        `Mã tỉnh #${trip.provinceCode}`}
+                    )
                   </span>
                 </div>
                 <span className="text-xs font-semibold text-[#5A5263]">
                   Bấm + để thêm vào Ngày {activeDayNum}
                 </span>
+              </div>
+
+              {/* Bộ lọc tỉnh thành cho hành trình liên tỉnh + mở rộng 34 tỉnh thành */}
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                {tripProvinceTabs.map((prov, pIdx) => {
+                  const isActiveProv =
+                    effectivePoolProvince === prov.provinceCode;
+                  return (
+                    <button
+                      key={prov.provinceCode}
+                      type="button"
+                      onClick={() => setPoolProvince(prov.provinceCode)}
+                      className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                        isActiveProv
+                          ? 'border-[#C84662] bg-[#FDF2F4] text-[#C84662]'
+                          : 'border-zinc-200 bg-white text-zinc-600 hover:border-[#E3919F] hover:text-zinc-900'
+                      }`}
+                    >
+                      <MapPin className="w-3 h-3" />
+                      {tripProvinceTabs.length > 1 && (
+                        <span className="text-[10px] opacity-70 tabular-nums">
+                          {pIdx + 1}.
+                        </span>
+                      )}
+                      <span>{prov.name}</span>
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => setPoolProvince('ALL')}
+                  className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                    effectivePoolProvince === 'ALL'
+                      ? 'border-[#C84662] bg-[#FDF2F4] text-[#C84662]'
+                      : 'border-zinc-200 bg-white text-zinc-600 hover:border-[#E3919F] hover:text-zinc-900'
+                  }`}
+                >
+                  <span>Tất cả 34 tỉnh thành</span>
+                </button>
               </div>
 
               {/* Ô tìm kiếm nhanh trong Pool */}

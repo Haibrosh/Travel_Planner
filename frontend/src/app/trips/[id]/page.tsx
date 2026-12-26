@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useEffect, useRef } from 'react';
+import { use, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -8,9 +8,11 @@ import {
   ArrowLeft,
   CalendarRange,
   CheckSquare,
+  FileDown,
   MapPin,
   Radio,
   Share2,
+  Sparkles,
   Users,
   Wallet,
   WifiOff,
@@ -24,10 +26,15 @@ import { useMarkTripNotificationsReadMutation } from '@/hooks/useNotifications';
 import { notificationService } from '@/services/notification.service';
 import { useTripUiStore, type TripTab } from '@/store/useTripUiStore';
 import { useCollabUiStore } from '@/store/useCollabUiStore';
+import { useAuthStore } from '@/store/useAuthStore';
+import { userService } from '@/services/user.service';
+import UserAvatar from '@/components/ui/UserAvatar';
 import ItineraryTab from '@/components/trips/workspace/ItineraryTab';
 import BudgetTab from '@/components/trips/workspace/BudgetTab';
 import ChecklistTab from '@/components/trips/workspace/ChecklistTab';
 import CollabTab from '@/components/trips/workspace/CollabTab';
+import TripPdfExportModal from '@/components/trip-workspace/TripPdfExportModal';
+import TripWrappedModal from '@/components/trip-workspace/TripWrappedModal';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -41,8 +48,24 @@ export default function TripWorkspacePage({ params }: PageProps) {
   const setActiveTab = useTripUiStore((s) => s.setActiveTab);
   const setSelectedTripId = useTripUiStore((s) => s.setSelectedTripId);
   const openInviteModal = useCollabUiStore((s) => s.openInviteModal);
+  const { user: currentUser, isAuthenticated, hydrateAuth } = useAuthStore();
+  const [isPdfExportOpen, setIsPdfExportOpen] = useState(false);
+  const [isWrappedOpen, setIsWrappedOpen] = useState(false);
   const markTripReadMutation = useMarkTripNotificationsReadMutation();
   const autoMarkedReadTripRef = useRef<string | number | null>(null);
+  const hydratedProfileRef = useRef(false);
+
+  useEffect(() => {
+    hydrateAuth();
+  }, [hydrateAuth]);
+
+  useEffect(() => {
+    if (!isAuthenticated || hydratedProfileRef.current) return;
+    if (currentUser?.avatarUrl === undefined || currentUser?.displayName === undefined) {
+      hydratedProfileRef.current = true;
+      userService.getMe().catch(() => {});
+    }
+  }, [isAuthenticated, currentUser?.avatarUrl, currentUser?.displayName]);
 
   useEffect(() => {
     if (
@@ -77,11 +100,27 @@ export default function TripWorkspacePage({ params }: PageProps) {
   });
 
   const { data: collaborators } = useCollaboratorsQuery(trip?.tripId);
-  const activeMembers = onlineMembers.filter((member) =>
-    member.userId === trip?.ownerId
-    || !collaborators
-    || collaborators.some((collaborator) => collaborator.userId === member.userId)
-  );
+  const activeMembers = onlineMembers
+    .filter(
+      (member) =>
+        member.userId === trip?.ownerId ||
+        !collaborators ||
+        collaborators.some((collaborator) => collaborator.userId === member.userId)
+    )
+    .map((member) => {
+      const matchedCollab = collaborators?.find(
+        (c) => Number(c.userId) === Number(member.userId)
+      );
+      const isSelf =
+        currentUser?.id !== undefined &&
+        Number(currentUser.id) === Number(member.userId);
+      return {
+        ...member,
+        avatarUrl: isSelf
+          ? (currentUser?.avatarUrl ?? matchedCollab?.avatarUrl ?? member.avatarUrl)
+          : (matchedCollab?.avatarUrl ?? member.avatarUrl),
+      };
+    });
 
   useEffect(() => {
     if (id) {
@@ -237,6 +276,26 @@ export default function TripWorkspacePage({ params }: PageProps) {
 
             <button
               type="button"
+              onClick={() => setIsWrappedOpen(true)}
+              title="Tạo poster Trip Wrapped tổng kết hành trình (PNG 9:16 & 1:1)"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#F5D0D6] bg-[#FDF2F4] px-3 py-2 text-xs font-bold text-[#AD354F] hover:bg-[#F5D0D6]/60 transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#C84662]" />
+              <span className="hidden lg:inline">Trip Wrapped</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsPdfExportOpen(true)}
+              title="Xuất lịch trình PDF để xem ngoại tuyến"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EFE7E9] bg-white px-3 py-2 text-xs font-bold text-[#1F1A24] hover:border-[#E3919F] hover:bg-[#FDF2F4]/40 transition-colors cursor-pointer"
+            >
+              <FileDown className="w-3.5 h-3.5 text-[#C84662]" />
+              <span className="hidden sm:inline">Xuất PDF</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 setActiveTab('collab');
                 openInviteModal();
@@ -246,6 +305,24 @@ export default function TripWorkspacePage({ params }: PageProps) {
               <Share2 className="w-3.5 h-3.5 text-[#2563eb]" />
               <span>Chia sẻ</span>
             </button>
+
+            {currentUser && (
+              <Link
+                href="/settings"
+                title="Cài đặt tài khoản"
+                aria-label="Cài đặt tài khoản"
+                className="ml-0.5 shrink-0 rounded-full hover:opacity-90 transition-opacity"
+              >
+                <UserAvatar
+                  name={currentUser.displayName || currentUser.username}
+                  avatarUrl={currentUser.avatarUrl}
+                  sizeClassName="h-[34px] w-[34px] text-xs"
+                  fallbackClassName="bg-[#C84662] text-white font-extrabold"
+                  className="border-2 border-[#EFE7E9] shadow-2xs"
+                  singleCharInitial
+                />
+              </Link>
+            )}
           </div>
         </div>
 
@@ -288,6 +365,20 @@ export default function TripWorkspacePage({ params }: PageProps) {
         {activeTab === 'checklist' && <ChecklistTab trip={trip} />}
         {activeTab === 'collab' && <CollabTab trip={trip} />}
       </main>
+
+      {/* Modal Trip Wrapped — Poster tổng kết hành trình tải về PNG */}
+      <TripWrappedModal
+        isOpen={isWrappedOpen}
+        onClose={() => setIsWrappedOpen(false)}
+        trip={trip}
+      />
+
+      {/* Modal Xuất lịch trình PDF xem offline */}
+      <TripPdfExportModal
+        isOpen={isPdfExportOpen}
+        onClose={() => setIsPdfExportOpen(false)}
+        trip={trip}
+      />
 
       {/* Toast đồng bộ thời gian thực khi thành viên khác vừa thao tác */}
       {lastActivity && (

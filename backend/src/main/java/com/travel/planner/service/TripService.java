@@ -5,30 +5,38 @@ import com.travel.planner.dto.TripRequest;
 import com.travel.planner.dto.TripResponse;
 import com.travel.planner.model.Destination;
 import com.travel.planner.model.Trip;
+import com.travel.planner.model.TripDestination;
+import com.travel.planner.model.TripDestinationId;
 import com.travel.planner.model.User;
 import com.travel.planner.repository.DestinationRepository;
 import com.travel.planner.repository.ExpenseRepository;
 import com.travel.planner.repository.ExpenseSplitRepository;
 import com.travel.planner.repository.ItineraryItemRepository;
 import com.travel.planner.repository.SettlementRepository;
+import com.travel.planner.repository.TripDestinationRepository;
 import com.travel.planner.repository.TripRepository;
 import com.travel.planner.security.TripSecurityService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
- * Chức năng: Xử lý các nghiệp vụ quản lý chuyến đi (Tạo, Xem, Cập nhật, Xóa).
+ * Chức năng: Xử lý các nghiệp vụ quản lý chuyến đi (Tạo, Xem, Cập nhật, Xóa),
+ * hỗ trợ cả hành trình đơn tỉnh và hành trình liên tỉnh theo thứ tự chặng (V19).
  */
 @Service
-@RequiredArgsConstructor
 public class TripService {
 
     private static final BigDecimal MAX_BUDGET = new BigDecimal("999999999999999");
@@ -43,16 +51,72 @@ public class TripService {
     private final TripEventPublisher tripEventPublisher;
     private final NotificationService notificationService;
     private final EntityManager entityManager;
+    private final TripDestinationRepository tripDestinationRepository;
 
-    // Tạo chuyến đi mới cho user đang đăng nhập
+    public TripService(
+            TripRepository tripRepository,
+            DestinationRepository destinationRepository,
+            ItineraryItemRepository itineraryItemRepository,
+            ExpenseRepository expenseRepository,
+            ExpenseSplitRepository expenseSplitRepository,
+            SettlementRepository settlementRepository,
+            TripSecurityService tripSecurityService,
+            TripEventPublisher tripEventPublisher,
+            NotificationService notificationService,
+            EntityManager entityManager
+    ) {
+        this(
+                tripRepository,
+                destinationRepository,
+                itineraryItemRepository,
+                expenseRepository,
+                expenseSplitRepository,
+                settlementRepository,
+                tripSecurityService,
+                tripEventPublisher,
+                notificationService,
+                entityManager,
+                null
+        );
+    }
+
+    @Autowired
+    public TripService(
+            TripRepository tripRepository,
+            DestinationRepository destinationRepository,
+            ItineraryItemRepository itineraryItemRepository,
+            ExpenseRepository expenseRepository,
+            ExpenseSplitRepository expenseSplitRepository,
+            SettlementRepository settlementRepository,
+            TripSecurityService tripSecurityService,
+            TripEventPublisher tripEventPublisher,
+            NotificationService notificationService,
+            EntityManager entityManager,
+            @Autowired(required = false) TripDestinationRepository tripDestinationRepository
+    ) {
+        this.tripRepository = tripRepository;
+        this.destinationRepository = destinationRepository;
+        this.itineraryItemRepository = itineraryItemRepository;
+        this.expenseRepository = expenseRepository;
+        this.expenseSplitRepository = expenseSplitRepository;
+        this.settlementRepository = settlementRepository;
+        this.tripSecurityService = tripSecurityService;
+        this.tripEventPublisher = tripEventPublisher;
+        this.notificationService = notificationService;
+        this.entityManager = entityManager;
+        this.tripDestinationRepository = tripDestinationRepository;
+    }
+
+    // Tạo chuyến đi mới cho user đang đăng nhập (hỗ trợ đơn tỉnh & liên tỉnh)
     @Transactional
     public TripResponse createTrip(TripRequest request, User currentUser) {
         validateDateRange(request.getStartDate(), request.getEndDate());
-        Destination destination = validateAndGetDestination(request.getProvinceCode());
+        List<Destination> orderedDestinations = resolveOrderedDestinations(request);
+        Destination primaryDestination = orderedDestinations.get(0);
 
         Trip trip = Trip.builder()
                 .owner(currentUser)
-                .destination(destination)
+                .destination(primaryDestination)
                 .name(request.getName().trim())
                 .description(request.getDescription())
                 .startDate(request.getStartDate())
@@ -62,24 +126,25 @@ public class TripService {
                 .build();
 
         Trip savedTrip = tripRepository.saveAndFlush(trip);
-        entityManager.refresh(savedTrip);
-        return TripResponse.fromEntity(savedTrip);
+        if (entityManager != null) {
+            entityManager.refresh(savedTrip);
+        }
+        syncTripDestinations(savedTrip, orderedDestinations);
+        return TripResponse.fromEntityWithDestinations(savedTrip, orderedDestinations);
     }
 
     // Lấy danh sách tất cả chuyến đi mà user là chủ sở hữu hoặc thành viên đang ACTIVE
     @Transactional(readOnly = true)
     public List<TripResponse> getMyTrips(User currentUser) {
-        return tripRepository.findAllAccessibleByUserWithDetails(currentUser.getUserId())
-                .stream()
-                .map(TripResponse::fromEntity)
-                .toList();
+        List<Trip> trips = tripRepository.findAllAccessibleByUserWithDetails(currentUser.getUserId());
+        return mapTripsWithDestinations(trips);
     }
 
     // Xem thông tin chi tiết một chuyến đi (OWNER hoặc COLLABORATOR đang ACTIVE)
     @Transactional(readOnly = true)
     public TripResponse getTripById(Long tripId, User currentUser) {
         Trip trip = tripSecurityService.getTripIfMember(tripId, currentUser);
-        return TripResponse.fromEntity(trip);
+        return mapSingleTripWithDestinations(trip);
     }
 
     // Cập nhật thông tin chuyến đi và tự động điều chỉnh lịch trình nếu thay đổi ngày
@@ -88,10 +153,12 @@ public class TripService {
         Trip trip = tripSecurityService.getTripIfOwner(tripId, currentUser);
 
         validateDateRange(request.getStartDate(), request.getEndDate());
+        List<Destination> orderedDestinations = resolveOrderedDestinations(request);
+        Destination primaryDestination = orderedDestinations.get(0);
 
-        if (!request.getProvinceCode().equals(trip.getDestination().getProvinceCode())) {
-            Destination destination = validateAndGetDestination(request.getProvinceCode());
-            trip.setDestination(destination);
+        if (trip.getDestination() == null
+                || !primaryDestination.getProvinceCode().equals(trip.getDestination().getProvinceCode())) {
+            trip.setDestination(primaryDestination);
         }
 
         boolean datesChanged = !request.getStartDate().equals(trip.getStartDate())
@@ -108,6 +175,7 @@ public class TripService {
             trip.setStatus(normalizeStatus(request.getStatus()));
         }
         tripRepository.saveAndFlush(trip);
+        syncTripDestinations(trip, orderedDestinations);
 
         if (datesChanged) {
             adjustItineraryToDateRange(tripId, request.getStartDate(), request.getEndDate());
@@ -115,7 +183,7 @@ public class TripService {
 
         Trip updated = tripRepository.findByIdWithDetails(tripId)
                 .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy chuyến đi với ID: " + tripId));
-        TripResponse response = TripResponse.fromEntity(updated);
+        TripResponse response = TripResponse.fromEntityWithDestinations(updated, orderedDestinations);
         tripEventPublisher.publish(tripId, TripEvent.TRIP_UPDATED, response,
                 TripEventPublisher.resolveActor(currentUser));
         String actorName = NotificationService.resolveActorName(currentUser);
@@ -142,7 +210,7 @@ public class TripService {
 
         Trip updated = tripRepository.findByIdWithDetails(tripId)
                 .orElseThrow(() -> new EntityNotFoundException("Không tìm thấy chuyến đi với ID: " + tripId));
-        TripResponse response = TripResponse.fromEntity(updated);
+        TripResponse response = mapSingleTripWithDestinations(updated);
         tripEventPublisher.publish(tripId, TripEvent.TRIP_UPDATED, response,
                 TripEventPublisher.resolveActor(currentUser));
         return response;
@@ -155,9 +223,103 @@ public class TripService {
         settlementRepository.deleteAllByTripId(tripId);
         expenseSplitRepository.deleteAllByTripId(tripId);
         expenseRepository.deleteAllByTripId(tripId);
+        if (tripDestinationRepository != null) {
+            tripDestinationRepository.deleteAllByTripId(tripId);
+        }
         tripRepository.delete(trip);
         tripEventPublisher.publish(tripId, TripEvent.TRIP_DELETED, tripId,
                 TripEventPublisher.resolveActor(currentUser));
+    }
+
+    private List<Destination> resolveOrderedDestinations(TripRequest request) {
+        Set<String> uniqueCodes = new LinkedHashSet<>();
+        if (request.getProvinceCodes() != null && !request.getProvinceCodes().isEmpty()) {
+            for (String raw : request.getProvinceCodes()) {
+                if (raw != null && !raw.isBlank()) {
+                    String code = raw.trim();
+                    if (code.length() > 2) {
+                        throw new IllegalArgumentException("Mã tỉnh không hợp lệ: " + code);
+                    }
+                    uniqueCodes.add(code);
+                }
+            }
+        }
+        if (uniqueCodes.isEmpty() && request.getProvinceCode() != null && !request.getProvinceCode().isBlank()) {
+            String single = request.getProvinceCode().trim();
+            if (single.length() > 2) {
+                throw new IllegalArgumentException("Mã tỉnh không hợp lệ: " + single);
+            }
+            uniqueCodes.add(single);
+        }
+        if (uniqueCodes.isEmpty()) {
+            throw new IllegalArgumentException("Mã tỉnh/điểm đến (provinceCode) không được để trống.");
+        }
+
+        List<Destination> resolved = new ArrayList<>(uniqueCodes.size());
+        for (String code : uniqueCodes) {
+            resolved.add(validateAndGetDestination(code));
+        }
+        return resolved;
+    }
+
+    private void syncTripDestinations(Trip trip, List<Destination> orderedDestinations) {
+        if (tripDestinationRepository == null || trip == null || trip.getTripId() == null) {
+            return;
+        }
+        tripDestinationRepository.deleteAllByTripId(trip.getTripId());
+        tripDestinationRepository.flush();
+
+        List<TripDestination> rows = new ArrayList<>(orderedDestinations.size());
+        for (int i = 0; i < orderedDestinations.size(); i++) {
+            Destination dest = orderedDestinations.get(i);
+            rows.add(TripDestination.builder()
+                    .id(new TripDestinationId(trip.getTripId(), dest.getProvinceCode()))
+                    .trip(trip)
+                    .destination(dest)
+                    .positionIndex(i)
+                    .build());
+        }
+        tripDestinationRepository.saveAllAndFlush(rows);
+    }
+
+    private TripResponse mapSingleTripWithDestinations(Trip trip) {
+        if (trip == null) {
+            return null;
+        }
+        List<TripResponse> mapped = mapTripsWithDestinations(List.of(trip));
+        return mapped.isEmpty() ? TripResponse.fromEntity(trip) : mapped.get(0);
+    }
+
+    private List<TripResponse> mapTripsWithDestinations(List<Trip> trips) {
+        if (trips == null || trips.isEmpty()) {
+            return List.of();
+        }
+        if (tripDestinationRepository == null) {
+            return trips.stream().map(TripResponse::fromEntity).toList();
+        }
+
+        List<Long> tripIds = trips.stream()
+                .map(Trip::getTripId)
+                .filter(id -> id != null)
+                .toList();
+        if (tripIds.isEmpty()) {
+            return trips.stream().map(TripResponse::fromEntity).toList();
+        }
+
+        List<TripDestination> rows = tripDestinationRepository.findByTripIdsWithDestination(tripIds);
+        Map<Long, List<Destination>> byTripId = new HashMap<>();
+        if (rows != null) {
+            for (TripDestination row : rows) {
+                if (row != null && row.getId() != null && row.getDestination() != null) {
+                    byTripId.computeIfAbsent(row.getId().getTripId(), k -> new ArrayList<>())
+                            .add(row.getDestination());
+                }
+            }
+        }
+
+        return trips.stream()
+                .map(t -> TripResponse.fromEntityWithDestinations(t, byTripId.get(t.getTripId())))
+                .toList();
     }
 
     // Tự động chuyển các địa điểm vượt quá số ngày mới về danh sách chưa xếp ngày
@@ -196,7 +358,6 @@ public class TripService {
         if (rawBudget == null) {
             return null;
         }
-        // Kiểm tra cận trên/dưới trước khi stripTrailingZeros/setScale để tránh tràn bộ nhớ với số ký hiệu khoa học lớn
         if (rawBudget.compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("Ngân sách dự kiến không được âm.");
         }

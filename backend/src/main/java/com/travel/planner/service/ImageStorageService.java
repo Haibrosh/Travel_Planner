@@ -9,6 +9,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -69,6 +70,63 @@ public class ImageStorageService {
             return url.toString();
         }
         throw new IllegalStateException("Không nhận được URL ảnh từ Cloudinary.");
+    }
+
+    /**
+     * Tải ảnh đại diện tài khoản lên Cloudinary (hoặc fallback Data URI gọn nhẹ dưới 1.5MB
+     * khi môi trường dev local chưa khai báo biến môi trường Cloudinary).
+     */
+    @SuppressWarnings("unchecked")
+    public String uploadUserAvatar(Long userId, MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("Vui lòng chọn tệp ảnh đại diện.");
+        }
+        if (file.getSize() > 5L * 1024 * 1024) {
+            throw new IllegalArgumentException("Ảnh đại diện không được vượt quá 5MB.");
+        }
+        String contentType = file.getContentType();
+        if (contentType == null || !ALLOWED_CONTENT_TYPES.contains(contentType.toLowerCase())) {
+            throw new IllegalArgumentException("Định dạng ảnh không hợp lệ. Chỉ chấp nhận: JPEG, PNG, WEBP, GIF.");
+        }
+
+        if (isCloudinaryConfigured()) {
+            try {
+                Map<?, ?> uploadResult = cloudinary.uploader().upload(
+                        file.getBytes(),
+                        ObjectUtils.asMap(
+                                "folder", "travel-planner/users/" + userId + "/avatar",
+                                "resource_type", "image"));
+                Object secureUrl = uploadResult != null ? uploadResult.get("secure_url") : null;
+                if (secureUrl != null && !secureUrl.toString().isBlank()) {
+                    return secureUrl.toString();
+                }
+                Object url = uploadResult != null ? uploadResult.get("url") : null;
+                if (url != null && !url.toString().isBlank()) {
+                    return url.toString();
+                }
+            } catch (IOException | RuntimeException e) {
+                log.error("Lỗi upload avatar lên Cloudinary cho userId={}", userId, e);
+                throw new IllegalStateException("Không thể tải ảnh đại diện lên đám mây. Vui lòng thử lại.", e);
+            }
+        }
+
+        // Fallback cho máy local chưa cấu hình Cloudinary
+        if (file.getSize() > 1536L * 1024) {
+            throw new IllegalArgumentException("Máy chủ chưa cấu hình Cloudinary; vui lòng chọn ảnh dưới 1.5MB.");
+        }
+        try {
+            String base64 = Base64.getEncoder().encodeToString(file.getBytes());
+            return "data:" + contentType.toLowerCase() + ";base64," + base64;
+        } catch (IOException e) {
+            throw new IllegalStateException("Không thể đọc dữ liệu ảnh đại diện.", e);
+        }
+    }
+
+    private boolean isCloudinaryConfigured() {
+        return cloudinary.config != null
+                && !isBlank(cloudinary.config.cloudName)
+                && !isBlank(cloudinary.config.apiKey)
+                && !isBlank(cloudinary.config.apiSecret);
     }
 
     private void ensureCloudinaryConfigured() {

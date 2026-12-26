@@ -33,4 +33,9 @@ public interface SettlementRepository extends JpaRepository<Settlement, Long> {
     @Modifying(flushAutomatically = true)
     @Query("DELETE FROM Settlement s WHERE s.trip.tripId = :tripId")
     void deleteAllByTripId(@Param("tripId") Long tripId);
+
+    // Xóa các giao dịch thanh toán liên quan đến một user trước khi xóa tài khoản (tránh vi phạm fk_settlements_*_member)
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM Settlement s WHERE s.fromUser.userId = :userId OR s.toUser.userId = :userId")
+    void deleteAllInvolvingUserId(@Param("userId") Long userId);
 }

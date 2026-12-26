@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -24,6 +25,22 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     // Đếm số lượng tài khoản đang bị khóa
     long countByIsLockedTrue();
+
+    // Tìm kiếm người dùng để kết bạn (loại trừ chính mình và tài khoản bị khóa)
+    @Query("""
+            SELECT u FROM User u
+            WHERE u.userId <> :currentUserId
+              AND u.isLocked = false
+              AND (LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(u.username) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR (u.displayName IS NOT NULL AND LOWER(u.displayName) LIKE LOWER(CONCAT('%', :keyword, '%'))))
+            ORDER BY u.username ASC
+            """)
+    List<User> searchCandidateFriends(
+            @Param("currentUserId") Long currentUserId,
+            @Param("keyword") String keyword,
+            Pageable pageable
+    );
 
     // Tìm kiếm và lọc danh sách người dùng phục vụ Admin API (tránh lỗi tham số null trong PostgreSQL)
     @Query("""
