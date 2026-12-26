@@ -12,6 +12,7 @@ import {
   MapPin,
   Radio,
   Share2,
+  Sparkles,
   Users,
   Wallet,
   WifiOff,
@@ -30,6 +31,7 @@ import BudgetTab from '@/components/trips/workspace/BudgetTab';
 import ChecklistTab from '@/components/trips/workspace/ChecklistTab';
 import CollabTab from '@/components/trips/workspace/CollabTab';
 import TripPdfExportModal from '@/components/trip-workspace/TripPdfExportModal';
+import TripWrappedModal from '@/components/trip-workspace/TripWrappedModal';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -44,6 +46,7 @@ export default function TripWorkspacePage({ params }: PageProps) {
   const setSelectedTripId = useTripUiStore((s) => s.setSelectedTripId);
   const openInviteModal = useCollabUiStore((s) => s.openInviteModal);
   const [isPdfExportOpen, setIsPdfExportOpen] = useState(false);
+  const [isWrappedOpen, setIsWrappedOpen] = useState(false);
   const markTripReadMutation = useMarkTripNotificationsReadMutation();
   const autoMarkedReadTripRef = useRef<string | number | null>(null);
 
@@ -240,6 +243,16 @@ export default function TripWorkspacePage({ params }: PageProps) {
 
             <button
               type="button"
+              onClick={() => setIsWrappedOpen(true)}
+              title="Tạo poster Trip Wrapped tổng kết hành trình (PNG 9:16 & 1:1)"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#F5D0D6] bg-[#FDF2F4] px-3 py-2 text-xs font-bold text-[#AD354F] hover:bg-[#F5D0D6]/60 transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#C84662]" />
+              <span className="hidden lg:inline">Trip Wrapped</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setIsPdfExportOpen(true)}
               title="Xuất lịch trình PDF để xem ngoại tuyến"
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#EFE7E9] bg-white px-3 py-2 text-xs font-bold text-[#1F1A24] hover:border-[#E3919F] hover:bg-[#FDF2F4]/40 transition-colors cursor-pointer"
@@ -301,6 +314,13 @@ export default function TripWorkspacePage({ params }: PageProps) {
         {activeTab === 'checklist' && <ChecklistTab trip={trip} />}
         {activeTab === 'collab' && <CollabTab trip={trip} />}
       </main>
+
+      {/* Modal Trip Wrapped — Poster tổng kết hành trình tải về PNG */}
+      <TripWrappedModal
+        isOpen={isWrappedOpen}
+        onClose={() => setIsWrappedOpen(false)}
+        trip={trip}
+      />
 
       {/* Modal Xuất lịch trình PDF xem offline */}
       <TripPdfExportModal

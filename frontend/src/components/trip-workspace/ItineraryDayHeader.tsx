@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import type { GoogleMapsRouteResult } from "@/utils/googleMaps";
 import { formatDurationVietnamese } from "@/utils/itinerarySchedule";
+import type { WeatherForecastResponse } from "@/services/weather.service";
+import { DayWeatherSummaryBadge } from "@/components/trip-workspace/WeatherBadge";
 
 export interface ItineraryDayHeaderProps {
   dayNumber?: number;
@@ -29,6 +31,8 @@ export interface ItineraryDayHeaderProps {
   totalTravelMinutes?: number;
   conflictErrorCount?: number;
   conflictWarningCount?: number;
+  dayWeather?: WeatherForecastResponse | null;
+  isWeatherLoading?: boolean;
 }
 
 export const ItineraryDayHeader: React.FC<ItineraryDayHeaderProps> = ({
@@ -46,6 +50,8 @@ export const ItineraryDayHeader: React.FC<ItineraryDayHeaderProps> = ({
   totalTravelMinutes = 0,
   conflictErrorCount = 0,
   conflictWarningCount = 0,
+  dayWeather = null,
+  isWeatherLoading = false,
 }) => {
   const isOptimizeDisabled = isOptimizing || !canOptimize || !onOptimizeRoute;
   const optimizeTitle = !canOptimize
@@ -104,25 +110,32 @@ export const ItineraryDayHeader: React.FC<ItineraryDayHeaderProps> = ({
           </div>
         </div>
 
-        {totalConflicts > 0 && (
-          <span
-            title={
-              conflictErrorCount > 0
-                ? `${conflictErrorCount} xung đột giờ hoặc thiếu thời gian di chuyển`
-                : `${conflictWarningCount} chặng sát giờ (< 10 phút dự phòng)`
-            }
-            className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold tabular-nums ${
-              conflictErrorCount > 0
-                ? "bg-rose-50 text-rose-700 border border-rose-200"
-                : "bg-amber-50 text-amber-800 border border-amber-200"
-            }`}
-          >
-            <AlertTriangle className="w-3 h-3 shrink-0" />
-            <span>
-              {totalConflicts} cảnh báo giờ
+        <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+          {totalPlaces > 0 && (
+            <DayWeatherSummaryBadge
+              forecast={dayWeather}
+              isLoading={isWeatherLoading}
+            />
+          )}
+
+          {totalConflicts > 0 && (
+            <span
+              title={
+                conflictErrorCount > 0
+                  ? `${conflictErrorCount} xung đột giờ hoặc thiếu thời gian di chuyển`
+                  : `${conflictWarningCount} chặng sát giờ (< 10 phút dự phòng)`
+              }
+              className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold tabular-nums ${
+                conflictErrorCount > 0
+                  ? "bg-rose-50 text-rose-700 border border-rose-200"
+                  : "bg-amber-50 text-amber-800 border border-amber-200"
+              }`}
+            >
+              <AlertTriangle className="w-3 h-3 shrink-0" />
+              <span>{totalConflicts} cảnh báo giờ</span>
             </span>
-          </span>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Hàng dưới: Các nút tương tác (Lọc bản đồ, Tối ưu lộ trình, Google Maps, Khám phá thêm) */}

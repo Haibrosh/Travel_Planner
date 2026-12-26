@@ -62,6 +62,13 @@ import {
   formatDurationVietnamese,
   type ItineraryLegAnalysis,
 } from '@/utils/itinerarySchedule';
+import { useDayWeatherForecasts } from '@/hooks/useWeather';
+import {
+  buildWeatherGridKey,
+  resolveStopWeather,
+  type StopWeatherSnapshot,
+} from '@/services/weather.service';
+import { StopWeatherBadge } from '@/components/trip-workspace/WeatherBadge';
 import { ItineraryDayHeader } from '@/components/trip-workspace/ItineraryDayHeader';
 import {
   MapPlaceInfoCard,
@@ -199,6 +206,7 @@ interface SortableItineraryCardProps {
   daysList: { dayNum: number; dateLabel: string; rawDate: string }[];
   isSelected: boolean;
   isSavingUpdate: boolean;
+  stopWeather?: StopWeatherSnapshot | null;
   isPhotoFailed?: boolean;
   onPhotoError?: (url?: string | null) => void;
   onSelectPlace: (placeId: string) => void;
@@ -220,6 +228,7 @@ function SortableItineraryCard({
   daysList,
   isSelected,
   isSavingUpdate,
+  stopWeather = null,
   isPhotoFailed = false,
   onPhotoError,
   onSelectPlace,
@@ -491,6 +500,8 @@ function SortableItineraryCard({
               </button>
             )
           )}
+
+          <StopWeatherBadge snapshot={stopWeather} />
         </div>
 
         {place.address && (
@@ -794,6 +805,15 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
     () => analyzeDaySchedule(dayItems, activeDayRoadLegs),
     [dayItems, activeDayRoadLegs]
   );
+
+  // Dự báo thời tiết theo tọa độ từng địa điểm và ngày đang chọn (Open-Meteo, gom ô lưới 0.01 độ)
+  const {
+    forecastByGridKey: dayWeatherByGrid,
+    primaryForecast: activeDayPrimaryWeather,
+    isLoading: isDayWeatherLoading,
+  } = useDayWeatherForecasts(dayItems, activeDay.rawDate, {
+    enabled: active && dayItems.length > 0,
+  });
 
   const activeDragEntry = useMemo(() => {
     if (activeDragItemId === null) return null;
@@ -1194,6 +1214,8 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
               totalTravelMinutes={daySchedule.totalTravelMinutes}
               conflictErrorCount={daySchedule.errorCount}
               conflictWarningCount={daySchedule.warningCount}
+              dayWeather={activeDayPrimaryWeather}
+              isWeatherLoading={isDayWeatherLoading}
             />
 
             {/* 1. Danh sách các địa điểm trong ngày đang chọn (Sortable + Optimistic Reorder + Inline Note/Time Edit) */}
@@ -1237,6 +1259,17 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                     const leg: ItineraryLegAnalysis | undefined =
                       daySchedule.legs[idx];
                     const nextItem = dayItems[idx + 1];
+                    const stopCoords = [item.place.latitude, item.place.longitude];
+                    const stopForecast = isRoutePoint(stopCoords)
+                      ? dayWeatherByGrid[
+                          buildWeatherGridKey(stopCoords[0], stopCoords[1])
+                        ]
+                      : null;
+                    const stopWeather = resolveStopWeather(
+                      stopForecast,
+                      item.startTime,
+                      item.endTime
+                    );
 
                     return (
                       <Fragment key={item.itemId}>
@@ -1248,6 +1281,7 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                           daysList={daysList}
                           isSelected={isSelected}
                           isSavingUpdate={updateItemMutation.isPending}
+                          stopWeather={stopWeather}
                           isPhotoFailed={Boolean(
                             item.place.photoUrl && failedPhotoUrls[item.place.photoUrl.trim()]
                           )}
