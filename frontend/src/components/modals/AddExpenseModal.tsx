@@ -575,8 +575,8 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
                   onClick={() => setCategory(opt.id)}
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition cursor-pointer ${
                     active
-                      ? 'bg-[#C84662] text-white shadow-sm'
-                      : 'bg-[#FCF8F9] text-[#1F1A24] ring-1 ring-[#EFE7E9] hover:bg-[#FDF2F4] hover:text-[#C84662]'
+                      ? 'bg-[#1F7A63] text-white shadow-sm'
+                      : 'bg-[#FCF8F9] text-[#1F1A24] ring-1 ring-[#EFE7E9] hover:bg-[#F4EFF0]'
                   }`}
                 >
                   <Icon className="h-4 w-4" />
@@ -594,7 +594,7 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
               Ai là người trả?
             </span>
 
-            <div className="inline-flex rounded-lg bg-white p-0.5 text-xs font-semibold ring-1 ring-[#EFE7E9]">
+            <div className="inline-flex rounded-lg bg-[#F4EFF0] p-0.5 text-xs font-semibold">
               <button
                 type="button"
                 onClick={() => {
@@ -603,7 +603,7 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
                 }}
                 className={`rounded-md px-2.5 py-1 cursor-pointer transition-colors ${
                   !multiPayerMode && !isUnpaid
-                    ? 'bg-[#C84662] text-white'
+                    ? 'bg-white text-[#1F1A24] font-bold shadow-sm'
                     : 'text-[#5A5263] hover:text-[#1F1A24]'
                 }`}
               >
@@ -617,7 +617,7 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
                 }}
                 className={`rounded-md px-2.5 py-1 cursor-pointer transition-colors ${
                   multiPayerMode && !isUnpaid
-                    ? 'bg-[#C84662] text-white'
+                    ? 'bg-white text-[#1F1A24] font-bold shadow-sm'
                     : 'text-[#5A5263] hover:text-[#1F1A24]'
                 }`}
               >
@@ -628,7 +628,7 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
                 onClick={() => setIsUnpaid((prev) => !prev)}
                 className={`rounded-md px-2.5 py-1 cursor-pointer transition-colors ${
                   isUnpaid
-                    ? 'bg-[#E9F6CE] text-[#3F6212]'
+                    ? 'bg-white text-[#1F1A24] font-bold shadow-sm'
                     : 'text-[#5A5263] hover:text-[#1F1A24]'
                 }`}
               >
@@ -655,8 +655,8 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
                     onClick={() => setSinglePayerUserId(String(m.userId))}
                     className={`inline-flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm font-semibold transition cursor-pointer ${
                       active
-                        ? 'bg-[#C84662] text-white shadow-sm'
-                        : 'bg-white text-[#1F1A24] ring-1 ring-[#EFE7E9] hover:bg-[#FDF2F4] hover:text-[#C84662]'
+                        ? 'bg-[#1F7A63] text-white shadow-sm'
+                        : 'bg-white text-[#1F1A24] ring-1 ring-[#EFE7E9] hover:bg-[#F4EFF0]'
                     }`}
                   >
                     <span
@@ -739,13 +739,13 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
               Chia khoản chi cho ai?
             </span>
 
-            <div className="inline-flex rounded-lg bg-white p-0.5 text-xs font-semibold ring-1 ring-[#EFE7E9]">
+            <div className="inline-flex rounded-lg bg-[#F4EFF0] p-0.5 text-xs font-semibold">
               <button
                 type="button"
                 onClick={() => setSplitMode('EQUAL')}
                 className={`rounded-md px-3 py-1 cursor-pointer transition-colors ${
                   splitMode === 'EQUAL'
-                    ? 'bg-[#C84662] text-white'
+                    ? 'bg-white text-[#1F1A24] font-bold shadow-sm'
                     : 'text-[#5A5263] hover:text-[#1F1A24]'
                 }`}
               >
@@ -767,7 +767,7 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
                 }}
                 className={`rounded-md px-3 py-1 cursor-pointer transition-colors ${
                   splitMode === 'CUSTOM'
-                    ? 'bg-[#C84662] text-white'
+                    ? 'bg-white text-[#1F1A24] font-bold shadow-sm'
                     : 'text-[#5A5263] hover:text-[#1F1A24]'
                 }`}
               >
@@ -799,7 +799,7 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
                       type="checkbox"
                       checked={checked}
                       onChange={() => handleToggleSplitMember(m.username)}
-                      className="h-[18px] w-[18px] cursor-pointer rounded accent-[#C84662]"
+                      className="h-[18px] w-[18px] cursor-pointer rounded accent-[#1F7A63]"
                     />
                     <span
                       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${getAvatarClass(idx)}`}

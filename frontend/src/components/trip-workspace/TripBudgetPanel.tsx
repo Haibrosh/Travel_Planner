@@ -779,8 +779,8 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
           </div>
         </div>
 
-        {/* Khối Ngân sách dự kiến & thanh progress bar gradient */}
-        <div className="rounded-2xl border border-[#EFE7E9] bg-[#FCF8F9] p-3.5 sm:p-4 space-y-2.5">
+        {/* Khối Ngân sách dự kiến & thanh progress bar */}
+        <div className="rounded-2xl border border-[#E8E2E4] bg-[#FCFBF9] p-3.5 sm:p-4 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="font-semibold text-[#5A5263]">
@@ -847,14 +847,22 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                     ? `Vượt ngân sách ${formatVND(Math.abs(remaining))} • ${spentPercent}% đã dùng`
                     : `Còn lại ${formatVND(remaining)} • ${spentPercent}% đã dùng`}
               </span>
-              <span className="font-extrabold text-[#C84662] tabular-nums">
+              <span
+                className={`font-extrabold tabular-nums ${
+                  remaining < 0 ? "text-[#BE123C]" : "text-[#1F7A63]"
+                }`}
+              >
                 {spentPercent}%
               </span>
             </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#F2C0BD]/35">
+            <div
+              className={`h-2.5 w-full overflow-hidden rounded-full ${
+                remaining < 0 ? "bg-[#BE123C]/15" : "bg-[#1F7A63]/15"
+              }`}
+            >
               <div
                 className={`h-full rounded-full transition-all duration-300 ${
-                  remaining < 0 ? "bg-[#BE123C]" : "budget-gradient-bar"
+                  remaining < 0 ? "bg-[#BE123C]" : "bg-[#1F7A63]"
                 }`}
                 style={{ width: `${spentPercent}%` }}
               />
@@ -889,8 +897,8 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                       onClick={() => setSelectedCategory(tabCat)}
                       className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
                         isActive
-                          ? "bg-[#C84662] text-white shadow-sm"
-                          : "bg-[#FCF8F9] text-[#5A5263] ring-1 ring-[#EFE7E9] hover:bg-[#FDF2F4] hover:text-[#C84662]"
+                          ? "bg-[#1F1A24] text-white shadow-sm"
+                          : "bg-[#FCF8F9] text-[#5A5263] ring-1 ring-[#EFE7E9] hover:bg-[#F4EFF0] hover:text-[#1F1A24]"
                       }`}
                     >
                       {tabCat}
@@ -943,7 +951,7 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                             {group.items.length} khoản
                           </span>
                         </div>
-                        <span className="text-sm font-extrabold text-[#C84662] tabular-nums shrink-0">
+                        <span className="text-sm font-bold text-[#1F1A24] tabular-nums shrink-0">
                           {formatVND(group.dayTotal)}
                         </span>
                       </button>
@@ -980,7 +988,7 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                                     {item.paidBy ? (
                                       <span>
                                         Trả bởi{" "}
-                                        <strong className="text-[#1F1A24]">
+                                        <strong className="text-[#2563eb]">
                                           @{item.paidBy}
                                         </strong>
                                       </span>
@@ -1103,12 +1111,12 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
           <div className="pastel-shadow rounded-2xl border border-[#EFE7E9] bg-white p-4 sm:p-5 space-y-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <Coins className="w-4 h-4 text-[#C84662] shrink-0" />
+                <Coins className="w-4 h-4 text-[#5A5263] shrink-0" />
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#1F1A24] truncate">
                   Cân bằng chi tiêu (Ai nợ ai)
                 </h3>
               </div>
-              <span className="rounded-full border border-[#E3919F]/40 bg-[#FDF2F4] px-2.5 py-0.5 text-xs font-bold text-[#C84662] tabular-nums shrink-0">
+              <span className="rounded-full border border-[#E5E0E2] bg-[#F5F3F2] px-2.5 py-0.5 text-xs font-bold text-[#1F1A24] tabular-nums shrink-0">
                 {memberLedger.remainingTransfers.length} khoản
               </span>
             </div>
@@ -1130,7 +1138,7 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                   return (
                     <div
                       key={`${t.from}-${t.to}-${idx}`}
-                      className="rounded-xl border border-[#EFE7E9] bg-[#FCF8F9] p-3 space-y-2.5"
+                      className="rounded-xl border border-[#E8E2E4] bg-[#FAF9F8] p-3 space-y-2.5"
                     >
                       <div className="space-y-1.5">
                         <div className="flex items-start gap-2 text-sm font-bold min-w-0">
@@ -1161,7 +1169,7 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                         onClick={() => {
                           void handleMarkSettled(t);
                         }}
-                        className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#C84662] hover:bg-[#AD354F] px-3 py-2 text-xs font-bold text-white transition-colors cursor-pointer disabled:opacity-50"
+                        className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#E5E0E2] bg-[#F3F1F2] hover:bg-[#1F7A63] hover:border-[#1F7A63] px-3 py-2 text-xs font-bold text-[#5A5263] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
                       >
                         <Check className="w-3.5 h-3.5" />
                         <span>

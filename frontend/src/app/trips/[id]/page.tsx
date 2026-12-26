@@ -241,9 +241,9 @@ export default function TripWorkspacePage({ params }: PageProps) {
                 setActiveTab('collab');
                 openInviteModal();
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EFE7E9] bg-white px-3.5 py-2 text-xs font-bold text-[#1F1A24] hover:border-[#E3919F] hover:bg-[#FDF2F4]/40 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EFE7E9] bg-white px-3.5 py-2 text-xs font-bold text-[#1F1A24] hover:border-[#2563eb] hover:bg-[#FDF2F4]/40 transition-colors cursor-pointer"
             >
-              <Share2 className="w-3.5 h-3.5 text-[#C84662]" />
+              <Share2 className="w-3.5 h-3.5 text-[#2563eb]" />
               <span>Chia sẻ</span>
             </button>
           </div>
