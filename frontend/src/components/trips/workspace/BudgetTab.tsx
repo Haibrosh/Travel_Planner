@@ -70,18 +70,35 @@ export default function BudgetTab({ trip }: BudgetTabProps) {
   const memberOptions = useMemo(() => {
     const collabs = collaboratorsQuery.data ?? [];
     if (collabs.length > 0) {
-      return collabs.map((c) => ({
-        userId: c.userId,
-        username: c.username,
-      }));
+      return collabs.map((c) => {
+        const isSelf = Boolean(
+          user &&
+            ((user.id !== undefined && Number(user.id) === Number(c.userId)) ||
+              (user.email && c.email === user.email) ||
+              c.username === user.username)
+        );
+        return {
+          userId: c.userId,
+          username: c.username,
+          avatarUrl: isSelf
+            ? (user?.avatarUrl ?? c.avatarUrl ?? null)
+            : (c.avatarUrl ?? null),
+        };
+      });
     }
+    const isOwnerSelf = Boolean(
+      user &&
+        ((user.id !== undefined && Number(user.id) === Number(trip.ownerId)) ||
+          user.username === trip.ownerUsername)
+    );
     return [
       {
         userId: trip.ownerId,
         username: trip.ownerUsername,
+        avatarUrl: isOwnerSelf ? (user?.avatarUrl ?? null) : null,
       },
     ];
-  }, [collaboratorsQuery.data, trip.ownerId, trip.ownerUsername]);
+  }, [collaboratorsQuery.data, trip.ownerId, trip.ownerUsername, user]);
 
   const mappedExpenses: ExtendedExpenseItem[] = useMemo(() => {
     const rawList = expensesQuery.data ?? [];

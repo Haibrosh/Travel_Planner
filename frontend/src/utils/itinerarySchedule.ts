@@ -14,7 +14,8 @@ export type LegConflictKind =
   | 'time_order_reversed'
   | 'time_overlap'
   | 'insufficient_travel_time'
-  | 'tight_buffer';
+  | 'tight_buffer'
+  | 'long_interprovince_leg';
 
 export interface SuggestedShift {
   nextStartTime: string;
@@ -46,6 +47,7 @@ export interface DayScheduleSummary {
 
 const TIGHT_BUFFER_MINUTES = 10;
 const SUGGESTED_BUFFER_MINUTES = 10;
+const LONG_INTERPROVINCE_DISTANCE_KM = 100;
 
 export function parseTimeToMinutes(raw?: string | null): number | null {
   if (!raw) return null;
@@ -214,6 +216,23 @@ export function analyzeDaySchedule(
       headline = 'Thứ tự giờ bị ngược';
       detail = `Điểm sau bắt đầu lúc ${next.startTime}, sớm hơn giờ bắt đầu điểm trước (${prev.startTime}).`;
       suggestedShift = buildSuggestedShift(prevStart + 30, effectiveTravel, next);
+    }
+
+    if (
+      severity === 'ok' &&
+      distanceKm !== null &&
+      distanceKm >= LONG_INTERPROVINCE_DISTANCE_KM
+    ) {
+      severity = 'warning';
+      kind = 'long_interprovince_leg';
+      headline = `Chặng di chuyển xa (${distanceKm.toLocaleString('vi-VN', {
+        maximumFractionDigits: 1,
+      })} km)`;
+      detail = `Hai địa điểm cách nhau hơn 100 km trong cùng một ngày${
+        effectiveTravel > 0
+          ? ` (khoảng ${formatDurationVietnamese(effectiveTravel)} di chuyển)`
+          : ''
+      } — hãy kiểm tra phương tiện liên tỉnh hoặc tách sang ngày kế tiếp.`;
     }
 
     if (severity === 'error') errorCount++;

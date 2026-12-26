@@ -655,6 +655,9 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
   const [poolSearch, setPoolSearch] = useState('');
   const [debouncedPoolSearch, setDebouncedPoolSearch] = useState('');
   const [poolCategory, setPoolCategory] = useState<string>('all');
+  const [poolProvince, setPoolProvince] = useState<string>(
+    () => trip.provinceCode || 'ALL'
+  );
   const [activeDragItemId, setActiveDragItemId] = useState<number | null>(null);
   const [failedPhotoUrls, setFailedPhotoUrls] = useState<Record<string, boolean>>({});
   const [isFilteredByMap, setIsFilteredByMap] = useState<boolean>(true);
@@ -759,9 +762,37 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
   const reorderMutation = useReorderItineraryMutation(trip.tripId);
   const optimizeRouteMutation = useOptimizeDayRouteMutation(trip.tripId);
 
-  // 2. Lấy danh sách địa điểm gợi ý từ places_v2 theo tỉnh của chuyến đi cho Pool
+  // Danh sách các tỉnh trong hành trình (hỗ trợ cả đơn tỉnh & liên tỉnh)
+  const tripProvinceTabs = useMemo(() => {
+    if (trip.destinations && trip.destinations.length > 0) {
+      return trip.destinations.map((d) => ({
+        provinceCode: d.provinceCode,
+        name: d.name,
+      }));
+    }
+    if (trip.provinceCode) {
+      return [
+        {
+          provinceCode: trip.provinceCode,
+          name: trip.destinationName || `Mã tỉnh #${trip.provinceCode}`,
+        },
+      ];
+    }
+    return [];
+  }, [trip.destinations, trip.provinceCode, trip.destinationName]);
+
+  const effectivePoolProvince = useMemo(() => {
+    if (poolProvince === 'ALL') return 'ALL';
+    if (tripProvinceTabs.some((p) => p.provinceCode === poolProvince)) {
+      return poolProvince;
+    }
+    return tripProvinceTabs[0]?.provinceCode ?? 'ALL';
+  }, [poolProvince, tripProvinceTabs]);
+
+  // 2. Lấy danh sách địa điểm gợi ý từ places_v2 theo tỉnh đang lọc (hoặc toàn bộ 34 tỉnh thành) cho Pool
   const { data: poolPlacesPage, isLoading: isPoolLoading } = usePlaces({
-    destinationId: trip.provinceCode,
+    destinationId:
+      effectivePoolProvince === 'ALL' ? undefined : effectivePoolProvince,
     q: debouncedPoolSearch,
     category: poolCategory,
     sort: 'popular',
@@ -1499,12 +1530,59 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[#C84662] shrink-0" />
                   <span className="text-sm font-extrabold text-zinc-800 uppercase tracking-wide">
-                    Pool địa điểm gợi ý ({trip.destinationName || `Mã tỉnh #${trip.provinceCode}`})
+                    Pool địa điểm gợi ý (
+                    {effectivePoolProvince === 'ALL'
+                      ? 'Toàn quốc · 34 tỉnh thành'
+                      : tripProvinceTabs.find(
+                          (p) => p.provinceCode === effectivePoolProvince
+                        )?.name ||
+                        trip.destinationName ||
+                        `Mã tỉnh #${trip.provinceCode}`}
+                    )
                   </span>
                 </div>
                 <span className="text-xs font-semibold text-[#5A5263]">
                   Bấm + để thêm vào Ngày {activeDayNum}
                 </span>
+              </div>
+
+              {/* Bộ lọc tỉnh thành cho hành trình liên tỉnh + mở rộng 34 tỉnh thành */}
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                {tripProvinceTabs.map((prov, pIdx) => {
+                  const isActiveProv =
+                    effectivePoolProvince === prov.provinceCode;
+                  return (
+                    <button
+                      key={prov.provinceCode}
+                      type="button"
+                      onClick={() => setPoolProvince(prov.provinceCode)}
+                      className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                        isActiveProv
+                          ? 'border-[#C84662] bg-[#FDF2F4] text-[#C84662]'
+                          : 'border-zinc-200 bg-white text-zinc-600 hover:border-[#E3919F] hover:text-zinc-900'
+                      }`}
+                    >
+                      <MapPin className="w-3 h-3" />
+                      {tripProvinceTabs.length > 1 && (
+                        <span className="text-[10px] opacity-70 tabular-nums">
+                          {pIdx + 1}.
+                        </span>
+                      )}
+                      <span>{prov.name}</span>
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => setPoolProvince('ALL')}
+                  className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                    effectivePoolProvince === 'ALL'
+                      ? 'border-[#C84662] bg-[#FDF2F4] text-[#C84662]'
+                      : 'border-zinc-200 bg-white text-zinc-600 hover:border-[#E3919F] hover:text-zinc-900'
+                  }`}
+                >
+                  <span>Tất cả 34 tỉnh thành</span>
+                </button>
               </div>
 
               {/* Ô tìm kiếm nhanh trong Pool */}

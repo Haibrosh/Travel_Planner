@@ -6,6 +6,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { clearClientSession } from '@/utils/sessionCleanup';
 import BrandLogo from '@/components/layout/BrandLogo';
+import UserAvatar from '@/components/ui/UserAvatar';
+import { userService } from '@/services/user.service';
 import {
   Bell,
   CheckCheck,
@@ -15,11 +17,13 @@ import {
   Plus,
   Sparkles,
   Ticket,
+  Users,
   Wallet,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useTripUiStore, type TripTab } from '@/store/useTripUiStore';
 import { useCollabUiStore, type CollabSectionTab } from '@/store/useCollabUiStore';
+import { useFriendRequestsQuery } from '@/hooks/useFriends';
 import {
   useMarkAllNotificationsReadMutation,
   useMarkNotificationReadMutation,
@@ -37,6 +41,8 @@ export interface NavbarNotificationItem {
   unread?: boolean;
   href?: string;
   type?: 'chat' | 'budget' | 'trip';
+  actorAvatarUrl?: string | null;
+  actorName?: string | null;
   targetTab?: TripTab;
   targetCollabSection?: CollabSectionTab;
 }
@@ -122,13 +128,28 @@ export const Navbar: React.FC<NavbarProps> = ({
   const realNotifsQuery = useNotificationsQuery({
     enabled: isRealNotifMode,
   });
+  const friendRequestsQuery = useFriendRequestsQuery(
+    isHydrated && isAuthenticated
+  );
+  const incomingFriendRequestsCount =
+    friendRequestsQuery.data?.incoming.length ?? 0;
   useNotificationRealtime(isRealNotifMode);
   const markNotifReadMutation = useMarkNotificationReadMutation();
   const markAllNotifsReadMutation = useMarkAllNotificationsReadMutation();
 
+  const profileHydratedRef = useRef(false);
+
   useEffect(() => {
     hydrateAuth();
   }, [hydrateAuth]);
+
+  useEffect(() => {
+    if (!isHydrated || !isAuthenticated || profileHydratedRef.current) return;
+    if (user?.avatarUrl === undefined || user?.displayName === undefined) {
+      profileHydratedRef.current = true;
+      userService.getMe().catch(() => {});
+    }
+  }, [isHydrated, isAuthenticated, user?.avatarUrl, user?.displayName]);
 
   useEffect(() => {
     if (!isNotifOpen) return;
@@ -163,6 +184,8 @@ export const Navbar: React.FC<NavbarProps> = ({
       href:
         item.tripId !== null ? `/trips/${item.tripId}` : '/my-trips',
       type: item.uiCategory,
+      actorAvatarUrl: item.actorAvatarUrl,
+      actorName: item.actorName,
       targetTab: item.targetTab,
       targetCollabSection: item.targetCollabSection,
     }));
@@ -206,9 +229,8 @@ export const Navbar: React.FC<NavbarProps> = ({
         ? 'explore'
         : undefined);
 
-  const userName = user?.username || 'trivien';
-  const userAvatarBg = '#C84662';
-  const userInitial = userName.charAt(0).toUpperCase();
+  const userName = user?.displayName || user?.username || 'trivien';
+  const userAvatarUrl = user?.avatarUrl || null;
 
   const handleSelectTab = (tab: NavTabType) => {
     if (onTabChange) {
@@ -363,6 +385,27 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {isHydrated && (isAuthenticated || forceAuthenticated) ? (
             <>
+              {/* Nút Bạn bè + Badge lời mời kết bạn */}
+              <Link
+                href="/friends"
+                title="Bạn bè đồng hành"
+                aria-label="Bạn bè đồng hành"
+                className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-colors ${
+                  pathname?.startsWith('/friends')
+                    ? 'bg-[#FDF2F4] text-[#C84662]'
+                    : 'text-[#5A5263] hover:text-[#1F1A24] hover:bg-slate-100'
+                }`}
+              >
+                <Users className="w-[19px] h-[19px] stroke-[2.1]" />
+                {incomingFriendRequestsCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#C84662] text-white text-[10px] font-extrabold flex items-center justify-center tabular-nums ring-2 ring-white">
+                    {incomingFriendRequestsCount > 99
+                      ? '99+'
+                      : incomingFriendRequestsCount}
+                  </span>
+                )}
+              </Link>
+
               {/* Chuông thông báo + Dropdown */}
               <div ref={notifContainerRef} className="relative">
                 <button
@@ -433,8 +476,24 @@ export const Navbar: React.FC<NavbarProps> = ({
                                 : 'bg-white hover:bg-slate-50'
                             }`}
                           >
-                            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100">
-                              {renderNotifIcon(item.type)}
+                            <div className="relative mt-0.5 shrink-0">
+                              {item.actorAvatarUrl ? (
+                                <>
+                                  <UserAvatar
+                                    name={item.actorName || item.title}
+                                    avatarUrl={item.actorAvatarUrl}
+                                    sizeClassName="h-8 w-8 text-xs"
+                                    className="border border-[#EFE7E9]"
+                                  />
+                                  <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-white shadow-xs ring-1 ring-[#EFE7E9]">
+                                    {renderNotifIcon(item.type)}
+                                  </span>
+                                </>
+                              ) : (
+                                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100">
+                                  {renderNotifIcon(item.type)}
+                                </div>
+                              )}
                             </div>
 
                             <div className="min-w-0 flex-1">
@@ -469,12 +528,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className="flex items-center gap-2.5 cursor-pointer rounded-full pr-1 hover:opacity-90 transition-opacity"
                 title="Cài đặt tài khoản"
               >
-                <div
-                  style={{ backgroundColor: userAvatarBg }}
-                  className="w-[38px] h-[38px] rounded-full border-2 border-white flex items-center justify-center text-[14px] font-extrabold text-white shadow-xs"
-                >
-                  {userInitial}
-                </div>
+                <UserAvatar
+                  name={userName}
+                  avatarUrl={userAvatarUrl}
+                  sizeClassName="w-[38px] h-[38px] text-[14px]"
+                  fallbackClassName="bg-[#C84662] text-white font-extrabold"
+                  className="border-2 border-white shadow-xs"
+                  singleCharInitial
+                />
                 <span className="text-[14px] font-bold text-[#1F1A24] hidden sm:inline-block max-w-[140px] truncate">
                   {userName}
                 </span>

@@ -26,6 +26,9 @@ import { useMarkTripNotificationsReadMutation } from '@/hooks/useNotifications';
 import { notificationService } from '@/services/notification.service';
 import { useTripUiStore, type TripTab } from '@/store/useTripUiStore';
 import { useCollabUiStore } from '@/store/useCollabUiStore';
+import { useAuthStore } from '@/store/useAuthStore';
+import { userService } from '@/services/user.service';
+import UserAvatar from '@/components/ui/UserAvatar';
 import ItineraryTab from '@/components/trips/workspace/ItineraryTab';
 import BudgetTab from '@/components/trips/workspace/BudgetTab';
 import ChecklistTab from '@/components/trips/workspace/ChecklistTab';
@@ -45,10 +48,24 @@ export default function TripWorkspacePage({ params }: PageProps) {
   const setActiveTab = useTripUiStore((s) => s.setActiveTab);
   const setSelectedTripId = useTripUiStore((s) => s.setSelectedTripId);
   const openInviteModal = useCollabUiStore((s) => s.openInviteModal);
+  const { user: currentUser, isAuthenticated, hydrateAuth } = useAuthStore();
   const [isPdfExportOpen, setIsPdfExportOpen] = useState(false);
   const [isWrappedOpen, setIsWrappedOpen] = useState(false);
   const markTripReadMutation = useMarkTripNotificationsReadMutation();
   const autoMarkedReadTripRef = useRef<string | number | null>(null);
+  const hydratedProfileRef = useRef(false);
+
+  useEffect(() => {
+    hydrateAuth();
+  }, [hydrateAuth]);
+
+  useEffect(() => {
+    if (!isAuthenticated || hydratedProfileRef.current) return;
+    if (currentUser?.avatarUrl === undefined || currentUser?.displayName === undefined) {
+      hydratedProfileRef.current = true;
+      userService.getMe().catch(() => {});
+    }
+  }, [isAuthenticated, currentUser?.avatarUrl, currentUser?.displayName]);
 
   useEffect(() => {
     if (
@@ -83,11 +100,27 @@ export default function TripWorkspacePage({ params }: PageProps) {
   });
 
   const { data: collaborators } = useCollaboratorsQuery(trip?.tripId);
-  const activeMembers = onlineMembers.filter((member) =>
-    member.userId === trip?.ownerId
-    || !collaborators
-    || collaborators.some((collaborator) => collaborator.userId === member.userId)
-  );
+  const activeMembers = onlineMembers
+    .filter(
+      (member) =>
+        member.userId === trip?.ownerId ||
+        !collaborators ||
+        collaborators.some((collaborator) => collaborator.userId === member.userId)
+    )
+    .map((member) => {
+      const matchedCollab = collaborators?.find(
+        (c) => Number(c.userId) === Number(member.userId)
+      );
+      const isSelf =
+        currentUser?.id !== undefined &&
+        Number(currentUser.id) === Number(member.userId);
+      return {
+        ...member,
+        avatarUrl: isSelf
+          ? (currentUser?.avatarUrl ?? matchedCollab?.avatarUrl ?? member.avatarUrl)
+          : (matchedCollab?.avatarUrl ?? member.avatarUrl),
+      };
+    });
 
   useEffect(() => {
     if (id) {
@@ -272,6 +305,24 @@ export default function TripWorkspacePage({ params }: PageProps) {
               <Share2 className="w-3.5 h-3.5 text-[#2563eb]" />
               <span>Chia sẻ</span>
             </button>
+
+            {currentUser && (
+              <Link
+                href="/settings"
+                title="Cài đặt tài khoản"
+                aria-label="Cài đặt tài khoản"
+                className="ml-0.5 shrink-0 rounded-full hover:opacity-90 transition-opacity"
+              >
+                <UserAvatar
+                  name={currentUser.displayName || currentUser.username}
+                  avatarUrl={currentUser.avatarUrl}
+                  sizeClassName="h-[34px] w-[34px] text-xs"
+                  fallbackClassName="bg-[#C84662] text-white font-extrabold"
+                  className="border-2 border-[#EFE7E9] shadow-2xs"
+                  singleCharInitial
+                />
+              </Link>
+            )}
           </div>
         </div>
 

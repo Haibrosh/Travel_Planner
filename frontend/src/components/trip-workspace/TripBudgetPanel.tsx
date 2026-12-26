@@ -36,6 +36,7 @@ import {
 } from "@/components/modals/AddExpenseModal";
 import type { ExpenseBalanceDto } from "@/services/budget.service";
 import DeleteConfirmModal from "@/components/modals/DeleteConfirmModal";
+import UserAvatar from "@/components/ui/UserAvatar";
 
 export interface ExtendedExpenseItem extends ExpenseItem {
   splitMethod?: SplitMode;
@@ -145,16 +146,6 @@ const PASTEL_AVATARS = [
 
 function getAvatarClass(index: number): string {
   return PASTEL_AVATARS[Math.abs(index) % PASTEL_AVATARS.length];
-}
-
-function getInitials(name: string): string {
-  const cleaned = name.trim().replace(/^@/, "");
-  if (!cleaned) return "?";
-  const parts = cleaned.split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (
-    parts[parts.length - 2][0] + parts[parts.length - 1][0]
-  ).toUpperCase();
 }
 
 const normalizeCategory = (raw?: string): ExpenseCategory => {
@@ -303,6 +294,29 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
     if (set.size === 0) set.add("Bạn");
     return Array.from(set);
   }, [members, balancesData, activeMeLabel, activeExpenses]);
+
+  const memberAvatarByName = useMemo(() => {
+    const map: Record<string, string | null> = {};
+    (members ?? []).forEach((m) => {
+      if (m.username?.trim() && m.avatarUrl) {
+        map[m.username.trim()] = m.avatarUrl;
+      }
+    });
+    balancesData?.memberBalances.forEach((mb) => {
+      if (mb.username?.trim() && mb.avatarUrl && !map[mb.username.trim()]) {
+        map[mb.username.trim()] = mb.avatarUrl;
+      }
+    });
+    balancesData?.suggestedSettlements.forEach((s) => {
+      if (s.fromUsername?.trim() && s.fromAvatarUrl && !map[s.fromUsername.trim()]) {
+        map[s.fromUsername.trim()] = s.fromAvatarUrl;
+      }
+      if (s.toUsername?.trim() && s.toAvatarUrl && !map[s.toUsername.trim()]) {
+        map[s.toUsername.trim()] = s.toAvatarUrl;
+      }
+    });
+    return map;
+  }, [members, balancesData]);
 
   const totalSpent = useMemo(
     () =>
@@ -986,8 +1000,15 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                                       <span>{cat}</span>
                                     </span>
                                     {item.paidBy ? (
-                                      <span>
-                                        Trả bởi{" "}
+                                      <span className="inline-flex items-center gap-1.5">
+                                        <span>Trả bởi</span>
+                                        <UserAvatar
+                                          name={item.paidBy}
+                                          avatarUrl={memberAvatarByName[item.paidBy]}
+                                          sizeClassName="h-4 w-4 text-[9px]"
+                                          fallbackClassName="bg-[#C84662] text-white"
+                                          singleCharInitial
+                                        />
                                         <strong className="text-[#2563eb]">
                                           @{item.paidBy}
                                         </strong>
@@ -1142,11 +1163,13 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                     >
                       <div className="space-y-1.5">
                         <div className="flex items-start gap-2 text-sm font-bold min-w-0">
-                          <span
-                            className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${getAvatarClass(fromIdx)}`}
-                          >
-                            {getInitials(t.from)}
-                          </span>
+                          <UserAvatar
+                            name={t.from}
+                            avatarUrl={memberAvatarByName[t.from]}
+                            sizeClassName="h-6 w-6 text-[10px]"
+                            fallbackClassName={getAvatarClass(fromIdx)}
+                            className="mt-0.5"
+                          />
                           <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug break-words">
                             <span className="text-[#BE123C]">@{t.from}</span>
                             <ArrowRight className="w-3.5 h-3.5 text-[#5A5263] shrink-0" />
@@ -1198,11 +1221,12 @@ export const TripBudgetPanel: React.FC<TripBudgetPanelProps> = ({
                       className="flex items-center justify-between gap-2 text-sm py-2 px-3 rounded-xl bg-[#FCF8F9]"
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${getAvatarClass(idx)}`}
-                        >
-                          {getInitials(name)}
-                        </span>
+                        <UserAvatar
+                          name={name}
+                          avatarUrl={memberAvatarByName[name]}
+                          sizeClassName="h-7 w-7 text-[11px]"
+                          fallbackClassName={getAvatarClass(idx)}
+                        />
                         <span className="font-semibold text-[#1F1A24] truncate">
                           @{name}
                         </span>

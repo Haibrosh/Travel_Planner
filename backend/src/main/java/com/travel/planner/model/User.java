@@ -30,6 +30,9 @@ public class User {
     @Column(name = "username", nullable = false, length = 100)
     private String username;
 
+    @Column(name = "display_name", length = 120)
+    private String displayName;
+
     @Column(name = "role", nullable = false, length = 20)
     @Builder.Default
     private String role = "ROLE_USER";
@@ -40,6 +43,10 @@ public class User {
 
     @Column(name = "avatar_url", columnDefinition = "TEXT")
     private String avatarUrl;
+
+    @Column(name = "notification_prefs", columnDefinition = "TEXT")
+    @Builder.Default
+    private String notificationPrefs = "{\"chatMessages\":true,\"budgetUpdates\":true,\"tripActivity\":true}";
 
     @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;

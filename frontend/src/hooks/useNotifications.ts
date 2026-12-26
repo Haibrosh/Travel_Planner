@@ -109,6 +109,9 @@ export function useNotificationRealtime(enabled = true): void {
           void queryClient.invalidateQueries({
             queryKey: NOTIFICATION_KEYS.all,
           });
+          void queryClient.invalidateQueries({
+            queryKey: ['friends'],
+          });
         }
         connectedOnce = true;
 
@@ -116,6 +119,9 @@ export function useNotificationRealtime(enabled = true): void {
           if (isDisposed) return;
           void queryClient.invalidateQueries({
             queryKey: NOTIFICATION_KEYS.all,
+          });
+          void queryClient.invalidateQueries({
+            queryKey: ['friends'],
           });
         };
 

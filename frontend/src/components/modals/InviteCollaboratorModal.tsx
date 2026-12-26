@@ -22,6 +22,8 @@ import {
   type CollaboratorMember,
   type CollaboratorRole,
 } from '@/mocks/collabData';
+import type { FriendUserDto } from '@/services/friend.service';
+import UserAvatar from '@/components/ui/UserAvatar';
 
 export interface InviteCollaboratorModalProps {
   isOpen: boolean;
@@ -33,6 +35,11 @@ export interface InviteCollaboratorModalProps {
   currentUserId?: string | number | null;
   isGeneratingLink?: boolean;
   errorMessage?: string | null;
+  friends?: FriendUserDto[];
+  isLoadingFriends?: boolean;
+  addingFriendId?: number | null;
+  onAddFriend?: (friendUserId: number) => void | Promise<void>;
+  onOpenFriendsPage?: () => void;
   onRegenerateLink?: () => string | void | Promise<string | void>;
   onInviteByEmail?: (
     email: string,
@@ -64,6 +71,11 @@ export const InviteCollaboratorModal: React.FC<
   currentUserId = null,
   isGeneratingLink = false,
   errorMessage = null,
+  friends = [],
+  isLoadingFriends = false,
+  addingFriendId = null,
+  onAddFriend,
+  onOpenFriendsPage,
   onRegenerateLink,
   onInviteByEmail,
   onChangeRole,
@@ -75,6 +87,7 @@ export const InviteCollaboratorModal: React.FC<
   const [copied, setCopied] = useState<boolean>(false);
   const [inviteEmail, setInviteEmail] = useState<string>('');
   const [emailInviteHint, setEmailInviteHint] = useState<string | null>(null);
+  const [friendFilter, setFriendFilter] = useState<string>('');
   const [inviteRole, setInviteRole] = useState<CollaboratorRole>('COLLABORATOR');
   const [memberToRemove, setMemberToRemove] =
     useState<CollaboratorMember | null>(null);
@@ -298,6 +311,140 @@ export const InviteCollaboratorModal: React.FC<
             )}
           </div>
 
+          {/* 1b. Thêm nhanh từ danh sách bạn bè (1 chạm, không cần gửi link) */}
+          {canManageInvite && realMode && onAddFriend && (
+            <div className="space-y-2.5 rounded-xl border border-[#EFE7E9] bg-[#FCFBF9] p-3.5 sm:p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-[#1F1A24]">
+                  Thêm nhanh từ bạn bè ({friends.length})
+                </span>
+                {onOpenFriendsPage && (
+                  <button
+                    type="button"
+                    onClick={onOpenFriendsPage}
+                    className="text-[11px] font-bold text-[#C84662] hover:underline cursor-pointer"
+                  >
+                    Quản lý bạn bè →
+                  </button>
+                )}
+              </div>
+
+              {isLoadingFriends ? (
+                <div className="flex items-center gap-2 py-2 text-xs text-[#5A5263]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C84662]" />
+                  <span>Đang tải danh sách bạn bè...</span>
+                </div>
+              ) : friends.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[#EFE7E9] bg-white px-3.5 py-3 text-xs text-[#5A5263]">
+                  Chưa có bạn bè đã kết nối. Kết bạn trước ở mục{' '}
+                  {onOpenFriendsPage ? (
+                    <button
+                      type="button"
+                      onClick={onOpenFriendsPage}
+                      className="font-bold text-[#C84662] hover:underline cursor-pointer"
+                    >
+                      Bạn bè đồng hành
+                    </button>
+                  ) : (
+                    <span className="font-bold text-[#1F1A24]">Bạn bè</span>
+                  )}{' '}
+                  để lần sau thêm vào nhóm chỉ bằng 1 chạm.
+                </div>
+              ) : (
+                <>
+                  {friends.length > 4 && (
+                    <input
+                      type="text"
+                      value={friendFilter}
+                      onChange={(e) => setFriendFilter(e.target.value)}
+                      placeholder="Lọc nhanh tên bạn bè..."
+                      className="w-full rounded-xl border border-[#EFE7E9] bg-white px-3 py-1.5 text-xs text-[#1F1A24] placeholder:text-slate-400 focus:border-[#C84662] focus:outline-none"
+                    />
+                  )}
+                  <div className="max-h-44 overflow-y-auto divide-y divide-[#EFE7E9]/70 rounded-xl border border-[#EFE7E9] bg-white">
+                    {friends
+                      .filter((f) => {
+                        const kw = friendFilter.trim().toLowerCase();
+                        if (!kw) return true;
+                        return (
+                          (f.displayName || '').toLowerCase().includes(kw) ||
+                          f.username.toLowerCase().includes(kw) ||
+                          f.email.toLowerCase().includes(kw)
+                        );
+                      })
+                      .map((friend) => {
+                        const alreadyInTrip = displayMembers.some(
+                          (m) =>
+                            String(m.id) === String(friend.userId) ||
+                            (m.email &&
+                              friend.email &&
+                              m.email.toLowerCase() ===
+                                friend.email.toLowerCase())
+                        );
+                        const isAddingThis = addingFriendId === friend.userId;
+                        const label =
+                          friend.displayName || friend.username || 'U';
+
+                        return (
+                          <div
+                            key={friend.userId}
+                            className="flex items-center justify-between gap-2.5 px-3 py-2.5"
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <UserAvatar
+                                name={label}
+                                avatarUrl={friend.avatarUrl}
+                                sizeClassName="h-8 w-8 text-[11px]"
+                                fallbackClassName="bg-[#C84662] text-white font-extrabold"
+                                className="border border-[#EFE7E9]"
+                                singleCharInitial
+                              />
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-extrabold text-[#1F1A24]">
+                                  {label}
+                                </p>
+                                <p className="truncate text-[11px] text-[#5A5263]">
+                                  @{friend.username}
+                                </p>
+                              </div>
+                            </div>
+
+                            {alreadyInTrip ? (
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#BBDDCE] bg-[#BBDDCE]/30 px-2.5 py-1 text-[11px] font-bold text-[#1F7A63]">
+                                <Check className="h-3 w-3" />
+                                <span>Đã trong nhóm</span>
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={addingFriendId !== null}
+                                onClick={() => {
+                                  void onAddFriend(friend.userId);
+                                }}
+                                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-[#C84662] hover:bg-[#AD354F] px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors disabled:opacity-60"
+                              >
+                                {isAddingThis ? (
+                                  <>
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                    <span>Đang thêm...</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <UserPlus className="h-3 w-3" />
+                                    <span>Thêm vào nhóm</span>
+                                  </>
+                                )}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
           {/* 2. Gửi nhanh cho email bạn bè */}
           {canManageInvite && (
             <form onSubmit={handleInviteSubmit} className="space-y-2">
@@ -366,8 +513,6 @@ export const InviteCollaboratorModal: React.FC<
                   String(member.id) === String(currentUserId);
                 const canRemoveThisMember =
                   !isOwnerRole && (canManageInvite || isSelf);
-                const initial =
-                  member.name.trim().charAt(0).toUpperCase() || 'U';
 
                 return (
                   <div
@@ -375,11 +520,12 @@ export const InviteCollaboratorModal: React.FC<
                     className="flex items-center justify-between gap-2 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 min-w-0"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <div
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white ${member.avatarBgColor}`}
-                      >
-                        {initial}
-                      </div>
+                      <UserAvatar
+                        name={member.name}
+                        avatarUrl={member.avatarUrl}
+                        sizeClassName="h-9 w-9 text-xs"
+                        fallbackClassName={`${member.avatarBgColor} text-white font-extrabold`}
+                      />
                       <div className="min-w-0">
                         <p className="truncate text-xs font-extrabold text-[#1F1A24]">
                           {member.name}
