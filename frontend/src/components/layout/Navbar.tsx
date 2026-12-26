@@ -464,10 +464,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={() =>
-                  onUserClick ? onUserClick() : router.push('/my-trips')
+                  onUserClick ? onUserClick() : router.push('/settings')
                 }
                 className="flex items-center gap-2.5 cursor-pointer rounded-full pr-1 hover:opacity-90 transition-opacity"
-                title="Đi tới Chuyến đi của tôi"
+                title="Cài đặt tài khoản"
               >
                 <div
                   style={{ backgroundColor: userAvatarBg }}

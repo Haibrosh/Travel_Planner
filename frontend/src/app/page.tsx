@@ -22,6 +22,8 @@ interface HeroSlide {
   poiStat: string;
   imageUrl: string;
   exploreHref: string;
+  glowA: string;
+  glowB: string;
 }
 
 const HERO_SLIDES: HeroSlide[] = [
@@ -34,6 +36,8 @@ const HERO_SLIDES: HeroSlide[] = [
     imageUrl:
       "/images/landing/trang-an-landscape-complex-ninh-binh-province.jpg",
     exploreHref: "/explore?destinationId=37&province=Ninh%20B%C3%ACnh",
+    glowA: "#6FC2A0",
+    glowB: "#CBE88A",
   },
   {
     id: "da-nang",
@@ -43,6 +47,8 @@ const HERO_SLIDES: HeroSlide[] = [
     poiStat: "4.258 địa điểm · Biển Mỹ Khê & Bán đảo Sơn Trà",
     imageUrl: "/images/landing/golden-bridge-da-nang-i.jpg",
     exploreHref: "/explore?destinationId=48&province=%C4%90%C3%A0%20N%E1%BA%B5ng",
+    glowA: "#E0607C",
+    glowB: "#F5A39A",
   },
   {
     id: "phu-quoc",
@@ -52,6 +58,8 @@ const HERO_SLIDES: HeroSlide[] = [
     poiStat: "1.468 địa điểm · Đảo ngọc, rừng tràm & làng chài",
     imageUrl: "/images/landing/kem-beach-aerial-view-phu-quoc-island.jpg",
     exploreHref: "/explore?destinationId=91&province=An%20Giang",
+    glowA: "#4FC3BD",
+    glowB: "#9ADBB8",
   },
   {
     id: "hoi-an",
@@ -61,6 +69,8 @@ const HERO_SLIDES: HeroSlide[] = [
     poiStat: "Phố cổ di sản · Làng nghề & ẩm thực đêm",
     imageUrl: "/images/landing/lanterns-in-hoi-an-vietnam-25708206924.jpg",
     exploreHref: "/explore?destinationId=48&q=H%E1%BB%99i%20An",
+    glowA: "#F2B544",
+    glowB: "#EF8E86",
   },
 ];
 
@@ -467,11 +477,11 @@ export default function Home() {
     <div
       ref={pageRef}
       style={{ backgroundImage: "none" }}
-      className="min-h-svh flex flex-col bg-[#F5F3F2] text-[#1F1A24] font-sans overflow-x-clip"
+      className="min-h-svh flex flex-col bg-[#FCFBF9] text-[#1F1A24] font-sans overflow-x-clip"
     >
       <Navbar />
 
-      <main className="flex-1 w-full">
+      <main className="flex-1 w-full isolate">
         {/* 1. HERO: Editorial Split + Masked Line Entrance + Slow Crossfading Vietnam Photography */}
         <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-10 pt-8 sm:pt-14 pb-14 sm:pb-24">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
@@ -570,7 +580,16 @@ export default function Home() {
               onMouseEnter={() => setIsHeroPaused(true)}
               onMouseLeave={() => setIsHeroPaused(false)}
             >
-              <div className="overflow-hidden rounded-[22px] bg-[#1F1A24]">
+              <div
+                className="photo-glow photo-glow-hero"
+                style={
+                  {
+                    "--glow-a": currentHero.glowA,
+                    "--glow-b": currentHero.glowB,
+                  } as React.CSSProperties
+                }
+              >
+                <div className="overflow-hidden rounded-[22px] bg-[#1F1A24]">
                 <Link
                   href={currentHero.exploreHref}
                   className="relative block aspect-[16/11] w-full overflow-hidden bg-[#1F1A24] group"
@@ -618,6 +637,7 @@ export default function Home() {
                   </Link>
                 </div>
               </div>
+              </div>
             </div>
           </div>
         </section>
@@ -625,9 +645,18 @@ export default function Home() {
         {/* 2. OPENING WINDOW PANORAMA: Khung cảnh mở rộng theo nhịp cuộn chuột */}
         <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-10 pb-16 sm:pb-24">
           <div
-            data-scroll-shutter
-            className="overflow-clip rounded-[22px] bg-[#1F1A24]"
+            className="photo-glow photo-glow-left"
+            style={
+              {
+                "--glow-a": "#6FC2A0",
+                "--glow-b": "#CBE88A",
+              } as React.CSSProperties
+            }
           >
+            <div
+              data-scroll-shutter
+              className="overflow-clip rounded-[22px] bg-[#1F1A24]"
+            >
             <div className="relative aspect-[16/9] sm:aspect-[21/9] w-full overflow-clip">
               <img
                 data-shutter-img
@@ -669,10 +698,11 @@ export default function Home() {
               </Link>
             </div>
           </div>
+          </div>
         </section>
 
         {/* 3. PINNED INTERACTIVE STORY (Thay thế hoàn toàn 4 ô vuông cũ) */}
-        <section className="w-full bg-white py-16 sm:py-24">
+        <section className="w-full bg-transparent py-16 sm:py-24">
           <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-10 space-y-12">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
               <div className="lg:col-span-7">
@@ -1033,7 +1063,15 @@ export default function Home() {
         </section>
 
         {/* 4. STAIRCASE WORKFLOW: Bố cục bậc thang bất đối xứng có kiểm soát */}
-        <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-10 py-16 sm:py-24 space-y-12 sm:space-y-14">
+        <section className="relative w-full max-w-[1280px] mx-auto px-4 sm:px-10 py-16 sm:py-24 space-y-12 sm:space-y-14">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -left-[6%] top-[34%] -z-10 h-[280px] w-[92%] rotate-[22deg] rounded-full opacity-[0.28] blur-[80px]"
+            style={{
+              background:
+                "linear-gradient(90deg, rgba(242, 192, 189, 0.55) 0%, #F2C0BD 45%, #E3919F 100%)",
+            }}
+          />
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <h2
               data-scroll-reveal
@@ -1164,9 +1202,9 @@ export default function Home() {
         <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-10 pb-16 sm:pb-24">
           <div
             data-scroll-reveal
-            className="rounded-[24px] bg-[#1F1A24] px-6 py-12 sm:px-12 sm:py-16 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-8"
+            className="relative overflow-hidden rounded-[24px] bg-[#1F1A24] px-6 py-12 sm:px-12 sm:py-16 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-8"
           >
-            <div className="space-y-3 max-w-[56ch]">
+            <div className="relative z-10 space-y-3 max-w-[56ch]">
               <h2 className="text-2xl sm:text-4xl font-extrabold tracking-[-0.025em] leading-[1.12] text-balance">
                 Sẵn sàng cho chuyến đi tiếp theo?
               </h2>
@@ -1176,7 +1214,7 @@ export default function Home() {
               </p>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+            <div className="relative z-10 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
               <Link
                 href={loggedIn ? "/my-trips" : "/register"}
                 className="inline-flex h-12 items-center justify-center rounded-xl bg-[#C84662] hover:bg-[#AD354F] active:scale-[0.98] px-7 text-base font-bold text-white transition-[transform,background-color]"
