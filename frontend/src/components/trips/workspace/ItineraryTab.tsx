@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   DndContext,
   DragOverlay,
@@ -26,7 +26,9 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import {
   AlertCircle,
+  AlertTriangle,
   CalendarDays,
+  Car,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -52,7 +54,14 @@ import {
 } from '@/services/itinerary.service';
 import TripMapLoader from '@/components/map/TripMapLoader';
 import type { MapRouteGroup } from '@/components/map/TripRoute';
-import { isRoutePoint } from '@/utils/osrmRoute';
+import { isRoutePoint, type RoutePoint } from '@/utils/osrmRoute';
+import { buildGoogleMapsDayUrl } from '@/utils/googleMaps';
+import { useOsrmRoadLegs } from '@/hooks/useRoadLegs';
+import {
+  analyzeDaySchedule,
+  formatDurationVietnamese,
+  type ItineraryLegAnalysis,
+} from '@/utils/itinerarySchedule';
 import { ItineraryDayHeader } from '@/components/trip-workspace/ItineraryDayHeader';
 import {
   MapPlaceInfoCard,
@@ -760,6 +769,32 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
     [itineraryItems, activeDayNum]
   );
 
+  // Dữ liệu dẫn đường Google Maps 1 chạm cho ngày đang chọn
+  const googleMapsRoute = useMemo(
+    () => buildGoogleMapsDayUrl(dayItems),
+    [dayItems]
+  );
+
+  // Dùng chung cache React Query ['osrm-driving', points] với bản đồ để tính thời gian di chuyển từng chặng
+  const activeDayCoords = useMemo<RoutePoint[]>(() => {
+    const pts: RoutePoint[] = [];
+    for (const item of dayItems) {
+      const coord = [item.place.latitude, item.place.longitude];
+      if (isRoutePoint(coord)) pts.push(coord);
+    }
+    return pts;
+  }, [dayItems]);
+
+  const { data: activeDayRoadLegs } = useOsrmRoadLegs(activeDayCoords, {
+    enabled: active && activeDayCoords.length >= 2,
+  });
+
+  // Phân tích xung đột giờ & thời gian di chuyển giữa các địa điểm liên tiếp trong ngày
+  const daySchedule = useMemo(
+    () => analyzeDaySchedule(dayItems, activeDayRoadLegs),
+    [dayItems, activeDayRoadLegs]
+  );
+
   const activeDragEntry = useMemo(() => {
     if (activeDragItemId === null) return null;
     const idx = dayItems.findIndex((i) => i.itemId === activeDragItemId);
@@ -1154,6 +1189,11 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
               isOptimizing={optimizeRouteMutation.isPending}
               onOptimizeRoute={handleOptimizeRoute}
               exploreHref="/explore"
+              googleMapsRoute={googleMapsRoute}
+              totalDistanceKm={daySchedule.totalDistanceKm}
+              totalTravelMinutes={daySchedule.totalTravelMinutes}
+              conflictErrorCount={daySchedule.errorCount}
+              conflictWarningCount={daySchedule.warningCount}
             />
 
             {/* 1. Danh sách các địa điểm trong ngày đang chọn (Sortable + Optimistic Reorder + Inline Note/Time Edit) */}
@@ -1194,28 +1234,130 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                     const isSelected =
                       selectedPlaceId !== null &&
                       String(selectedPlaceId) === String(item.place.placeId);
+                    const leg: ItineraryLegAnalysis | undefined =
+                      daySchedule.legs[idx];
+                    const nextItem = dayItems[idx + 1];
 
                     return (
-                      <SortableItineraryCard
-                        key={item.itemId}
-                        item={item}
-                        idx={idx}
-                        color={activeDayColor}
-                        activeDayNum={activeDayNum}
-                        daysList={daysList}
-                        isSelected={isSelected}
-                        isSavingUpdate={updateItemMutation.isPending}
-                        isPhotoFailed={Boolean(
-                          item.place.photoUrl && failedPhotoUrls[item.place.photoUrl.trim()]
+                      <Fragment key={item.itemId}>
+                        <SortableItineraryCard
+                          item={item}
+                          idx={idx}
+                          color={activeDayColor}
+                          activeDayNum={activeDayNum}
+                          daysList={daysList}
+                          isSelected={isSelected}
+                          isSavingUpdate={updateItemMutation.isPending}
+                          isPhotoFailed={Boolean(
+                            item.place.photoUrl && failedPhotoUrls[item.place.photoUrl.trim()]
+                          )}
+                          onPhotoError={handlePhotoError}
+                          onSelectPlace={setSelectedPlaceId}
+                          onInspectPlace={setInspectedPlace}
+                          onHoverPlace={setHoveredPlaceId}
+                          onDelete={handleRequestDeletePlace}
+                          onSaveMeta={handleSaveCardMeta}
+                          onMoveToDay={handleMoveItemToDay}
+                        />
+
+                        {leg && nextItem && activeDragItemId === null && (
+                          <div className="px-2">
+                            {leg.severity === 'ok' ? (
+                              leg.hasCoordinates &&
+                              leg.distanceKm !== null &&
+                              leg.travelMinutes !== null ? (
+                                <div className="flex items-center gap-2 pl-6 py-0.5 text-[11px] font-medium text-zinc-500 tabular-nums">
+                                  <span className="h-4 w-px bg-zinc-200" />
+                                  <span
+                                    title={
+                                      leg.isEstimated
+                                        ? 'Ước tính đường chim bay (30 km/h)'
+                                        : 'Thời gian chạy xe thực tế theo OSRM'
+                                    }
+                                    className="inline-flex items-center gap-1.5 rounded-full bg-zinc-50 border border-zinc-200/80 px-2.5 py-0.5 text-[11px] text-zinc-600"
+                                  >
+                                    <Car className="h-3 w-3 text-zinc-400 shrink-0" />
+                                    <span>
+                                      {leg.isEstimated ? '≈ ' : ''}
+                                      {leg.distanceKm.toLocaleString('vi-VN', {
+                                        maximumFractionDigits: 1,
+                                      })}{' '}
+                                      km · {formatDurationVietnamese(leg.travelMinutes)}
+                                    </span>
+                                    {leg.gapMinutes !== null &&
+                                      leg.gapMinutes >= leg.travelMinutes && (
+                                        <span className="text-[#1F7A63] font-semibold">
+                                          · dư {leg.gapMinutes - leg.travelMinutes} phút
+                                        </span>
+                                      )}
+                                  </span>
+                                </div>
+                              ) : null
+                            ) : (
+                              <div
+                                role="alert"
+                                className={`ml-3 flex flex-col gap-1.5 rounded-xl border px-3 py-2 text-[11px] ${
+                                  leg.severity === 'error'
+                                    ? 'border-rose-200 bg-rose-50/90 text-rose-900'
+                                    : 'border-amber-200 bg-amber-50/90 text-amber-950'
+                                }`}
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="inline-flex items-center gap-1.5 font-extrabold">
+                                    {leg.severity === 'error' ? (
+                                      <AlertCircle className="h-3.5 w-3.5 text-rose-600 shrink-0" />
+                                    ) : (
+                                      <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                                    )}
+                                    <span>{leg.headline}</span>
+                                    {leg.distanceKm !== null &&
+                                      leg.travelMinutes !== null && (
+                                        <span className="font-semibold opacity-80 tabular-nums">
+                                          ({leg.isEstimated ? '≈ ' : ''}
+                                          {leg.distanceKm.toLocaleString('vi-VN', {
+                                            maximumFractionDigits: 1,
+                                          })}{' '}
+                                          km · {formatDurationVietnamese(leg.travelMinutes)})
+                                        </span>
+                                      )}
+                                  </span>
+
+                                  {leg.suggestedShift && (
+                                    <button
+                                      type="button"
+                                      disabled={updateItemMutation.isPending}
+                                      onClick={() => {
+                                        if (!leg.suggestedShift) return;
+                                        handleSaveCardMeta(nextItem.itemId, {
+                                          startTime: leg.suggestedShift.nextStartTime,
+                                          endTime:
+                                            leg.suggestedShift.nextEndTime ??
+                                            nextItem.endTime ??
+                                            null,
+                                          note: nextItem.note ?? '',
+                                        });
+                                      }}
+                                      className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50 tabular-nums ${
+                                        leg.severity === 'error'
+                                          ? 'bg-rose-600 text-white hover:bg-rose-700'
+                                          : 'bg-amber-600 text-white hover:bg-amber-700'
+                                      }`}
+                                    >
+                                      Dời điểm kế sang {leg.suggestedShift.nextStartTime}
+                                    </button>
+                                  )}
+                                </div>
+
+                                {leg.detail && (
+                                  <p className="leading-relaxed opacity-90">
+                                    {leg.detail}
+                                  </p>
+                                )}
+                              </div>
+                            )}
+                          </div>
                         )}
-                        onPhotoError={handlePhotoError}
-                        onSelectPlace={setSelectedPlaceId}
-                        onInspectPlace={setInspectedPlace}
-                        onHoverPlace={setHoveredPlaceId}
-                        onDelete={handleRequestDeletePlace}
-                        onSaveMeta={handleSaveCardMeta}
-                        onMoveToDay={handleMoveItemToDay}
-                      />
+                      </Fragment>
                     );
                   })}
                 </div>

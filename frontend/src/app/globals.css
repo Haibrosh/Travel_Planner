@@ -233,3 +233,33 @@ body {
     transform: scale(1.07) translateY(2.5%);
   }
 }
+
+/* --- Print / Offline PDF Export Layout (A4 Portrait) --- */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm 14mm 16mm 14mm;
+  }
+
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #1f1a24 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body > *:not(.trip-print-root) {
+    display: none !important;
+  }
+
+  .trip-print-root {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    overflow: visible !important;
+  }
+}

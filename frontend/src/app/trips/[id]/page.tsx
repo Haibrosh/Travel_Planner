@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useEffect, useRef } from 'react';
+import { use, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   CalendarRange,
   CheckSquare,
+  FileDown,
   MapPin,
   Radio,
   Share2,
@@ -28,6 +29,7 @@ import ItineraryTab from '@/components/trips/workspace/ItineraryTab';
 import BudgetTab from '@/components/trips/workspace/BudgetTab';
 import ChecklistTab from '@/components/trips/workspace/ChecklistTab';
 import CollabTab from '@/components/trips/workspace/CollabTab';
+import TripPdfExportModal from '@/components/trip-workspace/TripPdfExportModal';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -41,6 +43,7 @@ export default function TripWorkspacePage({ params }: PageProps) {
   const setActiveTab = useTripUiStore((s) => s.setActiveTab);
   const setSelectedTripId = useTripUiStore((s) => s.setSelectedTripId);
   const openInviteModal = useCollabUiStore((s) => s.openInviteModal);
+  const [isPdfExportOpen, setIsPdfExportOpen] = useState(false);
   const markTripReadMutation = useMarkTripNotificationsReadMutation();
   const autoMarkedReadTripRef = useRef<string | number | null>(null);
 
@@ -237,6 +240,16 @@ export default function TripWorkspacePage({ params }: PageProps) {
 
             <button
               type="button"
+              onClick={() => setIsPdfExportOpen(true)}
+              title="Xuất lịch trình PDF để xem ngoại tuyến"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EFE7E9] bg-white px-3 py-2 text-xs font-bold text-[#1F1A24] hover:border-[#E3919F] hover:bg-[#FDF2F4]/40 transition-colors cursor-pointer"
+            >
+              <FileDown className="w-3.5 h-3.5 text-[#C84662]" />
+              <span className="hidden sm:inline">Xuất PDF</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 setActiveTab('collab');
                 openInviteModal();
@@ -288,6 +301,13 @@ export default function TripWorkspacePage({ params }: PageProps) {
         {activeTab === 'checklist' && <ChecklistTab trip={trip} />}
         {activeTab === 'collab' && <CollabTab trip={trip} />}
       </main>
+
+      {/* Modal Xuất lịch trình PDF xem offline */}
+      <TripPdfExportModal
+        isOpen={isPdfExportOpen}
+        onClose={() => setIsPdfExportOpen(false)}
+        trip={trip}
+      />
 
       {/* Toast đồng bộ thời gian thực khi thành viên khác vừa thao tác */}
       {lastActivity && (
