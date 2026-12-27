@@ -7,11 +7,17 @@ import com.travel.planner.dto.UserProfileResponse;
 import com.travel.planner.model.Destination;
 import com.travel.planner.model.Trip;
 import com.travel.planner.model.User;
+import com.travel.planner.repository.DestinationRepository;
+import com.travel.planner.repository.TripRepository;
+import com.travel.planner.security.TripSecurityService;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
+import java.lang.reflect.Proxy;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -118,5 +124,87 @@ class Phase3FeaturesTest {
         assertThat(profile.getNotificationPrefs().isChatMessages()).isTrue();
         assertThat(profile.getNotificationPrefs().isBudgetUpdates()).isFalse();
         assertThat(profile.getNotificationPrefs().isTripActivity()).isTrue();
+    }
+
+    @Test
+    void updateTripWithUnchangedProvinceReusesExistingDestinationWithoutQueryingRepo() {
+        User owner = User.builder()
+                .userId(1L)
+                .username("owner")
+                .email("owner@travel.com")
+                .password("hashed")
+                .build();
+        Destination daNang = Destination.builder()
+                .provinceCode("48")
+                .slug("da-nang")
+                .name("Đà Nẵng")
+                .build();
+        Trip trip = Trip.builder()
+                .tripId(10L)
+                .owner(owner)
+                .destination(daNang)
+                .name("Old Trip")
+                .startDate(LocalDate.of(2026, 12, 1))
+                .endDate(LocalDate.of(2026, 12, 3))
+                .status("PLANNING")
+                .build();
+
+        AtomicInteger destLookups = new AtomicInteger(0);
+        DestinationRepository destRepo = (DestinationRepository) Proxy.newProxyInstance(
+                DestinationRepository.class.getClassLoader(),
+                new Class<?>[]{DestinationRepository.class},
+                (proxy, method, args) -> {
+                    if ("findById".equals(method.getName())) {
+                        destLookups.incrementAndGet();
+                        return Optional.empty();
+                    }
+                    return null;
+                }
+        );
+        TripRepository tripRepo = (TripRepository) Proxy.newProxyInstance(
+                TripRepository.class.getClassLoader(),
+                new Class<?>[]{TripRepository.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "saveAndFlush" -> args[0];
+                    case "findByIdWithDetails" -> Optional.of(trip);
+                    default -> null;
+                }
+        );
+        TripSecurityService securityService = new TripSecurityService(null, null) {
+            @Override
+            public Trip getTripIfOwner(Long tripId, User currentUser) {
+                return trip;
+            }
+        };
+        TripEventPublisher eventPublisher = new TripEventPublisher(null) {
+            @Override
+            public void publish(Long tripId, String eventType, Object payload, String triggeredBy) {
+                // no-op
+            }
+        };
+        NotificationService notificationService = new NotificationService(null, null, null, null) {
+            @Override
+            public void notifyTripMembers(Trip t, User actor, String type, String message) {
+                // no-op
+            }
+        };
+
+        TripService tripService = new TripService(
+                tripRepo, destRepo, null, null, null, null,
+                securityService, eventPublisher, notificationService, null
+        );
+
+        TripRequest req = new TripRequest();
+        req.setProvinceCode("48");
+        req.setName("Updated Trip");
+        req.setStartDate(LocalDate.of(2026, 12, 1));
+        req.setEndDate(LocalDate.of(2026, 12, 3));
+
+        TripResponse res = tripService.updateTrip(10L, req, owner);
+
+        assertThat(destLookups.get()).isZero();
+        assertThat(res.getProvinceCode()).isEqualTo("48");
+        assertThat(res.getDestinationName()).isEqualTo("Đà Nẵng");
+        assertThat(res.getName()).isEqualTo("Updated Trip");
     }
 }

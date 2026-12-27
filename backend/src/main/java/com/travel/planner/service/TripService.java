@@ -111,7 +111,7 @@ public class TripService {
     @Transactional
     public TripResponse createTrip(TripRequest request, User currentUser) {
         validateDateRange(request.getStartDate(), request.getEndDate());
-        List<Destination> orderedDestinations = resolveOrderedDestinations(request);
+        List<Destination> orderedDestinations = resolveOrderedDestinations(request, null);
         Destination primaryDestination = orderedDestinations.get(0);
 
         Trip trip = Trip.builder()
@@ -153,7 +153,7 @@ public class TripService {
         Trip trip = tripSecurityService.getTripIfOwner(tripId, currentUser);
 
         validateDateRange(request.getStartDate(), request.getEndDate());
-        List<Destination> orderedDestinations = resolveOrderedDestinations(request);
+        List<Destination> orderedDestinations = resolveOrderedDestinations(request, trip.getDestination());
         Destination primaryDestination = orderedDestinations.get(0);
 
         if (trip.getDestination() == null
@@ -231,7 +231,7 @@ public class TripService {
                 TripEventPublisher.resolveActor(currentUser));
     }
 
-    private List<Destination> resolveOrderedDestinations(TripRequest request) {
+    private List<Destination> resolveOrderedDestinations(TripRequest request, Destination existingDestination) {
         Set<String> uniqueCodes = new LinkedHashSet<>();
         if (request.getProvinceCodes() != null && !request.getProvinceCodes().isEmpty()) {
             for (String raw : request.getProvinceCodes()) {
@@ -257,7 +257,11 @@ public class TripService {
 
         List<Destination> resolved = new ArrayList<>(uniqueCodes.size());
         for (String code : uniqueCodes) {
-            resolved.add(validateAndGetDestination(code));
+            if (existingDestination != null && code.equals(existingDestination.getProvinceCode())) {
+                resolved.add(existingDestination);
+            } else {
+                resolved.add(validateAndGetDestination(code));
+            }
         }
         return resolved;
     }
