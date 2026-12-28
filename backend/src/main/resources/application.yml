@@ -1,6 +1,6 @@
 spring:
   config:
-    import: optional:file:.env
+    import: optional:file:.env,optional:file:../.env
   application:
     name: travel-planner-api
   servlet:
@@ -69,6 +69,13 @@ app:
     timeout-ms: ${OSRM_TIMEOUT_MS:3000}
     cache-ttl-minutes: ${OSRM_CACHE_TTL_MINUTES:30}
     cache-max-size: ${OSRM_CACHE_MAX_SIZE:500}
+  ai:
+    api-key: ${GEMINI_API_KEY:}
+    base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com}
+    model: ${GEMINI_MODEL:gemini-3-flash-preview}
+    fallback-models: ${GEMINI_FALLBACK_MODELS:gemini-3.1-flash-lite,gemini-flash-latest}
+    timeout-ms: ${GEMINI_TIMEOUT_MS:18000}
+    rate-limit-per-minute: ${AI_RATE_LIMIT_PER_MINUTE:10}
 
 # Cấu hình Swagger UI
 springdoc:

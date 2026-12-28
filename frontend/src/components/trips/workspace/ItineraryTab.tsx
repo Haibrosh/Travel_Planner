@@ -33,6 +33,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   Clock,
   GripVertical,
   MapPin,
@@ -70,6 +71,8 @@ import {
 } from '@/services/weather.service';
 import { StopWeatherBadge } from '@/components/trip-workspace/WeatherBadge';
 import { ItineraryDayHeader } from '@/components/trip-workspace/ItineraryDayHeader';
+import AiItineraryArchitectModal from '@/components/trip-workspace/AiItineraryArchitectModal';
+import AiAuditAndPackModal from '@/components/trip-workspace/AiAuditAndPackModal';
 import {
   MapPlaceInfoCard,
   type InspectedPlaceSummary,
@@ -661,6 +664,8 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
   const [activeDragItemId, setActiveDragItemId] = useState<number | null>(null);
   const [failedPhotoUrls, setFailedPhotoUrls] = useState<Record<string, boolean>>({});
   const [isFilteredByMap, setIsFilteredByMap] = useState<boolean>(true);
+  const [isAiArchitectOpen, setIsAiArchitectOpen] = useState<boolean>(false);
+  const [isAiAuditOpen, setIsAiAuditOpen] = useState<boolean>(false);
   const [inspectedPlace, setInspectedPlace] = useState<InspectedPlaceSummary | null>(null);
   const dayScrollRef = useRef<HTMLDivElement | null>(null);
   const [pendingDeletePlace, setPendingDeletePlace] = useState<{
@@ -1156,7 +1161,30 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
       >
         <div className={`${itineraryView === 'list' ? 'flex' : 'hidden md:flex'} col-start-1 row-start-2 flex-col overflow-y-auto border-r border-zinc-200 bg-white md:row-start-1`}>
           {/* Day Selector Cards (Lưu trạng thái vào useTripUiStore.selectedDayNumber + nhận kéo thả đổi ngày) */}
-          <div className="sticky top-0 z-10 border-b border-zinc-200/90 bg-white/95 px-4 py-3 backdrop-blur-xs">
+          <div className="sticky top-0 z-10 border-b border-zinc-200/90 bg-white/95 px-4 py-3 backdrop-blur-xs space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-zinc-500 tabular-nums">
+                Hành trình · {daysList.length} ngày
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setIsAiAuditOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#EFE7E9] bg-white hover:border-[#E3919F] hover:text-[#C84662] px-2.5 py-1 text-xs font-bold text-[#5A5263] transition-colors cursor-pointer"
+                >
+                  <ClipboardCheck className="h-3.5 w-3.5" />
+                  <span>Kiểm tra lịch</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsAiArchitectOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#F5D0D6] bg-[#FDF2F4] hover:bg-[#C84662] px-3 py-1 text-xs font-bold text-[#C84662] hover:text-white transition-colors cursor-pointer"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>AI lên lịch</span>
+                </button>
+              </div>
+            </div>
             {daysList.length <= 4 ? (
               <div
                 className="grid gap-2"
@@ -1270,6 +1298,14 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                 <p className="text-[11px] text-zinc-500 mt-1">
                   Bấm nút <span className="font-bold text-[#C84662]">+</span> ở danh sách Pool địa điểm bên dưới hoặc từ trang Khám phá để thêm vào Ngày {activeDayNum}.
                 </p>
+                <button
+                  type="button"
+                  onClick={() => setIsAiArchitectOpen(true)}
+                  className="mt-3.5 inline-flex items-center gap-1.5 rounded-xl border border-[#F5D0D6] bg-white hover:bg-[#FDF2F4] px-3.5 py-2 text-xs font-bold text-[#C84662] shadow-2xs transition-colors cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Nhờ AI gợi ý lịch trình tự động</span>
+                </button>
               </div>
             ) : (
               <SortableContext
@@ -1890,6 +1926,46 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
           </button>
         </div>
       )}
+
+      {/* Hộp thoại AI Kiến trúc sư hành trình đa tỉnh (#4) */}
+      <AiItineraryArchitectModal
+        isOpen={isAiArchitectOpen}
+        onClose={() => setIsAiArchitectOpen(false)}
+        trip={trip}
+        totalDays={daysList.length}
+        emptyDayCount={
+          daysList.filter((d) => (countByDay[d.dayNum] ?? 0) === 0).length
+        }
+        hasScheduledStops={Object.values(countByDay).some((c) => c > 0)}
+        onApplied={(appliedCount, appliedDaysCount) => {
+          setOptimizeToast({
+            type: 'success',
+            message: `Đã áp dụng ${appliedCount} địa điểm gợi ý từ AI!`,
+            subMessage: `Lộ trình trên ${appliedDaysCount} ngày đã được đồng bộ lên bản đồ cho cả nhóm.`,
+          });
+        }}
+      />
+
+      {/* Hộp thoại AI Chấm điểm hành trình & Gợi ý hành lý (#5) */}
+      <AiAuditAndPackModal
+        isOpen={isAiAuditOpen}
+        onClose={() => setIsAiAuditOpen(false)}
+        trip={trip}
+        initialTab="audit"
+        onJumpToDay={(dayNum, placeId) => {
+          setSelectedDayNumber(dayNum);
+          if (placeId) {
+            setSelectedPlaceId(String(placeId));
+          }
+        }}
+        onAddedChecklist={(addedCount) => {
+          setOptimizeToast({
+            type: 'success',
+            message: `Đã thêm ${addedCount} món vào Danh sách hành lý!`,
+            subMessage: 'Mở tab Hành lý để theo dõi tiến độ chuẩn bị cùng cả nhóm.',
+          });
+        }}
+      />
 
       {/* Hộp thoại xác nhận trước khi xóa địa điểm */}
       <DeleteConfirmModal

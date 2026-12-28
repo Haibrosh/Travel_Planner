@@ -24,6 +24,7 @@ import {
   Send,
   Settings2,
   Share2,
+  Sparkles,
   Trash2,
   Users,
   Vote,
@@ -63,6 +64,7 @@ import {
 import { validateChatImageFile } from "@/services/collab.service";
 import { useAuthStore } from "@/store/useAuthStore";
 import DeleteConfirmModal from "@/components/modals/DeleteConfirmModal";
+import AiChatCopilotModal from "@/components/trip-workspace/AiChatCopilotModal";
 import UserAvatar from "@/components/ui/UserAvatar";
 import { parseServerTimestamp } from "@/utils/dateTime";
 
@@ -131,6 +133,8 @@ const AVATAR_PALETTE = [
   'bg-[#F2C0BD] text-[#7A2334] ring-1 ring-[#E3919F]/60',
   'bg-[#E9F6CE] text-[#3F6212] ring-1 ring-[#C6DD94]',
 ];
+
+const AI_PREFIX_REGEX = /^(?:@ai|\/ai)(?:\s+|$)/i;
 
 function getAvatarTone(index: number): string {
   return AVATAR_PALETTE[Math.abs(index) % AVATAR_PALETTE.length];
@@ -274,6 +278,9 @@ export const CollabTab: React.FC<CollabTabProps> = ({
   const [showManageMembers, setShowManageMembers] = useState<boolean>(false);
   const [pendingDeleteMember, setPendingDeleteMember] =
     useState<CollaboratorMember | null>(null);
+  const [isAiCopilotOpen, setIsAiCopilotOpen] = useState<boolean>(false);
+  const [aiCopilotInitialInstruction, setAiCopilotInitialInstruction] =
+    useState<string>("");
 
   const realTripId = trip?.tripId;
   const collaboratorsQuery = useCollaboratorsQuery(realTripId);
@@ -519,6 +526,9 @@ export const CollabTab: React.FC<CollabTabProps> = ({
     : ((polls as EnrichedPollItem[]) ?? localPolls);
   const isSendingChat =
     sendChatMessageMutation.isPending || sendChatImageMutation.isPending;
+  const isAiCommandInput = Boolean(
+    trip && !pendingImageFile && AI_PREFIX_REGEX.test(chatInput.trim())
+  );
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -621,6 +631,14 @@ export const CollabTab: React.FC<CollabTabProps> = ({
     if ((!trimmed && !pendingImageFile) || isSendingChat) return;
 
     setActionError(null);
+
+    if (trip && !pendingImageFile && AI_PREFIX_REGEX.test(trimmed)) {
+      const extractedInstruction = trimmed.replace(AI_PREFIX_REGEX, "").trim();
+      setChatInput("");
+      setAiCopilotInitialInstruction(extractedInstruction);
+      setIsAiCopilotOpen(true);
+      return;
+    }
 
     if (trip) {
       try {
@@ -958,6 +976,21 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                 ))}
               </div>
 
+              {trip && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAiCopilotInitialInstruction("");
+                    setIsAiCopilotOpen(true);
+                  }}
+                  title="Mở AI Thư ký nhóm để tóm tắt chat và tạo việc nhanh"
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-[#F5D0D6] bg-[#FDF2F4] px-2.5 py-1 text-xs font-semibold text-[#C84662] transition-colors hover:bg-[#C84662] hover:text-white"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>AI Thư ký</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => {
@@ -1188,7 +1221,7 @@ export const CollabTab: React.FC<CollabTabProps> = ({
               placeholder={
                 pendingImageFile
                   ? 'Thêm chú thích cho ảnh...'
-                  : 'Nhắn tin cho cả nhóm...'
+                  : 'Nhắn tin cho cả nhóm... (gõ @ai để nhờ AI tạo việc)'
               }
               className="min-w-0 flex-1 rounded-xl border border-[#EFE7E9] bg-[#FCF9FA] px-4 py-2.5 text-[15px] text-[#1F1A24] placeholder:text-[#5A5263] outline-none transition focus:border-[#C84662] focus:bg-white focus:ring-2 focus:ring-[#C84662]/15"
             />
@@ -1201,6 +1234,11 @@ export const CollabTab: React.FC<CollabTabProps> = ({
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
                   <span className="hidden sm:inline">Đang gửi...</span>
+                </>
+              ) : isAiCommandInput ? (
+                <>
+                  <Sparkles className="h-4 w-4" />
+                  <span>Hỏi AI</span>
                 </>
               ) : (
                 <>
@@ -1801,6 +1839,19 @@ export const CollabTab: React.FC<CollabTabProps> = ({
         onChangeRole={handleChangeMemberRole}
         onRemoveMember={handleRemoveMember}
       />
+
+      {trip && (
+        <AiChatCopilotModal
+          isOpen={isAiCopilotOpen}
+          onClose={() => setIsAiCopilotOpen(false)}
+          trip={trip}
+          currentUserId={numericCurrentUserId}
+          initialInstruction={aiCopilotInitialInstruction}
+          onPostSummaryToChat={async (summaryText) => {
+            await sendChatMessageMutation.mutateAsync(summaryText);
+          }}
+        />
+      )}
     </div>
   );
 };
