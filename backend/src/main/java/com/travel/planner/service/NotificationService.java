@@ -1,6 +1,8 @@
 package com.travel.planner.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.travel.planner.dto.NotificationListResponse;
+import com.travel.planner.dto.NotificationPreferencesDto;
 import com.travel.planner.dto.NotificationResponse;
 import com.travel.planner.model.Trip;
 import com.travel.planner.model.TripMember;
@@ -55,6 +57,7 @@ public class NotificationService {
     private static final int DEFAULT_LIMIT = 50;
     private static final int MAX_LIMIT = 200;
     private static final int CHAT_PREVIEW_MAX_LEN = 80;
+    private static final ObjectMapper PREFS_OBJECT_MAPPER = new ObjectMapper();
 
     private final TripNotificationRepository tripNotificationRepository;
     private final TripMemberRepository tripMemberRepository;
@@ -100,6 +103,9 @@ public class NotificationService {
         String normalizedMessage = message.trim();
         List<TripNotification> notifications = new ArrayList<>(recipientsById.size());
         for (User recipient : recipientsById.values()) {
+            if (!shouldNotifyRecipient(recipient, normalizedType)) {
+                continue;
+            }
             notifications.add(TripNotification.builder()
                     .trip(trip)
                     .recipient(recipient)
@@ -108,6 +114,9 @@ public class NotificationService {
                     .message(normalizedMessage)
                     .isRead(false)
                     .build());
+        }
+        if (notifications.isEmpty()) {
+            return;
         }
         List<TripNotification> saved = tripNotificationRepository.saveAll(notifications);
         List<TripNotification> toPublish = (saved != null && !saved.isEmpty()) ? saved : notifications;
@@ -238,6 +247,41 @@ public class NotificationService {
             ));
         }
         return updated;
+    }
+
+    public static boolean shouldNotifyRecipient(User recipient, String normalizedType) {
+        if (recipient == null) {
+            return false;
+        }
+        String rawPrefs = recipient.getNotificationPrefs();
+        if (rawPrefs == null || rawPrefs.isBlank()) {
+            return true;
+        }
+        NotificationPreferencesDto prefs;
+        try {
+            prefs = PREFS_OBJECT_MAPPER.readValue(rawPrefs, NotificationPreferencesDto.class);
+        } catch (Exception ignored) {
+            return true;
+        }
+        if (prefs == null) {
+            return true;
+        }
+
+        String upper = normalizedType != null ? normalizedType.trim().toUpperCase() : "";
+        if (TYPE_CHAT_MESSAGE.equals(upper)
+                || TYPE_POLL_CREATED.equals(upper)
+                || TYPE_POLL_CLOSED.equals(upper)
+                || TYPE_POLL_DELETED.equals(upper)) {
+            return prefs.isChatMessages();
+        }
+        if (TYPE_BUDGET_UPDATED.equals(upper)
+                || TYPE_EXPENSE_ADDED.equals(upper)
+                || TYPE_EXPENSE_UPDATED.equals(upper)
+                || TYPE_EXPENSE_DELETED.equals(upper)
+                || TYPE_SETTLEMENT_UPDATED.equals(upper)) {
+            return prefs.isBudgetUpdates();
+        }
+        return prefs.isTripActivity();
     }
 
     public static String resolveActorName(User actor) {

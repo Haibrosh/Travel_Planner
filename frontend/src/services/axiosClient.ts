@@ -53,7 +53,13 @@ axiosClient.interceptors.response.use(
         useAuthStore.getState().logout();
         const currentPath = `${window.location.pathname}${window.location.search}`;
         const loginUrl = new URL('/login', window.location.origin);
-        if (currentPath.startsWith('/trips/join') || currentPath.startsWith('/my-trips') || currentPath.startsWith('/trips/')) {
+        if (
+          currentPath.startsWith('/trips/join') ||
+          currentPath.startsWith('/my-trips') ||
+          currentPath.startsWith('/trips/') ||
+          currentPath.startsWith('/settings') ||
+          currentPath.startsWith('/friends')
+        ) {
           loginUrl.searchParams.set('redirect', currentPath);
         }
         window.location.replace(loginUrl.href);

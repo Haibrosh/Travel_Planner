@@ -110,9 +110,9 @@ public class ImageStorageService {
             }
         }
 
-        // Fallback cho máy local chưa cấu hình Cloudinary
-        if (file.getSize() > 1536L * 1024) {
-            throw new IllegalArgumentException("Máy chủ chưa cấu hình Cloudinary; vui lòng chọn ảnh dưới 1.5MB.");
+        // Fallback cho máy local chưa cấu hình Cloudinary (giữ < 150KB để Base64 không vượt giới hạn STOMP 512KB)
+        if (file.getSize() > 150L * 1024) {
+            throw new IllegalArgumentException("Máy chủ chưa cấu hình Cloudinary; vui lòng chọn ảnh đại diện nhẹ dưới 150KB.");
         }
         try {
             String base64 = Base64.getEncoder().encodeToString(file.getBytes());

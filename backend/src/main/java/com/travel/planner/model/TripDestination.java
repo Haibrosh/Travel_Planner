@@ -2,6 +2,7 @@ package com.travel.planner.model;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.springframework.data.domain.Persistable;
 
 @Entity
 @Table(name = "trip_destinations", schema = "app")
@@ -12,7 +13,7 @@ import lombok.*;
 @Builder
 @ToString(exclude = {"trip", "destination"})
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
-public class TripDestination {
+public class TripDestination implements Persistable<TripDestinationId> {
 
     @EmbeddedId
     @EqualsAndHashCode.Include
@@ -31,4 +32,19 @@ public class TripDestination {
     @Column(name = "position_index", nullable = false)
     @Builder.Default
     private Integer positionIndex = 0;
+
+    @Transient
+    @Builder.Default
+    private boolean isNew = true;
+
+    @Override
+    public boolean isNew() {
+        return isNew;
+    }
+
+    @PostLoad
+    @PostPersist
+    void markNotNew() {
+        this.isNew = false;
+    }
 }

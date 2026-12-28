@@ -26,14 +26,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
     // Đếm số lượng tài khoản đang bị khóa
     long countByIsLockedTrue();
 
-    // Tìm kiếm người dùng để kết bạn (loại trừ chính mình và tài khoản bị khóa)
+    // Tìm kiếm người dùng để kết bạn (loại trừ chính mình và tài khoản bị khóa, có ESCAPE chống wildcard %/_)
     @Query("""
             SELECT u FROM User u
             WHERE u.userId <> :currentUserId
               AND u.isLocked = false
-              AND (LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(u.username) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR (u.displayName IS NOT NULL AND LOWER(u.displayName) LIKE LOWER(CONCAT('%', :keyword, '%'))))
+              AND (LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '\\'
+                   OR LOWER(u.username) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '\\'
+                   OR (u.displayName IS NOT NULL AND LOWER(u.displayName) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '\\'))
             ORDER BY u.username ASC
             """)
     List<User> searchCandidateFriends(

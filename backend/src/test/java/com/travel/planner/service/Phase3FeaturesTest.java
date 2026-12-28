@@ -1,17 +1,24 @@
 package com.travel.planner.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.travel.planner.config.GlobalExceptionHandler;
+import com.travel.planner.dto.ErrorResponse;
 import com.travel.planner.dto.TripRequest;
 import com.travel.planner.dto.TripResponse;
 import com.travel.planner.dto.UserProfileResponse;
 import com.travel.planner.model.Destination;
 import com.travel.planner.model.Trip;
+import com.travel.planner.model.TripDestination;
+import com.travel.planner.model.TripDestinationId;
 import com.travel.planner.model.User;
 import com.travel.planner.repository.DestinationRepository;
 import com.travel.planner.repository.TripRepository;
 import com.travel.planner.security.TripSecurityService;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.lang.reflect.Proxy;
 import java.time.LocalDate;
@@ -206,5 +213,39 @@ class Phase3FeaturesTest {
         assertThat(res.getProvinceCode()).isEqualTo("48");
         assertThat(res.getDestinationName()).isEqualTo("Đà Nẵng");
         assertThat(res.getName()).isEqualTo("Updated Trip");
+    }
+
+    @Test
+    void notificationServiceFiltersRecipientsByNotificationPrefs() {
+        User mutedChat = User.builder()
+                .userId(1L)
+                .notificationPrefs("{\"chatMessages\":false,\"budgetUpdates\":true,\"tripActivity\":false}")
+                .build();
+        User defaultUser = User.builder().userId(2L).notificationPrefs(null).build();
+
+        assertThat(NotificationService.shouldNotifyRecipient(mutedChat, NotificationService.TYPE_CHAT_MESSAGE)).isFalse();
+        assertThat(NotificationService.shouldNotifyRecipient(mutedChat, NotificationService.TYPE_POLL_CREATED)).isFalse();
+        assertThat(NotificationService.shouldNotifyRecipient(mutedChat, NotificationService.TYPE_EXPENSE_ADDED)).isTrue();
+        assertThat(NotificationService.shouldNotifyRecipient(mutedChat, NotificationService.TYPE_ITINERARY_ADDED)).isFalse();
+        assertThat(NotificationService.shouldNotifyRecipient(defaultUser, NotificationService.TYPE_CHAT_MESSAGE)).isTrue();
+    }
+
+    @Test
+    void friendLikeEscapeAndResponseStatusExceptionHandlerAndPersistableWork() {
+        assertThat(FriendService.escapeLikePattern("100%_test\\a")).isEqualTo("100\\%\\_test\\\\a");
+
+        GlobalExceptionHandler handler = new GlobalExceptionHandler();
+        ResponseEntity<ErrorResponse> resp = handler.handleResponseStatusException(
+                new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tọa độ không hợp lệ.")
+        );
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(resp.getBody()).isNotNull();
+        assertThat(resp.getBody().getMessage()).isEqualTo("Tọa độ không hợp lệ.");
+
+        TripDestination td = TripDestination.builder()
+                .id(new TripDestinationId(1L, "48"))
+                .positionIndex(0)
+                .build();
+        assertThat(td.isNew()).isTrue();
     }
 }

@@ -220,7 +220,7 @@ export function computeTripWrappedStats(params: {
   }
   estimatedDistanceKm = Math.round(estimatedDistanceKm * 10) / 10;
 
-  // 3. Điểm đến (tự động sẵn sàng cho Đi liên tỉnh nếu các place có destinationName khác nhau)
+  // 3. Điểm đến (ưu tiên danh sách đa tỉnh từ trip.destinations để tránh lặp tên tỉnh khi ghép chuỗi)
   const baseDestination =
     trip.destinationName ||
     DEFAULT_DESTINATIONS.find((d) => d.provinceCode === trip.provinceCode)
@@ -228,7 +228,21 @@ export function computeTripWrappedStats(params: {
     (trip.provinceCode ? `Mã tỉnh #${trip.provinceCode}` : 'Việt Nam');
 
   const distinctDestinations: string[] = [];
-  if (baseDestination) distinctDestinations.push(baseDestination);
+  if (trip.destinations && trip.destinations.length > 0) {
+    for (const dest of trip.destinations) {
+      const cleanName = dest.name?.trim();
+      if (
+        cleanName &&
+        !distinctDestinations.some(
+          (existing) => existing.toLowerCase() === cleanName.toLowerCase()
+        )
+      ) {
+        distinctDestinations.push(cleanName);
+      }
+    }
+  } else if (baseDestination) {
+    distinctDestinations.push(baseDestination);
+  }
   for (const item of scheduled) {
     const placeDest = (item.place as { destinationName?: string }).destinationName?.trim();
     if (

@@ -143,6 +143,9 @@ public class UserService {
             expenseRepository.deleteAllByTripId(tripId);
             tripRepository.delete(trip);
         }
+        if (!ownedTrips.isEmpty()) {
+            tripRepository.flush();
+        }
 
         // 2. Xóa các bản ghi công nợ/chi tiêu của user trong chuyến đi khác trước khi cascade xóa trip_members
         settlementRepository.deleteAllInvolvingUserId(userId);

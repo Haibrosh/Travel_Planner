@@ -15,6 +15,7 @@ import com.travel.planner.repository.UserRepository;
 import com.travel.planner.security.TripSecurityService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -94,7 +95,7 @@ public class FriendService {
         if (rawKeyword == null || rawKeyword.trim().isEmpty()) {
             return List.of();
         }
-        String keyword = rawKeyword.trim();
+        String keyword = escapeLikePattern(rawKeyword.trim());
 
         List<User> matchedUsers = userRepository.searchCandidateFriends(
                 myId,
@@ -168,7 +169,17 @@ public class FriendService {
                 .status(Friendship.STATUS_PENDING)
                 .updatedAt(LocalDateTime.now())
                 .build();
-        Friendship saved = friendshipRepository.saveAndFlush(created);
+        Friendship saved;
+        try {
+            saved = friendshipRepository.saveAndFlush(created);
+        } catch (DataIntegrityViolationException ex) {
+            // Xử lý race condition nếu cả 2 bên bấm kết bạn cùng thời điểm
+            Friendship concurrent = friendshipRepository.findBetweenUsers(myId, targetUserId).orElse(null);
+            if (concurrent != null && Friendship.STATUS_ACCEPTED.equalsIgnoreCase(concurrent.getStatus())) {
+                return toFriendUserDto(target, concurrent.getFriendshipId(), RELATION_FRIENDS, concurrent.getUpdatedAt());
+            }
+            throw new IllegalArgumentException("Lời mời kết bạn giữa hai người đang được xử lý, vui lòng tải lại.", ex);
+        }
         publishFriendRealtimeUpdate(targetUserId, myId, "FRIEND_REQUEST_RECEIVED");
 
         return toFriendUserDto(
@@ -352,6 +363,16 @@ public class FriendService {
                 .relationStatus(relationStatus)
                 .since(since)
                 .build();
+    }
+
+    static String escapeLikePattern(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        return raw
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
     }
 
     private static String resolveDisplayName(User user) {

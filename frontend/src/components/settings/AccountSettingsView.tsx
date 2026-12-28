@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Bell,
@@ -148,6 +148,20 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
   } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const avatarObjectUrlRef = useRef<string | null>(null);
+
+  const revokeLocalAvatarUrl = () => {
+    if (avatarObjectUrlRef.current) {
+      URL.revokeObjectURL(avatarObjectUrlRef.current);
+      avatarObjectUrlRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      revokeLocalAvatarUrl();
+    };
+  }, []);
 
   if (currentUserKey !== prevUserKey) {
     setPrevUserKey(currentUserKey);
@@ -170,7 +184,9 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
     if (!file) return;
     setFeedback(null);
 
+    revokeLocalAvatarUrl();
     const localUrl = URL.createObjectURL(file);
+    avatarObjectUrlRef.current = localUrl;
     setAvatarPreview(localUrl);
 
     if (onUploadAvatar) {
@@ -178,10 +194,12 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
         setIsSaving(true);
         const uploadedUrl = await onUploadAvatar(file);
         if (typeof uploadedUrl === 'string' && uploadedUrl.trim()) {
+          revokeLocalAvatarUrl();
           setAvatarPreview(uploadedUrl.trim());
         }
         setFeedback({ type: 'success', text: 'Đã cập nhật ảnh đại diện.' });
       } catch (err) {
+        revokeLocalAvatarUrl();
         setAvatarPreview(user?.avatarUrl ?? null);
         setFeedback({
           type: 'error',
