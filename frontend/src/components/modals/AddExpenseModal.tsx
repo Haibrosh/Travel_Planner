@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ExpenseItem } from '@/components/cards/TotalExpenseCard';
+import UserAvatar from '@/components/ui/UserAvatar';
 
 export type ExpenseCategory =
   | 'Ăn uống'
@@ -30,6 +31,7 @@ export type SplitMode = 'EQUAL' | 'CUSTOM';
 export interface ExpenseMemberOption {
   userId: number;
   username: string;
+  avatarUrl?: string | null;
 }
 
 export interface ExpensePayerEntry {
@@ -96,14 +98,6 @@ const PASTEL_AVATARS = [
 
 function getAvatarClass(index: number): string {
   return PASTEL_AVATARS[Math.abs(index) % PASTEL_AVATARS.length];
-}
-
-function getInitials(name: string): string {
-  const cleaned = name.trim().replace(/^@/, '');
-  if (!cleaned) return '?';
-  const parts = cleaned.split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[parts.length - 2][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
 function formatDots(num: number): string {
@@ -659,11 +653,12 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
                         : 'bg-white text-[#1F1A24] ring-1 ring-[#EFE7E9] hover:bg-[#F4EFF0]'
                     }`}
                   >
-                    <span
-                      className={`flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ${getAvatarClass(idx)}`}
-                    >
-                      {getInitials(m.username)}
-                    </span>
+                    <UserAvatar
+                      name={m.username}
+                      avatarUrl={m.avatarUrl}
+                      sizeClassName="h-6 w-6 text-[10px]"
+                      fallbackClassName={getAvatarClass(idx)}
+                    />
                     <span>@{m.username}</span>
                   </button>
                 );
@@ -685,11 +680,12 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
                       className="flex items-center justify-between gap-2 py-2"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span
-                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${getAvatarClass(idx)}`}
-                        >
-                          {getInitials(m.username)}
-                        </span>
+                        <UserAvatar
+                          name={m.username}
+                          avatarUrl={m.avatarUrl}
+                          sizeClassName="h-7 w-7 text-[11px]"
+                          fallbackClassName={getAvatarClass(idx)}
+                        />
                         <span className="text-sm font-semibold text-[#1F1A24] truncate">
                           @{m.username}
                         </span>
@@ -801,11 +797,12 @@ const ExpenseModalForm: React.FC<ExpenseModalFormProps> = ({
                       onChange={() => handleToggleSplitMember(m.username)}
                       className="h-[18px] w-[18px] cursor-pointer rounded accent-[#1F7A63]"
                     />
-                    <span
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${getAvatarClass(idx)}`}
-                    >
-                      {getInitials(m.username)}
-                    </span>
+                    <UserAvatar
+                      name={m.username}
+                      avatarUrl={m.avatarUrl}
+                      sizeClassName="h-8 w-8 text-xs"
+                      fallbackClassName={getAvatarClass(idx)}
+                    />
                     <div className="min-w-0">
                       <div
                         className={`text-sm font-semibold leading-tight truncate ${

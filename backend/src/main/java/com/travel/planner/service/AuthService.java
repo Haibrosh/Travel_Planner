@@ -43,6 +43,7 @@ public class AuthService {
         User user = User.builder()
                 .email(request.getEmail())
                 .username(username)
+                .displayName(username)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .role("ROLE_USER")
                 .isLocked(false)
@@ -59,6 +60,8 @@ public class AuthService {
                 .token(jwtToken)
                 .email(persisted.getEmail())
                 .username(persisted.getUsername())
+                .displayName(persisted.getDisplayName() != null ? persisted.getDisplayName() : persisted.getUsername())
+                .avatarUrl(persisted.getAvatarUrl())
                 .role(persisted.getRole())
                 .build();
     }
@@ -84,6 +87,8 @@ public class AuthService {
                 .token(jwtToken)
                 .email(user.getEmail())
                 .username(user.getUsername())
+                .displayName(user.getDisplayName() != null ? user.getDisplayName() : user.getUsername())
+                .avatarUrl(user.getAvatarUrl())
                 .role(user.getRole())
                 .build();
     }

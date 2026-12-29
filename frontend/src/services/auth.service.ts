@@ -15,6 +15,8 @@ export const authService = {
       ...(resolvedId !== undefined && resolvedId !== null ? { id: resolvedId } : {}),
       email: authData.email,
       username: authData.username,
+      displayName: authData.displayName ?? authData.username,
+      avatarUrl: authData.avatarUrl ?? null,
       role: authData.role,
     };
 

@@ -5,10 +5,13 @@ import com.travel.planner.dto.InviteLinkResponse;
 import com.travel.planner.dto.JoinTripResponse;
 import com.travel.planner.dto.TripEvent;
 import com.travel.planner.dto.TripResponse;
+import com.travel.planner.model.Destination;
 import com.travel.planner.model.Trip;
+import com.travel.planner.model.TripDestination;
 import com.travel.planner.model.TripMember;
 import com.travel.planner.model.TripMemberId;
 import com.travel.planner.model.User;
+import com.travel.planner.repository.TripDestinationRepository;
 import com.travel.planner.repository.TripMemberRepository;
 import com.travel.planner.repository.TripRepository;
 import com.travel.planner.security.InviteTokenService;
@@ -17,7 +20,7 @@ import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -35,7 +38,6 @@ import java.util.Locale;
  * Chức năng: Quản lý thành viên & lời mời cộng tác chuyến đi (bảng app.trip_members theo migration V6).
  */
 @Service
-@RequiredArgsConstructor
 public class TripCollaboratorService {
 
     private static final String DEFAULT_FRONTEND_URL = "http://localhost:3000";
@@ -47,6 +49,49 @@ public class TripCollaboratorService {
     private final TripEventPublisher tripEventPublisher;
     private final NotificationService notificationService;
     private final EntityManager entityManager;
+    private final TripDestinationRepository tripDestinationRepository;
+
+    public TripCollaboratorService(
+            TripRepository tripRepository,
+            TripMemberRepository tripMemberRepository,
+            TripSecurityService tripSecurityService,
+            InviteTokenService inviteTokenService,
+            TripEventPublisher tripEventPublisher,
+            NotificationService notificationService,
+            EntityManager entityManager
+    ) {
+        this(
+                tripRepository,
+                tripMemberRepository,
+                tripSecurityService,
+                inviteTokenService,
+                tripEventPublisher,
+                notificationService,
+                entityManager,
+                null
+        );
+    }
+
+    @Autowired
+    public TripCollaboratorService(
+            TripRepository tripRepository,
+            TripMemberRepository tripMemberRepository,
+            TripSecurityService tripSecurityService,
+            InviteTokenService inviteTokenService,
+            TripEventPublisher tripEventPublisher,
+            NotificationService notificationService,
+            EntityManager entityManager,
+            @Autowired(required = false) TripDestinationRepository tripDestinationRepository
+    ) {
+        this.tripRepository = tripRepository;
+        this.tripMemberRepository = tripMemberRepository;
+        this.tripSecurityService = tripSecurityService;
+        this.inviteTokenService = inviteTokenService;
+        this.tripEventPublisher = tripEventPublisher;
+        this.notificationService = notificationService;
+        this.entityManager = entityManager;
+        this.tripDestinationRepository = tripDestinationRepository;
+    }
 
     @Value("${app.frontend-url:http://localhost:3000}")
     private String frontendUrl = DEFAULT_FRONTEND_URL;
@@ -277,6 +322,7 @@ public class TripCollaboratorService {
             LocalDateTime joinedAt,
             String message
     ) {
+        TripResponse tripResponse = resolveTripResponseWithDestinations(trip);
         return JoinTripResponse.builder()
                 .tripId(trip.getTripId())
                 .tripName(trip.getName())
@@ -288,8 +334,21 @@ public class TripCollaboratorService {
                 .alreadyMember(alreadyMember)
                 .joinedAt(joinedAt)
                 .message(message)
-                .trip(TripResponse.fromEntity(trip))
+                .trip(tripResponse)
                 .build();
+    }
+
+    private TripResponse resolveTripResponseWithDestinations(Trip trip) {
+        if (tripDestinationRepository != null && trip != null && trip.getTripId() != null) {
+            List<TripDestination> rows = tripDestinationRepository.findByTripIdsWithDestination(List.of(trip.getTripId()));
+            if (rows != null && !rows.isEmpty()) {
+                List<Destination> ordered = rows.stream()
+                        .map(TripDestination::getDestination)
+                        .toList();
+                return TripResponse.fromEntityWithDestinations(trip, ordered);
+            }
+        }
+        return TripResponse.fromEntity(trip);
     }
 
     private String normalizeBaseUrl(String rawUrl) {

@@ -6,6 +6,7 @@ export interface CollaboratorMember {
   email: string;
   role: CollaboratorRole;
   avatarBgColor: string;
+  avatarUrl?: string | null;
   isOnline?: boolean;
   joinedAt?: string;
 }
@@ -15,6 +16,7 @@ export interface ChatMessageItem {
   senderName: string;
   senderRole: CollaboratorRole;
   avatarBgColor: string;
+  senderAvatarUrl?: string | null;
   content: string;
   timestamp: string;
   isMe?: boolean;

@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -71,4 +72,15 @@ public interface ItineraryItemRepository extends JpaRepository<ItineraryItem, Lo
 
     // Kiểm tra địa điểm có đang được sử dụng trong lịch trình nào không (chặn xóa ở Admin API)
     boolean existsByPlace_PlaceId(Long placeId);
+
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM ItineraryItem i WHERE i.trip.tripId = :tripId AND i.dayNumber IS NOT NULL")
+    int deleteScheduledItemsByTripId(@Param("tripId") Long tripId);
+
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM ItineraryItem i WHERE i.trip.tripId = :tripId AND i.dayNumber IN :dayNumbers")
+    int deleteByTripIdAndDayNumbers(
+            @Param("tripId") Long tripId,
+            @Param("dayNumbers") Collection<Integer> dayNumbers
+    );
 }

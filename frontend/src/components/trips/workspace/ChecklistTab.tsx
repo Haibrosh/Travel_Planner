@@ -7,6 +7,9 @@ import {
   ChecklistTab as ChecklistPanel,
   type ChecklistItem,
 } from '@/components/trip-workspace/ChecklistTab';
+import AiAuditAndPackModal from '@/components/trip-workspace/AiAuditAndPackModal';
+import { useTripUiStore } from '@/store/useTripUiStore';
+import { useMapStore } from '@/store/useMapStore';
 import {
   checklistService,
   type ChecklistItemDto,
@@ -36,6 +39,10 @@ export default function ChecklistTab({ trip }: WorkspaceChecklistTabProps) {
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
   const [isSeeding, setIsSeeding] = useState<boolean>(false);
+  const [isAiPackingOpen, setIsAiPackingOpen] = useState<boolean>(false);
+  const setActiveTab = useTripUiStore((s) => s.setActiveTab);
+  const setSelectedDayNumber = useTripUiStore((s) => s.setSelectedDayNumber);
+  const setSelectedPlaceId = useMapStore((s) => s.setSelectedPlaceId);
 
   const checklistQuery = useChecklistQuery(trip.tripId);
   const createMutation = useCreateChecklistItemMutation(trip.tripId);
@@ -176,6 +183,21 @@ export default function ChecklistTab({ trip }: WorkspaceChecklistTabProps) {
         onEditItem={handleEditItem}
         onDeleteItem={handleDeleteItem}
         onSeedDefaults={handleSeedDefaults}
+        onOpenAiPacking={() => setIsAiPackingOpen(true)}
+      />
+
+      <AiAuditAndPackModal
+        isOpen={isAiPackingOpen}
+        onClose={() => setIsAiPackingOpen(false)}
+        trip={trip}
+        initialTab="packing"
+        onJumpToDay={(dayNum, placeId) => {
+          setSelectedDayNumber(dayNum);
+          if (placeId) {
+            setSelectedPlaceId(String(placeId));
+          }
+          setActiveTab('itinerary');
+        }}
       />
     </div>
   );

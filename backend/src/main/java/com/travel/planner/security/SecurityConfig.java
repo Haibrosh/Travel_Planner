@@ -66,7 +66,8 @@ public class SecurityConfig {
                 // Mở thêm API địa điểm, chỉ cho GET (API chỉ đọc); map cả /api/v1/** (FE đang gọi) và /api/** (tương thích ngược)
                 .requestMatchers(HttpMethod.GET,
                         "/api/v1/destinations/**", "/api/destinations/**",
-                        "/api/v1/places/**", "/api/places/**").permitAll()
+                        "/api/v1/places/**", "/api/places/**",
+                        "/api/v1/weather/**", "/api/weather/**").permitAll()
                 // Phân quyền Admin: chỉ ROLE_ADMIN được truy cập toàn bộ API quản trị
                 .requestMatchers("/api/v1/admin/**", "/admin/**").hasRole("ADMIN")
                 // Mọi request còn lại đều phải có JWT Token hợp lệ

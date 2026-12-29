@@ -35,6 +35,7 @@ export interface ChecklistTabProps {
   onEditItem?: (id: string | number, nextName: string) => void | Promise<void>;
   onDeleteItem?: (id: string | number) => void | Promise<void>;
   onSeedDefaults?: (names: string[]) => void | Promise<void>;
+  onOpenAiPacking?: () => void;
 }
 
 const DEFAULT_CHECKLIST: ChecklistItem[] = [
@@ -70,6 +71,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
   onEditItem,
   onDeleteItem,
   onSeedDefaults,
+  onOpenAiPacking,
 }) => {
   const [internalItems, setInternalItems] =
     useState<ChecklistItem[]>(DEFAULT_CHECKLIST);
@@ -205,10 +207,21 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
             Theo dõi những vật dụng cần mang theo trước giờ khởi hành.
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#BBDDCE] bg-[#BBDDCE]/35 px-3 py-1 text-xs font-semibold text-[#1F7A63]">
-          <Sparkles className="h-3.5 w-3.5" />
-          Tự động cập nhật tiến độ
-        </span>
+        {onOpenAiPacking ? (
+          <button
+            type="button"
+            onClick={onOpenAiPacking}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#F5D0D6] bg-[#FDF2F4] hover:bg-[#C84662] px-3.5 py-1.5 text-xs font-bold text-[#C84662] hover:text-white transition-colors cursor-pointer"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>AI gợi ý hành lý</span>
+          </button>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#BBDDCE] bg-[#BBDDCE]/35 px-3 py-1 text-xs font-semibold text-[#1F7A63]">
+            <Sparkles className="h-3.5 w-3.5" />
+            Tự động cập nhật tiến độ
+          </span>
+        )}
       </div>
 
       {errorMessage && (

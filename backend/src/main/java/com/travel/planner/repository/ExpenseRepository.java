@@ -52,4 +52,9 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     @Modifying(flushAutomatically = true)
     @Query("DELETE FROM Expense e WHERE e.trip.tripId = :tripId")
     void deleteAllByTripId(@Param("tripId") Long tripId);
+
+    // Xóa các khoản chi do một user thanh toán trước khi xóa tài khoản (tránh vi phạm fk_expenses_payer_member)
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM Expense e WHERE e.paidBy.userId = :userId")
+    void deleteAllPaidByUserId(@Param("userId") Long userId);
 }

@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.LocalDateTime;
@@ -214,6 +215,19 @@ public class GlobalExceptionHandler {
                 "Bad Request",
                 "Token không hợp lệ hoặc đã hết hạn.",
                 "Token không hợp lệ hoặc đã hết hạn."
+        );
+    }
+
+    // Bắt ResponseStatusException (ví dụ: tọa độ/ngày thời tiết không hợp lệ -> giữ đúng HTTP status thay vì 500)
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> handleResponseStatusException(ResponseStatusException ex) {
+        HttpStatus resolvedStatus = HttpStatus.resolve(ex.getStatusCode().value());
+        HttpStatus status = resolvedStatus != null ? resolvedStatus : HttpStatus.BAD_REQUEST;
+        return buildResponse(
+                status,
+                status.getReasonPhrase(),
+                ex.getReason(),
+                status.getReasonPhrase()
         );
     }
 

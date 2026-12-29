@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Calendar, MapPin, X } from "lucide-react";
+import { Calendar, X } from "lucide-react";
 import { useUpdateTrip } from "@/hooks/useTrips";
 import { useDestinations } from "@/hooks/usePlaces";
 import { DEFAULT_DESTINATIONS } from "@/mocks/exploreData";
 import type { TripResponse } from "@/types/trip";
+import MultiProvinceSelector from "@/components/trips/MultiProvinceSelector";
 
 interface EditTripModalProps {
   isOpen: boolean;
@@ -39,9 +40,15 @@ function EditTripModalContent({
       : DEFAULT_DESTINATIONS;
 
   const [name, setName] = useState(() => trip.name || "");
-  const [provinceCode, setProvinceCode] = useState<string>(
-    () => trip.provinceCode || destinationOptions[0]?.provinceCode || "68",
-  );
+  const [provinceCodes, setProvinceCodes] = useState<string[]>(() => {
+    if (trip.provinceCodes && trip.provinceCodes.length > 0) {
+      return trip.provinceCodes;
+    }
+    if (trip.destinations && trip.destinations.length > 0) {
+      return trip.destinations.map((d) => d.provinceCode);
+    }
+    return [trip.provinceCode || destinationOptions[0]?.provinceCode || "68"];
+  });
   const [startDate, setStartDate] = useState(() => trip.startDate || "");
   const [endDate, setEndDate] = useState(() => trip.endDate || "");
   const [description, setDescription] = useState(() => trip.description || "");
@@ -65,10 +72,14 @@ function EditTripModalContent({
     }
 
     try {
+      const primaryCode =
+        provinceCodes[0] || destinationOptions[0]?.provinceCode || "68";
       const updated = await updateTripMutation.mutateAsync({
         tripId: trip.tripId,
         data: {
-          provinceCode,
+          provinceCode: primaryCode,
+          provinceCodes:
+            provinceCodes.length > 0 ? provinceCodes : [primaryCode],
           name: name.trim(),
           startDate,
           endDate,
@@ -139,25 +150,11 @@ function EditTripModalContent({
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-[#1F1A24] mb-1.5">
-              Điểm đến chính <span className="text-rose-500">*</span>
-            </label>
-            <div className="relative">
-              <MapPin className="w-4 h-4 text-[#C84662] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <select
-                value={provinceCode}
-                onChange={(e) => setProvinceCode(e.target.value)}
-                className="w-full rounded-xl border border-[#EFE7E9] bg-slate-50/70 pl-10 pr-3.5 py-2.5 text-sm text-[#1F1A24] focus:border-[#C84662] focus:bg-white focus:ring-2 focus:ring-[#C84662]/20 focus:outline-none transition-all cursor-pointer"
-              >
-                {destinationOptions.map((d) => (
-                  <option key={d.provinceCode} value={d.provinceCode}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+          <MultiProvinceSelector
+            selectedCodes={provinceCodes}
+            options={destinationOptions}
+            onChange={setProvinceCodes}
+          />
 
           <div className="grid grid-cols-2 gap-3">
             <div>

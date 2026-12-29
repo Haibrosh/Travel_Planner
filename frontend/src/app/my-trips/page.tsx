@@ -66,7 +66,9 @@ export default function MyTripsPage() {
         return false;
       }
       if (!q) return true;
-      const haystack = `${trip.name} ${trip.destinationName || ''} ${trip.description || ''}`.toLowerCase();
+      const allDestNames =
+        trip.destinations?.map((d) => d.name).join(' ') || '';
+      const haystack = `${trip.name} ${trip.destinationName || ''} ${allDestNames} ${trip.description || ''}`.toLowerCase();
       return haystack.includes(q);
     });
   }, [trips, statusFilter, searchQuery]);
