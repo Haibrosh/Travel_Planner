@@ -349,17 +349,7 @@ function filterAndPaginateMockPlaces(params: PlaceQueryParams): PaginatedPlacesR
       normalizedCategory === 'all' ||
       normalizeCategoryCode(place.category) === normalizedCategory;
 
-    const lat = place.latitude;
-    const lon = place.longitude;
-    const matchNear =
-      !hasNear ||
-      (lat !== null &&
-        lat !== undefined &&
-        lon !== null &&
-        lon !== undefined &&
-        mockDistanceMeters(nearLat as number, nearLon as number, lat, lon) <= radiusMeters);
-
-    return matchDestination && matchSearch && matchCategory && matchNear;
+    return matchDestination && matchSearch && matchCategory;
   });
 
   if (sort === 'rating_desc') {
@@ -367,6 +357,10 @@ function filterAndPaginateMockPlaces(params: PlaceQueryParams): PaginatedPlacesR
   } else if (sort === 'name_asc') {
     list = [...list].sort((a, b) => a.name.localeCompare(b.name, 'vi'));
   } else if (hasNear) {
+    const tier1Meters = radiusMeters;
+    const tier2Meters = Math.max(35000, radiusMeters * 2);
+    const getTier = (dist: number) =>
+      dist <= tier1Meters ? 0 : dist <= tier2Meters ? 1 : 2;
     list = [...list].sort((a, b) => {
       const distA =
         a.latitude != null && a.longitude != null
@@ -376,6 +370,8 @@ function filterAndPaginateMockPlaces(params: PlaceQueryParams): PaginatedPlacesR
         b.latitude != null && b.longitude != null
           ? mockDistanceMeters(nearLat as number, nearLon as number, b.latitude, b.longitude)
           : Infinity;
+      const tierDiff = getTier(distA) - getTier(distB);
+      if (tierDiff !== 0) return tierDiff;
       const scoreA = 0.65 * (a.rankingScore ?? 0) + 0.35 * (1 / (1 + distA / 8000));
       const scoreB = 0.65 * (b.rankingScore ?? 0) + 0.35 * (1 / (1 + distB / 8000));
       return scoreB - scoreA;

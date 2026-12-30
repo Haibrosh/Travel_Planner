@@ -54,14 +54,6 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
             AND (CAST(:destinationId AS text) IS NULL OR p.province_code = CAST(:destinationId AS text) OR d.slug = CAST(:destinationId AS text))
             AND (CAST(:category AS text) IS NULL OR p.category = CAST(:category AS text))
             AND (:hasExcludeIds = false OR p.place_id NOT IN (:excludeIds))
-            AND (:hasNear = false OR (
-                p.geometry && ST_Expand(ST_SetSRID(ST_MakePoint(:nearLon, :nearLat), 4326), :radiusMeters / 100000.0)
-                AND ST_DWithin(
-                    p.geometry::geography,
-                    ST_SetSRID(ST_MakePoint(:nearLon, :nearLat), 4326)::geography,
-                    :radiusMeters
-                )
-            ))
             ORDER BY
                 CASE WHEN CAST(:sort AS text) = 'name_asc' THEN p.name END ASC,
                 CASE WHEN CAST(:sort AS text) = 'name_desc' THEN p.name END DESC,
@@ -75,12 +67,29 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
                     ELSE 3
                 END ASC,
                 CASE
+                    WHEN :hasNear = true AND CAST(:sort AS text) = 'ranking_desc' THEN
+                        CASE
+                            WHEN SQRT(
+                                POWER((p.latitude - :nearLat) * 111.32, 2)
+                                + POWER((p.longitude - :nearLon) * 111.32 * COS(RADIANS(:nearLat)), 2)
+                            ) <= (:radiusMeters / 1000.0) THEN 0
+                            WHEN SQRT(
+                                POWER((p.latitude - :nearLat) * 111.32, 2)
+                                + POWER((p.longitude - :nearLon) * 111.32 * COS(RADIANS(:nearLat)), 2)
+                            ) <= GREATEST(35.0, (:radiusMeters / 1000.0) * 2.0) THEN 1
+                            ELSE 2
+                        END
+                    ELSE 0
+                END ASC,
+                CASE
                     WHEN :hasNear = true AND CAST(:sort AS text) = 'ranking_desc' THEN (
                         0.65 * COALESCE(r.ranking_score, 0)::double precision
-                        + 0.35 * (1.0 / (1.0 + (ST_Distance(
-                            p.geometry::geography,
-                            ST_SetSRID(ST_MakePoint(:nearLon, :nearLat), 4326)::geography
-                        ) / 8000.0)))
+                        + 0.35 * (1.0 / (1.0 + (
+                            SQRT(
+                                POWER((p.latitude - :nearLat) * 111.32, 2)
+                                + POWER((p.longitude - :nearLon) * 111.32 * COS(RADIANS(:nearLat)), 2)
+                            ) / 8.0
+                        )))
                     )
                     ELSE COALESCE(r.ranking_score, 0)::double precision
                 END DESC,
@@ -99,14 +108,7 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
             AND (CAST(:destinationId AS text) IS NULL OR p.province_code = CAST(:destinationId AS text) OR d.slug = CAST(:destinationId AS text))
             AND (CAST(:category AS text) IS NULL OR p.category = CAST(:category AS text))
             AND (:hasExcludeIds = false OR p.place_id NOT IN (:excludeIds))
-            AND (:hasNear = false OR (
-                p.geometry && ST_Expand(ST_SetSRID(ST_MakePoint(:nearLon, :nearLat), 4326), :radiusMeters / 100000.0)
-                AND ST_DWithin(
-                    p.geometry::geography,
-                    ST_SetSRID(ST_MakePoint(:nearLon, :nearLat), 4326)::geography,
-                    :radiusMeters
-                )
-            ))
+            AND (:hasNear = false OR (:nearLat IS NOT NULL AND :nearLon IS NOT NULL AND :radiusMeters > 0))
             """,
             nativeQuery = true)
     Page<PlaceProjection> searchPlaces(

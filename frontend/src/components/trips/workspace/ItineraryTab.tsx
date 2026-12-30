@@ -688,7 +688,6 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
   const [poolProvince, setPoolProvince] = useState<string>(
     () => trip.provinceCode || 'ALL'
   );
-  const [poolScopeMode, setPoolScopeMode] = useState<'auto' | 'province'>('auto');
   const [activeDragItemId, setActiveDragItemId] = useState<number | null>(null);
   const [failedPhotoUrls, setFailedPhotoUrls] = useState<Record<string, boolean>>({});
   const [isFilteredByMap, setIsFilteredByMap] = useState<boolean>(true);
@@ -851,42 +850,49 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
     [itineraryItems, activeDayNum]
   );
 
-  // Tâm cụm địa điểm cho Phương án 1 (ưu tiên Ngày đang chọn; nếu trống thì tham chiếu mềm ngày gần nhất)
+  // Tự động xác định tâm cụm điểm của ngày đang chọn để ưu tiên gợi ý ngầm theo 3 tầng khoảng cách
   const dayAnchor = useMemo(() => {
-    const activeCoords = dayItems
-      .map((item) => [item.place.latitude, item.place.longitude] as const)
-      .filter((c): c is readonly [number, number] => isRoutePoint([c[0], c[1]]));
+    const validDayItems = dayItems.filter((item) =>
+      isRoutePoint([item.place.latitude, item.place.longitude])
+    );
 
-    if (activeCoords.length > 0) {
+    if (validDayItems.length > 0) {
       const meanLat =
-        activeCoords.reduce((sum, c) => sum + c[0], 0) / activeCoords.length;
+        validDayItems.reduce((sum, item) => sum + (item.place.latitude as number), 0) /
+        validDayItems.length;
       const meanLon =
-        activeCoords.reduce((sum, c) => sum + c[1], 0) / activeCoords.length;
+        validDayItems.reduce((sum, item) => sum + (item.place.longitude as number), 0) /
+        validDayItems.length;
       let maxSpread = 0;
-      for (const c of activeCoords) {
-        const dist = haversineMeters(meanLat, meanLon, c[0], c[1]);
+      for (const item of validDayItems) {
+        const dist = haversineMeters(
+          meanLat,
+          meanLon,
+          item.place.latitude as number,
+          item.place.longitude as number
+        );
         if (dist > maxSpread) maxSpread = dist;
       }
       const radiusMeters = Math.min(
-        35000,
-        Math.max(15000, Math.ceil((maxSpread + 12000) / 2000) * 2000)
+        25000,
+        Math.max(15000, Math.ceil((maxSpread + 10000) / 2000) * 2000)
       );
+      const provinceCode =
+        validDayItems.find((item) => item.place.provinceCode)?.place.provinceCode ?? null;
       return {
         lat: quantizeCoord(meanLat),
         lon: quantizeCoord(meanLon),
         radiusMeters,
-        label: `Quanh Ngày ${activeDayNum}`,
-        isFallbackPrevDay: false,
+        provinceCode,
       };
     }
 
-    const scheduledWithCoords = itineraryItems
-      .filter(
-        (item) =>
-          item.dayNumber !== null &&
-          item.dayNumber > 0 &&
-          isRoutePoint([item.place.latitude, item.place.longitude])
-      );
+    const scheduledWithCoords = itineraryItems.filter(
+      (item) =>
+        item.dayNumber !== null &&
+        item.dayNumber > 0 &&
+        isRoutePoint([item.place.latitude, item.place.longitude])
+    );
 
     if (scheduledWithCoords.length === 0) return null;
 
@@ -913,93 +919,73 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
     return {
       lat: quantizeCoord(referenceItem.place.latitude as number),
       lon: quantizeCoord(referenceItem.place.longitude as number),
-      radiusMeters: 18000,
-      label: `Quanh Ngày ${referenceItem.dayNumber}`,
-      isFallbackPrevDay: true,
+      radiusMeters: 15000,
+      provinceCode: referenceItem.place.provinceCode ?? null,
     };
   }, [dayItems, itineraryItems, activeDayNum]);
-
-  const effectivePoolScope: 'day' | 'province' = useMemo(() => {
-    if (poolScopeMode === 'province') return 'province';
-    return dayAnchor ? 'day' : 'province';
-  }, [poolScopeMode, dayAnchor]);
-
-  // Chốt snapshot excludeIds khi đổi bộ lọc/ngày/phạm vi để bấm + không làm nhảy danh sách dưới chuột
-  const itineraryItemsRef = useRef(itineraryItems);
-  useEffect(() => {
-    itineraryItemsRef.current = itineraryItems;
-  }, [itineraryItems]);
 
   const dayAnchorLat = dayAnchor?.lat ?? null;
   const dayAnchorLon = dayAnchor?.lon ?? null;
   const dayAnchorRadius = dayAnchor?.radiusMeters ?? null;
+  const dayAnchorProvinceCode = dayAnchor?.provinceCode ?? null;
 
-  const excludeSnapshotKey = `${activeDayNum}|${effectivePoolScope}|${effectivePoolProvince}|${poolCategory}|${debouncedPoolSearch}|${dayAnchorLat}|${dayAnchorLon}`;
-
-  const [stabilizedExcludeIds, setStabilizedExcludeIds] = useState<number[]>([]);
-  const lastExcludeKeyRef = useRef<string>('');
-
-  useEffect(() => {
-    if (lastExcludeKeyRef.current === excludeSnapshotKey) return;
-    lastExcludeKeyRef.current = excludeSnapshotKey;
-    const ids = Array.from(
-      new Set(
-        itineraryItemsRef.current
-          .map((item) => Number(item.place.placeId))
-          .filter((id) => Number.isFinite(id) && id > 0)
-      )
-    ).sort((a, b) => a - b);
-    setStabilizedExcludeIds(ids);
-  }, [excludeSnapshotKey]);
-
-  const hasPoolSearchQuery = debouncedPoolSearch.trim().length > 0;
-  const shouldWidenSearchToProvince =
-    hasPoolSearchQuery &&
-    effectivePoolScope === 'day' &&
-    Boolean(dayAnchor?.isFallbackPrevDay);
+  // Chuyến đi liên tỉnh: khi đổi sang ngày mới thì đồng bộ tab tỉnh theo điểm của ngày đó
+  const syncPoolProvinceForDay = (targetDayNum: number) => {
+    if (tripProvinceTabs.length <= 1 || poolProvince === 'ALL') return;
+    const itemsInTargetDay = itineraryItems
+      .filter((i) => i.dayNumber === targetDayNum && i.place.provinceCode)
+      .sort((a, b) => a.positionIndex - b.positionIndex);
+    let candidateCode = itemsInTargetDay[0]?.place.provinceCode ?? null;
+    if (!candidateCode) {
+      const earlier = itineraryItems
+        .filter(
+          (i) =>
+            i.dayNumber !== null &&
+            i.dayNumber > 0 &&
+            i.dayNumber < targetDayNum &&
+            i.place.provinceCode
+        )
+        .sort(
+          (a, b) =>
+            (b.dayNumber ?? 0) - (a.dayNumber ?? 0) ||
+            b.positionIndex - a.positionIndex
+        );
+      candidateCode = earlier[0]?.place.provinceCode ?? null;
+    }
+    if (
+      candidateCode &&
+      candidateCode !== poolProvince &&
+      tripProvinceTabs.some((p) => p.provinceCode === candidateCode)
+    ) {
+      setPoolProvince(candidateCode);
+    }
+  };
 
   const poolQueryParams = useMemo(() => {
-    const base = {
-      q: hasPoolSearchQuery ? debouncedPoolSearch.trim() : undefined,
-      category: poolCategory,
-      sort: 'popular',
-      // Khi người dùng chủ động gõ tìm kiếm, không loại trừ địa điểm đã thêm ở ngày khác
-      excludeIds:
-        !hasPoolSearchQuery && stabilizedExcludeIds.length > 0
-          ? stabilizedExcludeIds
-          : undefined,
-    };
-
-    if (
-      !shouldWidenSearchToProvince &&
-      effectivePoolScope === 'day' &&
+    const shouldApplyNear =
       dayAnchorLat !== null &&
-      dayAnchorLon !== null
-    ) {
-      return {
-        ...base,
-        nearLat: dayAnchorLat,
-        nearLon: dayAnchorLon,
-        radiusMeters: dayAnchorRadius ?? 15000,
-      };
-    }
+      dayAnchorLon !== null &&
+      effectivePoolProvince !== 'ALL' &&
+      (!dayAnchorProvinceCode || dayAnchorProvinceCode === effectivePoolProvince);
 
     return {
-      ...base,
       destinationId:
         effectivePoolProvince === 'ALL' ? undefined : effectivePoolProvince,
+      q: debouncedPoolSearch.trim() || undefined,
+      category: poolCategory,
+      sort: 'popular',
+      nearLat: shouldApplyNear ? dayAnchorLat : undefined,
+      nearLon: shouldApplyNear ? dayAnchorLon : undefined,
+      radiusMeters: shouldApplyNear ? (dayAnchorRadius ?? 15000) : undefined,
     };
   }, [
-    hasPoolSearchQuery,
-    shouldWidenSearchToProvince,
+    effectivePoolProvince,
     debouncedPoolSearch,
     poolCategory,
-    stabilizedExcludeIds,
-    effectivePoolScope,
     dayAnchorLat,
     dayAnchorLon,
     dayAnchorRadius,
-    effectivePoolProvince,
+    dayAnchorProvinceCode,
   ]);
 
   // 2. Lấy danh sách địa điểm gợi ý hỗ trợ "Xem thêm" (infinite query + AbortSignal)
@@ -1016,42 +1002,16 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
     const pages = poolInfiniteData?.pages ?? [];
     const seen = new Set<number>();
     const result: ExplorePlace[] = [];
-    const guardByRadius =
-      !shouldWidenSearchToProvince &&
-      effectivePoolScope === 'day' &&
-      dayAnchorLat !== null &&
-      dayAnchorLon !== null;
-    const maxAllowedMeters = (dayAnchorRadius ?? 15000) * 1.15;
-
     for (const page of pages) {
       for (const place of page.content) {
         const pid = Number(place.placeId);
         if (seen.has(pid)) continue;
-        if (
-          guardByRadius &&
-          isRoutePoint([place.latitude, place.longitude]) &&
-          haversineMeters(
-            dayAnchorLat,
-            dayAnchorLon,
-            place.latitude as number,
-            place.longitude as number
-          ) > maxAllowedMeters
-        ) {
-          continue;
-        }
         seen.add(pid);
         result.push(place);
       }
     }
     return result;
-  }, [
-    poolInfiniteData,
-    shouldWidenSearchToProvince,
-    effectivePoolScope,
-    dayAnchorLat,
-    dayAnchorLon,
-    dayAnchorRadius,
-  ]);
+  }, [poolInfiniteData]);
 
   // Bản đồ placeId -> danh sách các ngày khác đã chứa địa điểm (O(1) khi render thẻ Pool)
   const otherDaysByPlaceId = useMemo(() => {
@@ -1074,9 +1034,6 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
     }
     return map;
   }, [itineraryItems, activeDayNum]);
-
-  const totalPoolCount =
-    poolInfiniteData?.pages?.[0]?.totalElements ?? poolPlaces.length;
 
   // Dữ liệu dẫn đường Google Maps 1 chạm cho ngày đang chọn
   const googleMapsRoute = useMemo(
@@ -1464,6 +1421,7 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                     isSelected={activeDayNum === d.dayNum}
                     onSelect={() => {
                       setSelectedDayNumber(d.dayNum);
+                      syncPoolProvinceForDay(d.dayNum);
                       setSelectedPlaceId(null);
                       setHoveredPlaceId(null);
                     }}
@@ -1497,6 +1455,7 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                       isSelected={activeDayNum === d.dayNum}
                       onSelect={() => {
                         setSelectedDayNumber(d.dayNum);
+                        syncPoolProvinceForDay(d.dayNum);
                         setSelectedPlaceId(null);
                         setHoveredPlaceId(null);
                       }}
@@ -1822,13 +1781,21 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
               </div>
             )}
 
-            {/* 3. Pool Địa điểm gợi ý từ places_v2 (Bấm nút + để lưu vào Ngày đang chọn) */}
+            {/* 3. Pool Địa điểm gợi ý từ places_v2 (tự động ưu tiên gần cụm điểm ngày đang chọn) */}
             <div className="space-y-3.5 pt-5 border-t border-zinc-200">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <Sparkles className="w-4 h-4 text-[#C84662] shrink-0" />
                   <span className="text-sm font-extrabold text-zinc-800 uppercase tracking-wide truncate">
-                    Pool địa điểm gợi ý
+                    Pool địa điểm gợi ý (
+                    {effectivePoolProvince === 'ALL'
+                      ? 'Toàn quốc · 34 tỉnh thành'
+                      : tripProvinceTabs.find(
+                          (p) => p.provinceCode === effectivePoolProvince
+                        )?.name ||
+                        trip.destinationName ||
+                        `Mã tỉnh #${trip.provinceCode}`}
+                    )
                   </span>
                   {isPoolFetching && !isLoadingMorePool && poolPlaces.length > 0 && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-[#FDF2F4] px-2 py-0.5 text-[10px] font-bold text-[#C84662] shrink-0">
@@ -1842,90 +1809,44 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                 </span>
               </div>
 
-              {/* Dải chip chọn phạm vi gợi ý: Quanh Ngày X | Toàn tỉnh */}
+              {/* Bộ lọc tỉnh thành cho hành trình liên tỉnh + mở rộng 34 tỉnh thành */}
               <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                {tripProvinceTabs.map((prov, pIdx) => {
+                  const isActiveProv =
+                    effectivePoolProvince === prov.provinceCode;
+                  return (
+                    <button
+                      key={prov.provinceCode}
+                      type="button"
+                      onClick={() => setPoolProvince(prov.provinceCode)}
+                      className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                        isActiveProv
+                          ? 'border-[#C84662] bg-[#FDF2F4] text-[#C84662]'
+                          : 'border-zinc-200 bg-white text-zinc-600 hover:border-[#E3919F] hover:text-zinc-900'
+                      }`}
+                    >
+                      <MapPin className="w-3 h-3" />
+                      {tripProvinceTabs.length > 1 && (
+                        <span className="text-[10px] opacity-70 tabular-nums">
+                          {pIdx + 1}.
+                        </span>
+                      )}
+                      <span>{prov.name}</span>
+                    </button>
+                  );
+                })}
                 <button
                   type="button"
-                  disabled={!dayAnchor}
-                  onClick={() => setPoolScopeMode('auto')}
-                  title={
-                    dayAnchor
-                      ? dayAnchor.isFallbackPrevDay
-                        ? `Ngày ${activeDayNum} chưa có điểm nên ưu tiên gợi ý gần ${dayAnchor.label.replace('Quanh ', '')}`
-                        : `Ưu tiên gợi ý quanh các địa điểm của Ngày ${activeDayNum}`
-                      : 'Thêm ít nhất 1 địa điểm để bật gợi ý tự động quanh lịch trình'
-                  }
-                  className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition-colors ${
-                    !dayAnchor
-                      ? 'border-zinc-200 bg-zinc-50 text-zinc-400 cursor-not-allowed'
-                      : effectivePoolScope === 'day'
-                        ? 'border-[#C84662] bg-[#FDF2F4] text-[#C84662] cursor-pointer'
-                        : 'border-zinc-200 bg-white text-zinc-600 hover:border-[#E3919F] hover:text-zinc-900 cursor-pointer'
-                  }`}
-                >
-                  <MapPin className="w-3 h-3" />
-                  <span>{dayAnchor ? dayAnchor.label : `Quanh Ngày ${activeDayNum}`}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setPoolScopeMode('province')}
+                  onClick={() => setPoolProvince('ALL')}
                   className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${
-                    effectivePoolScope === 'province'
+                    effectivePoolProvince === 'ALL'
                       ? 'border-[#C84662] bg-[#FDF2F4] text-[#C84662]'
                       : 'border-zinc-200 bg-white text-zinc-600 hover:border-[#E3919F] hover:text-zinc-900'
                   }`}
                 >
-                  <span>Toàn tỉnh</span>
+                  <span>Tất cả 34 tỉnh thành</span>
                 </button>
               </div>
-
-              {/* Bộ lọc tỉnh thành (chỉ hiển thị khi đang ở phạm vi Toàn tỉnh) */}
-              {effectivePoolScope === 'province' && (
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-                  {tripProvinceTabs.map((prov, pIdx) => {
-                    const isActiveProv =
-                      effectivePoolProvince === prov.provinceCode;
-                    return (
-                      <button
-                        key={prov.provinceCode}
-                        type="button"
-                        onClick={() => {
-                          setPoolProvince(prov.provinceCode);
-                          setPoolScopeMode('province');
-                        }}
-                        className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${
-                          isActiveProv
-                            ? 'border-[#1F1A24] bg-[#1F1A24] text-white'
-                            : 'border-zinc-200 bg-white text-zinc-600 hover:border-[#E3919F] hover:text-zinc-900'
-                        }`}
-                      >
-                        <MapPin className="w-3 h-3" />
-                        {tripProvinceTabs.length > 1 && (
-                          <span className="text-[10px] opacity-70 tabular-nums">
-                            {pIdx + 1}.
-                          </span>
-                        )}
-                        <span>{prov.name}</span>
-                      </button>
-                    );
-                  })}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPoolProvince('ALL');
-                      setPoolScopeMode('province');
-                    }}
-                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${
-                      effectivePoolProvince === 'ALL'
-                        ? 'border-[#1F1A24] bg-[#1F1A24] text-white'
-                        : 'border-zinc-200 bg-white text-zinc-600 hover:border-[#E3919F] hover:text-zinc-900'
-                    }`}
-                  >
-                    <span>Tất cả 34 tỉnh thành</span>
-                  </button>
-                </div>
-              )}
 
               {/* Ô tìm kiếm nhanh trong Pool (hỗ trợ tìm theo cả tên & địa chỉ) */}
               <div className="relative">
@@ -1984,20 +1905,9 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                   ))}
                 </div>
               ) : poolPlaces.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-zinc-200 bg-zinc-50/60 py-6 px-4 text-center space-y-2.5">
-                  <p className="text-sm text-zinc-500 font-medium">
-                    Không tìm thấy địa điểm phù hợp trong khu vực này.
-                  </p>
-                  {effectivePoolScope !== 'province' && (
-                    <button
-                      type="button"
-                      onClick={() => setPoolScopeMode('province')}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#F5D0D6] bg-white px-3.5 py-1.5 text-xs font-bold text-[#C84662] hover:bg-[#FDF2F4] transition-colors cursor-pointer"
-                    >
-                      <span>Mở rộng xem toàn tỉnh</span>
-                    </button>
-                  )}
-                </div>
+                <p className="py-6 text-center text-sm text-zinc-400">
+                  Không tìm thấy địa điểm phù hợp trong khu vực này.
+                </p>
               ) : (
                 <div className="space-y-3">
                   {poolPlaces.map((place) => {
@@ -2127,9 +2037,7 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
                       className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white hover:border-[#C84662] hover:bg-[#FDF2F4]/50 hover:text-[#C84662] px-4 py-2.5 text-xs font-bold text-zinc-700 transition-colors cursor-pointer disabled:opacity-60 tabular-nums"
                     >
                       {isLoadingMorePool && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                      <span>
-                        Xem thêm địa điểm (đang hiện {poolPlaces.length} / {totalPoolCount})
-                      </span>
+                      <span>Xem thêm địa điểm</span>
                     </button>
                   )}
                 </div>
@@ -2318,6 +2226,7 @@ export default function ItineraryTab({ trip, members, active }: ItineraryTabProp
         initialTab="audit"
         onJumpToDay={(dayNum, placeId) => {
           setSelectedDayNumber(dayNum);
+          syncPoolProvinceForDay(dayNum);
           if (placeId) {
             setSelectedPlaceId(String(placeId));
           }
