@@ -288,6 +288,25 @@ export function normalizePlace(raw: Partial<Place> & Record<string, unknown>): P
   };
 }
 
+function mockDistanceMeters(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const earthR = 6371000;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) *
+      Math.cos(toRad(lat2)) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  return 2 * earthR * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
 function filterAndPaginateMockPlaces(params: PlaceQueryParams): PaginatedPlacesResponse {
   const {
     destinationId = '',
@@ -296,14 +315,24 @@ function filterAndPaginateMockPlaces(params: PlaceQueryParams): PaginatedPlacesR
     sort = 'popular',
     page = 1,
     size = 8,
+    nearLat,
+    nearLon,
+    radiusMeters = 15000,
+    excludeIds,
   } = params;
 
   const normalizedDest = destinationId.trim().toLowerCase();
   const normalizedQuery = q.trim().toLowerCase();
   const normalizedCategory =
     category && category !== 'all' ? normalizeCategoryCode(category) : 'all';
+  const excludeSet = new Set((excludeIds ?? []).map((id) => Number(id)));
+  const hasNear = Number.isFinite(nearLat) && Number.isFinite(nearLon);
 
   let list = EXPLORE_PLACES_MOCK.map(mapMockItemToPlace).filter((place) => {
+    if (excludeSet.has(Number(place.placeId))) {
+      return false;
+    }
+
     const matchDestination =
       !normalizedDest ||
       place.provinceCode?.toLowerCase() === normalizedDest ||
@@ -320,13 +349,37 @@ function filterAndPaginateMockPlaces(params: PlaceQueryParams): PaginatedPlacesR
       normalizedCategory === 'all' ||
       normalizeCategoryCode(place.category) === normalizedCategory;
 
-    return matchDestination && matchSearch && matchCategory;
+    const lat = place.latitude;
+    const lon = place.longitude;
+    const matchNear =
+      !hasNear ||
+      (lat !== null &&
+        lat !== undefined &&
+        lon !== null &&
+        lon !== undefined &&
+        mockDistanceMeters(nearLat as number, nearLon as number, lat, lon) <= radiusMeters);
+
+    return matchDestination && matchSearch && matchCategory && matchNear;
   });
 
   if (sort === 'rating_desc') {
     list = [...list].sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
   } else if (sort === 'name_asc') {
     list = [...list].sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  } else if (hasNear) {
+    list = [...list].sort((a, b) => {
+      const distA =
+        a.latitude != null && a.longitude != null
+          ? mockDistanceMeters(nearLat as number, nearLon as number, a.latitude, a.longitude)
+          : Infinity;
+      const distB =
+        b.latitude != null && b.longitude != null
+          ? mockDistanceMeters(nearLat as number, nearLon as number, b.latitude, b.longitude)
+          : Infinity;
+      const scoreA = 0.65 * (a.rankingScore ?? 0) + 0.35 * (1 / (1 + distA / 8000));
+      const scoreB = 0.65 * (b.rankingScore ?? 0) + 0.35 * (1 / (1 + distB / 8000));
+      return scoreB - scoreA;
+    });
   } else {
     // popular: ưu tiên rankingScore desc -> reviewCount desc
     list = [...list].sort(
@@ -423,7 +476,10 @@ export const exploreService = {
    * Lấy danh sách địa điểm du lịch có lọc & phân trang (GET /api/v1/places)
    * Lưu ý: Spring Data Pageable nhận page 0-based (page = 0 là trang 1).
    */
-  getPlaces: async (params: PlaceQueryParams = {}): Promise<PaginatedPlacesResponse> => {
+  getPlaces: async (
+    params: PlaceQueryParams = {},
+    signal?: AbortSignal
+  ): Promise<PaginatedPlacesResponse> => {
     const requestedPage = Math.max(1, params.page ?? 1);
     const requestedSize = Math.max(1, params.size ?? 8);
 
@@ -445,9 +501,22 @@ export const exploreService = {
     if (params.sort) {
       queryParams.sort = params.sort === 'popular' ? 'ranking_desc' : params.sort;
     }
+    if (Number.isFinite(params.nearLat) && Number.isFinite(params.nearLon)) {
+      queryParams.nearLat = Number((params.nearLat as number).toFixed(4));
+      queryParams.nearLon = Number((params.nearLon as number).toFixed(4));
+      if (Number.isFinite(params.radiusMeters) && (params.radiusMeters as number) > 0) {
+        queryParams.radiusMeters = Math.round(params.radiusMeters as number);
+      }
+    }
+    if (params.excludeIds && params.excludeIds.length > 0) {
+      queryParams.excludeIds = params.excludeIds.slice(0, 300).join(',');
+    }
 
     try {
-      const response = await axiosClient.get('/api/v1/places', { params: queryParams });
+      const response = await axiosClient.get('/api/v1/places', {
+        params: queryParams,
+        signal,
+      });
       const raw = response as unknown as Record<string, unknown> | Record<string, unknown>[];
 
       if (Array.isArray(raw)) {
@@ -492,7 +561,16 @@ export const exploreService = {
           };
         }
       }
-    } catch {
+    } catch (err) {
+      const errObj = err as { code?: string; name?: string } | null;
+      if (
+        signal?.aborted ||
+        errObj?.code === 'ERR_CANCELED' ||
+        errObj?.name === 'CanceledError' ||
+        errObj?.name === 'AbortError'
+      ) {
+        throw err;
+      }
       // Fallback sang dữ liệu mẫu khi không có kết nối mạng tới Backend
     }
 

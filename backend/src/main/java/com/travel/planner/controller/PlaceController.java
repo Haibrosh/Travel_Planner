@@ -13,6 +13,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 // Map song song: FE (explore.service.ts) goi /api/v1/places, giu /api/places de khong vo client cu
 @RequestMapping({"/api/v1/places", "/api/places"})
@@ -23,17 +25,32 @@ public class PlaceController {
     private final PlaceService placeService;
 
     @GetMapping
-    @Operation(summary = "Tìm kiếm & lọc danh sách địa điểm", description = "Mặc định sắp xếp theo ranking_score DESC, hỗ trợ lọc theo tỉnh, category, sắp xếp và phân trang.")
+    @Operation(summary = "Tìm kiếm & lọc danh sách địa điểm", description = "Mặc định sắp xếp theo ranking_score DESC, hỗ trợ lọc theo tỉnh, category, tâm gần ngày (nearLat/nearLon/radiusMeters), loại trừ placeId đã chọn, tìm theo tên/địa chỉ và phân trang.")
     public ResponseEntity<Page<PlaceDetailResponse>> getPlaces(
-            @Parameter(description = "Từ khóa tìm kiếm tên địa điểm", example = "Chợ Bến Thành") @RequestParam(value = "keyword", required = false) String keyword,
+            @Parameter(description = "Từ khóa tìm kiếm tên hoặc địa chỉ địa điểm", example = "Chợ Bến Thành") @RequestParam(value = "keyword", required = false) String keyword,
             @Parameter(description = "Alias của keyword", hidden = true) @RequestParam(value = "q", required = false) String q,
             @Parameter(description = "Mã tỉnh hoặc slug", example = "79") @RequestParam(value = "destinationId", required = false) String destinationId,
             @Parameter(description = "Danh mục lọc", example = "restaurant") @RequestParam(value = "category", required = false) String category,
             @Parameter(description = "Sắp xếp: 'ranking_desc' (mặc định), 'rating_desc' hoặc 'name_asc'", example = "ranking_desc") @RequestParam(value = "sort", required = false) String sort,
             @Parameter(description = "Chỉ trả ảnh an toàn bản quyền (wikimedia_commons)") @RequestParam(value = "safePhotoOnly", required = false) Boolean safePhotoOnly,
+            @Parameter(description = "Vĩ độ tâm ưu tiên gần ngày") @RequestParam(value = "nearLat", required = false) Double nearLat,
+            @Parameter(description = "Kinh độ tâm ưu tiên gần ngày") @RequestParam(value = "nearLon", required = false) Double nearLon,
+            @Parameter(description = "Bán kính lọc quanh tâm (mét, mặc định 15000, tối đa 60000)") @RequestParam(value = "radiusMeters", required = false) Integer radiusMeters,
+            @Parameter(description = "Danh sách placeId cần loại trừ (phân cách bằng dấu phẩy)") @RequestParam(value = "excludeIds", required = false) List<Long> excludeIds,
             Pageable pageable) {
         String searchTerm = (keyword != null && !keyword.trim().isEmpty()) ? keyword : q;
-        return ResponseEntity.ok(placeService.getPlaces(searchTerm, destinationId, category, sort, safePhotoOnly, pageable));
+        return ResponseEntity.ok(placeService.getPlaces(
+                searchTerm,
+                destinationId,
+                category,
+                sort,
+                safePhotoOnly,
+                nearLat,
+                nearLon,
+                radiusMeters,
+                excludeIds,
+                pageable
+        ));
     }
 
     @GetMapping("/search")

@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { exploreService } from '@/services/explore.service';
 import type {
   Destination,
@@ -11,6 +11,8 @@ export const EXPLORE_KEYS = {
   all: ['explore'] as const,
   destinations: () => [...EXPLORE_KEYS.all, 'destinations'] as const,
   places: (params: PlaceQueryParams) => [...EXPLORE_KEYS.all, 'places', params] as const,
+  placesInfinite: (params: Omit<PlaceQueryParams, 'page'>) =>
+    [...EXPLORE_KEYS.all, 'places-infinite', params] as const,
   placeDetail: (id: number | string) => [...EXPLORE_KEYS.all, 'place-detail', String(id)] as const,
 };
 
@@ -31,9 +33,31 @@ export function useDestinations() {
 export function usePlaces(params: PlaceQueryParams = {}) {
   return useQuery<PaginatedPlacesResponse, Error>({
     queryKey: EXPLORE_KEYS.places(params),
-    queryFn: () => exploreService.getPlaces(params),
+    queryFn: ({ signal }) => exploreService.getPlaces(params, signal),
     placeholderData: keepPreviousData,
     staleTime: 60 * 1000, // Cache 1 phút
+  });
+}
+
+/**
+ * Hook lấy danh sách địa điểm hỗ trợ "Xem thêm" (infinite query) kèm AbortSignal chống giật/stale response
+ */
+export function useInfinitePlaces(
+  params: Omit<PlaceQueryParams, 'page'> = {},
+  pageSize = 12
+) {
+  return useInfiniteQuery<PaginatedPlacesResponse, Error>({
+    queryKey: EXPLORE_KEYS.placesInfinite({ ...params, size: pageSize }),
+    initialPageParam: 1,
+    queryFn: ({ pageParam, signal }) =>
+      exploreService.getPlaces(
+        { ...params, page: Number(pageParam) || 1, size: pageSize },
+        signal
+      ),
+    getNextPageParam: (lastPage) =>
+      lastPage.page < lastPage.totalPages ? lastPage.page + 1 : undefined,
+    placeholderData: keepPreviousData,
+    staleTime: 60 * 1000,
   });
 }
 

@@ -117,15 +117,63 @@ class PlaceServiceTest {
         PlaceProjection proj = createMockProjection(101584L, "Bảo tàng Chứng tích Chiến tranh", 0.9336, true);
         Page<PlaceProjection> mockPage = new PageImpl<>(List.of(proj), PageRequest.of(0, 20), 1);
 
-        when(placeRepository.searchPlaces(isNull(), isNull(), isNull(), eq("ranking_desc"), eq(false), any()))
-                .thenReturn(mockPage);
+        when(placeRepository.searchPlaces(
+                isNull(), isNull(), isNull(), eq("ranking_desc"), eq(false),
+                eq(false), eq(0.0), eq(0.0), eq(15000),
+                eq(false), eq(List.of(-1L)),
+                any()
+        )).thenReturn(mockPage);
 
         Page<PlaceDetailResponse> result = placeService.getPlaces(null, null, null, null, PageRequest.of(0, 20));
 
         assertThat(result).isNotNull();
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().get(0).getRankingScore()).isEqualTo(0.9336);
-        verify(placeRepository, times(1)).searchPlaces(isNull(), isNull(), isNull(), eq("ranking_desc"), eq(false), any());
+        verify(placeRepository, times(1)).searchPlaces(
+                isNull(), isNull(), isNull(), eq("ranking_desc"), eq(false),
+                eq(false), eq(0.0), eq(0.0), eq(15000),
+                eq(false), eq(List.of(-1L)),
+                any()
+        );
+    }
+
+    @Test
+    @DisplayName("4b. Lọc theo tâm ngày + excludeIds -> giới hạn bán kính và khử trùng excludeIds")
+    void getPlaces_withNearAnchorAndExcludeIds_clampsRadiusAndPassesExcludeList() {
+        PlaceProjection proj = createMockProjection(2002L, "Hải đăng Vũng Tàu", 0.88, false);
+        Page<PlaceProjection> mockPage = new PageImpl<>(List.of(proj), PageRequest.of(0, 12), 1);
+
+        when(placeRepository.searchPlaces(
+                isNull(), isNull(), isNull(), eq("ranking_desc"), eq(false),
+                eq(true), eq(10.34), eq(107.08), eq(60000),
+                eq(true), eq(List.of(10L, 20L)),
+                any()
+        )).thenReturn(mockPage);
+
+        Page<PlaceDetailResponse> result = placeService.getPlaces(
+                null, null, null, "ranking_desc", false,
+                10.34, 107.08, 120000, java.util.Arrays.asList(10L, -5L, null, 10L, 20L),
+                PageRequest.of(0, 12)
+        );
+
+        assertThat(result.getContent()).hasSize(1);
+        verify(placeRepository).searchPlaces(
+                isNull(), isNull(), isNull(), eq("ranking_desc"), eq(false),
+                eq(true), eq(10.34), eq(107.08), eq(60000),
+                eq(true), eq(List.of(10L, 20L)),
+                any()
+        );
+    }
+
+    @Test
+    @DisplayName("4c. Truyền thiếu nearLat hoặc nearLon -> ném IllegalArgumentException")
+    void getPlaces_withPartialNearCoords_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> placeService.getPlaces(
+                null, null, null, null, false,
+                10.34, null, 15000, null,
+                PageRequest.of(0, 12)
+        )).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("nearLat và nearLon");
     }
 
     @Test
