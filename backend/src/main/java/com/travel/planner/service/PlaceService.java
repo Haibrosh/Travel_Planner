@@ -70,14 +70,69 @@ public class PlaceService {
             Boolean safePhotoOnly,
             Pageable pageable
     ) {
+        return getPlaces(
+                keyword,
+                destinationId,
+                category,
+                sortParam,
+                safePhotoOnly,
+                null,
+                null,
+                null,
+                null,
+                pageable
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public Page<PlaceDetailResponse> getPlaces(
+            String keyword,
+            String destinationId,
+            String category,
+            String sortParam,
+            Boolean safePhotoOnly,
+            Double nearLat,
+            Double nearLon,
+            Integer radiusMeters,
+            List<Long> excludeIds,
+            Pageable pageable
+    ) {
         String cleanKeyword = (keyword != null && !keyword.trim().isEmpty()) ? keyword.trim() : null;
         String cleanDestinationId = (destinationId != null && !destinationId.trim().isEmpty()) ? destinationId.trim() : null;
         String cleanCategory = normalizeCategory(category);
-
         String cleanSort = resolveSortParam(sortParam, pageable);
 
-        int page = pageable != null ? pageable.getPageNumber() : 0;
-        int size = (pageable != null && pageable.getPageSize() > 0) ? pageable.getPageSize() : 20;
+        if ((nearLat != null) != (nearLon != null)) {
+            throw new IllegalArgumentException("Cần truyền đầy đủ nearLat và nearLon.");
+        }
+
+        boolean hasNear = (nearLat != null && nearLon != null);
+        double safeNearLat = 0.0;
+        double safeNearLon = 0.0;
+        int safeRadius = 15000;
+        if (hasNear) {
+            validateLatitude(nearLat, "nearLat");
+            validateLongitude(nearLon, "nearLon");
+            safeNearLat = nearLat;
+            safeNearLon = nearLon;
+            safeRadius = (radiusMeters != null && radiusMeters > 0)
+                    ? Math.min(Math.max(radiusMeters, 1000), 60000)
+                    : 15000;
+        }
+
+        List<Long> cleanExcludeIds = (excludeIds == null)
+                ? List.of()
+                : excludeIds.stream()
+                        .filter(id -> id != null && id > 0)
+                        .distinct()
+                        .limit(300)
+                        .toList();
+        boolean hasExcludeIds = !cleanExcludeIds.isEmpty();
+        List<Long> safeExcludeIds = hasExcludeIds ? cleanExcludeIds : List.of(-1L);
+
+        int page = pageable != null ? Math.max(0, pageable.getPageNumber()) : 0;
+        int rawSize = (pageable != null && pageable.getPageSize() > 0) ? pageable.getPageSize() : 20;
+        int size = Math.min(rawSize, 50);
         Pageable finalPageable = PageRequest.of(page, size);
 
         Page<PlaceProjection> placePage = placeRepository.searchPlaces(
@@ -86,10 +141,28 @@ public class PlaceService {
                 cleanCategory,
                 cleanSort,
                 resolveSafePhotoOnly(safePhotoOnly),
+                hasNear,
+                safeNearLat,
+                safeNearLon,
+                safeRadius,
+                hasExcludeIds,
+                safeExcludeIds,
                 finalPageable
         );
 
         return placePage.map(PlaceDetailResponse::fromProjection);
+    }
+
+    private void validateLatitude(Double value, String name) {
+        if (value == null || !Double.isFinite(value) || value < -90.0 || value > 90.0) {
+            throw new IllegalArgumentException("Vĩ độ (" + name + ") phải nằm trong khoảng [-90, 90].");
+        }
+    }
+
+    private void validateLongitude(Double value, String name) {
+        if (value == null || !Double.isFinite(value) || value < -180.0 || value > 180.0) {
+            throw new IllegalArgumentException("Kinh độ (" + name + ") phải nằm trong khoảng [-180, 180].");
+        }
     }
 
     @Transactional(readOnly = true)

@@ -49,9 +49,11 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
             WHERE (CAST(:keyword AS text) IS NULL OR (
                 p.name % CAST(:keyword AS text)
                 OR p.name ILIKE CONCAT('%', CAST(:keyword AS text), '%')
+                OR (p.address IS NOT NULL AND p.address ILIKE CONCAT('%', CAST(:keyword AS text), '%'))
             ))
             AND (CAST(:destinationId AS text) IS NULL OR p.province_code = CAST(:destinationId AS text) OR d.slug = CAST(:destinationId AS text))
             AND (CAST(:category AS text) IS NULL OR p.category = CAST(:category AS text))
+            AND (:hasExcludeIds = false OR p.place_id NOT IN (:excludeIds))
             ORDER BY
                 CASE WHEN CAST(:sort AS text) = 'name_asc' THEN p.name END ASC,
                 CASE WHEN CAST(:sort AS text) = 'name_desc' THEN p.name END DESC,
@@ -61,9 +63,36 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
                 CASE
                     WHEN CAST(:keyword AS text) IS NOT NULL AND p.name ILIKE CONCAT(CAST(:keyword AS text), '%') THEN 0
                     WHEN CAST(:keyword AS text) IS NOT NULL AND p.name ILIKE CONCAT('%', CAST(:keyword AS text), '%') THEN 1
-                    ELSE 2
+                    WHEN CAST(:keyword AS text) IS NOT NULL AND p.address IS NOT NULL AND p.address ILIKE CONCAT('%', CAST(:keyword AS text), '%') THEN 2
+                    ELSE 3
                 END ASC,
-                COALESCE(r.ranking_score, 0) DESC,
+                CASE
+                    WHEN :hasNear = true AND CAST(:sort AS text) = 'ranking_desc' THEN
+                        CASE
+                            WHEN SQRT(
+                                POWER((p.latitude - :nearLat) * 111.32, 2)
+                                + POWER((p.longitude - :nearLon) * 111.32 * COS(RADIANS(:nearLat)), 2)
+                            ) <= (:radiusMeters / 1000.0) THEN 0
+                            WHEN SQRT(
+                                POWER((p.latitude - :nearLat) * 111.32, 2)
+                                + POWER((p.longitude - :nearLon) * 111.32 * COS(RADIANS(:nearLat)), 2)
+                            ) <= GREATEST(35.0, (:radiusMeters / 1000.0) * 2.0) THEN 1
+                            ELSE 2
+                        END
+                    ELSE 0
+                END ASC,
+                CASE
+                    WHEN :hasNear = true AND CAST(:sort AS text) = 'ranking_desc' THEN (
+                        0.65 * COALESCE(r.ranking_score, 0)::double precision
+                        + 0.35 * (1.0 / (1.0 + (
+                            SQRT(
+                                POWER((p.latitude - :nearLat) * 111.32, 2)
+                                + POWER((p.longitude - :nearLon) * 111.32 * COS(RADIANS(:nearLat)), 2)
+                            ) / 8.0
+                        )))
+                    )
+                    ELSE COALESCE(r.ranking_score, 0)::double precision
+                END DESC,
                 COALESCE(p.review_count, 0) DESC,
                 p.place_id ASC
             """,
@@ -74,9 +103,12 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
             WHERE (CAST(:keyword AS text) IS NULL OR (
                 p.name % CAST(:keyword AS text)
                 OR p.name ILIKE CONCAT('%', CAST(:keyword AS text), '%')
+                OR (p.address IS NOT NULL AND p.address ILIKE CONCAT('%', CAST(:keyword AS text), '%'))
             ))
             AND (CAST(:destinationId AS text) IS NULL OR p.province_code = CAST(:destinationId AS text) OR d.slug = CAST(:destinationId AS text))
             AND (CAST(:category AS text) IS NULL OR p.category = CAST(:category AS text))
+            AND (:hasExcludeIds = false OR p.place_id NOT IN (:excludeIds))
+            AND (:hasNear = false OR (:nearLat IS NOT NULL AND :nearLon IS NOT NULL AND :radiusMeters > 0))
             """,
             nativeQuery = true)
     Page<PlaceProjection> searchPlaces(
@@ -85,6 +117,12 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
             @Param("category") String category,
             @Param("sort") String sort,
             @Param("safePhotoOnly") boolean safePhotoOnly,
+            @Param("hasNear") boolean hasNear,
+            @Param("nearLat") double nearLat,
+            @Param("nearLon") double nearLon,
+            @Param("radiusMeters") int radiusMeters,
+            @Param("hasExcludeIds") boolean hasExcludeIds,
+            @Param("excludeIds") Collection<Long> excludeIds,
             Pageable pageable
     );
 

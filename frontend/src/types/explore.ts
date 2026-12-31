@@ -60,6 +60,10 @@ export interface PlaceQueryParams {
   sort?: 'popular' | 'rating_desc' | 'name_asc' | string;
   page?: number;
   size?: number;
+  nearLat?: number;
+  nearLon?: number;
+  radiusMeters?: number;
+  excludeIds?: number[];
 }
 
 export interface PaginatedPlacesResponse {

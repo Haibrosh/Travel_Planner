@@ -66,17 +66,31 @@ function RouteAttribution() {
   return null;
 }
 
-function MapViewport({ places, tripCoordinates, dayKey, ready, reset, layout }: {
+function MapViewport({
+  places,
+  tripCoordinates,
+  dayKey,
+  ready,
+  reset,
+  layout,
+  defaultCenter,
+  defaultZoom,
+}: {
   places: Place[];
   tripCoordinates?: L.LatLngTuple[];
   dayKey: string;
   ready: boolean;
   reset: number;
   layout?: TripMapProps['layout'];
+  defaultCenter?: L.LatLngTuple;
+  defaultZoom?: number;
 }) {
   const map = useMap();
-  const lastFit = useRef<{ dayKey: string; reset: number; count: number } | null>(null);
+  const lastFit = useRef<{ dayKey: string; reset: number; count: number; centerKey: string } | null>(null);
   const points = useMemo(() => places.map<L.LatLngTuple>(({ lat, lng }) => [lat, lng]), [places]);
+  const fallbackCenter = defaultCenter ?? DEFAULT_CENTER;
+  const fallbackZoom = defaultCenter ? (defaultZoom ?? 11) : DEFAULT_ZOOM;
+  const centerKey = `${fallbackCenter[0].toFixed(4)},${fallbackCenter[1].toFixed(4)}`;
 
   useEffect(() => {
     const container = map.getContainer();
@@ -90,17 +104,18 @@ function MapViewport({ places, tripCoordinates, dayKey, ready, reset, layout }: 
 
         const previous = lastFit.current;
         const manualReset = previous !== null && previous.reset !== reset;
-        lastFit.current = { dayKey, reset, count: points.length };
+        const centerChanged = previous !== null && previous.centerKey !== centerKey;
+        lastFit.current = { dayKey, reset, count: points.length, centerKey };
 
         if (previous?.dayKey === dayKey && !manualReset) {
-          // Reorders preserve the viewport. Fit a changed set of stops only if needed.
-          if (previous.count === points.length || points.length === 0) return;
-          if (previous.count > 0 && points.every((point) => map.getBounds().contains(point))) return;
+          if (points.length === 0 && !centerChanged) return;
+          if (previous.count === points.length && points.length > 0) return;
+          if (previous.count > 0 && points.length > 0 && points.every((point) => map.getBounds().contains(point))) return;
         }
 
         const boundsPoints = manualReset && tripCoordinates?.length ? tripCoordinates : points;
         if (boundsPoints.length === 0) {
-          map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+          map.setView(fallbackCenter, fallbackZoom);
         } else if (boundsPoints.length === 1) {
           map.setView(boundsPoints[0], 15);
         } else {
@@ -116,7 +131,7 @@ function MapViewport({ places, tripCoordinates, dayKey, ready, reset, layout }: 
       observer?.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [points, tripCoordinates, dayKey, ready, reset, map, layout]);
+  }, [points, tripCoordinates, dayKey, ready, reset, map, layout, centerKey, fallbackCenter, fallbackZoom]);
 
   return null;
 }
@@ -213,11 +228,21 @@ export interface TripMapProps {
   places?: Place[];
   dayKey?: string; // truyền từ tab lịch trình; không truyền thì lấy từ useItineraryStore (prototype)
   dayColor?: string; // màu marker + Polyline của ngày đang chọn
+  defaultCenter?: [number, number];
+  defaultZoom?: number;
 }
 
 export default memo(function TripMap({
-  places, tripCoordinates, routeGroups, dayKey: dayKeyProp, dayColor,
-  ready = true, layout, members = EMPTY_MEMBERS,
+  places,
+  tripCoordinates,
+  routeGroups,
+  dayKey: dayKeyProp,
+  dayColor,
+  ready = true,
+  layout,
+  members = EMPTY_MEMBERS,
+  defaultCenter,
+  defaultZoom,
 }: TripMapProps) {
   const [showRoute, setShowRoute] = useState(true);
   const [reset, setReset] = useState(0);
@@ -266,11 +291,14 @@ export default memo(function TripMap({
     setItinerarySelectedPlaceId(placeId);
   }, [setMapSelectedPlaceId, setItinerarySelectedPlaceId]);
 
+  const initialMapCenter = defaultCenter ?? center ?? DEFAULT_CENTER;
+  const initialMapZoom = defaultCenter ? (defaultZoom ?? 11) : (zoom ?? DEFAULT_ZOOM);
+
   return (
     <div className="relative h-full w-full">
       <MapContainer
-        center={center ?? DEFAULT_CENTER}
-        zoom={zoom ?? DEFAULT_ZOOM}
+        center={initialMapCenter}
+        zoom={initialMapZoom}
         scrollWheelZoom
         trackResize={typeof ResizeObserver === "undefined"}
         className="h-full w-full"
@@ -280,8 +308,21 @@ export default memo(function TripMap({
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
 
-        <MapViewport places={visiblePlaces} tripCoordinates={tripCoordinates} dayKey={fitKey} ready={ready} reset={reset} layout={layout} />
-        <SelectedMarkerSync places={visiblePlaces} selectedId={activeSelectedId} markerRefs={markerRefs} />
+        <MapViewport
+          places={visiblePlaces}
+          tripCoordinates={tripCoordinates}
+          dayKey={fitKey}
+          ready={ready}
+          reset={reset}
+          layout={layout}
+          defaultCenter={defaultCenter}
+          defaultZoom={defaultZoom}
+        />
+        <SelectedMarkerSync
+          places={visiblePlaces}
+          selectedId={activeSelectedId}
+          markerRefs={markerRefs}
+        />
 
         {showRoute && groups.some((group) => group.places.length > 1) && <RouteAttribution />}
         {showRoute && groups.map((group) => <TripRoute key={group.id} group={group} />)}
